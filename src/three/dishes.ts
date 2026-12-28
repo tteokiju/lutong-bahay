@@ -431,12 +431,11 @@ export function buildFinishedDish(
 
     surfaceY = 0.28
     maxRadius = 1.24
-  } else {
+  } else if (dishId === 'sisig') {
     // Sizzling Sisig on oval cast-iron skillet + wood underliner!
     const v = buildVessel('sizzling')
     group.add(v.group)
 
-    // Mound of glossy seared pork bits (4 chunks + sunny-side-up egg!)
     const spots: Array<[number, number, number]> = [
       [-0.45, 0.3, -0.18],
       [0.44, 0.3, -0.18],
@@ -474,6 +473,326 @@ export function buildFinishedDish(
 
     surfaceY = 0.46
     maxRadius = 1.1
+  } else if (dishId === 'tinola') {
+    const bowl = buildCeramicBowl(1.46, 0.98, styleDef ? styleDef.baseHex : '#faf8f4', styleDef ? styleDef.rimHex : '#6c9157')
+    group.add(bowl)
+    const broth = mesh(new THREE.CylinderGeometry(1.34, 1.06, 0.16, 48), liquidMat('#dec984', 0.88))
+    broth.position.y = 0.82
+    group.add(broth)
+    liquidMesh = broth
+
+    const c1 = buildIngredient('chicken')
+    c1.position.set(-0.28, 0.78, 0.08)
+    c1.rotation.y = 0.4
+    group.add(c1)
+    biteParts.push(c1)
+
+    const c2 = buildIngredient('chicken')
+    c2.position.set(0.32, 0.78, -0.22)
+    c2.rotation.y = 2.2
+    group.add(c2)
+    biteParts.push(c2)
+
+    const pap1 = buildIngredient('papaya-wedge')
+    pap1.scale.setScalar(1.2)
+    pap1.position.set(0.45, 0.86, 0.32)
+    group.add(pap1)
+    biteParts.push(pap1)
+
+    const mal = buildIngredient('malunggay')
+    mal.scale.setScalar(1.25)
+    mal.position.set(-0.46, 0.88, -0.34)
+    group.add(mal)
+    biteParts.push(mal)
+
+    const sili = buildIngredient('chili-green')
+    sili.position.set(-0.08, 0.89, 0.48)
+    group.add(sili)
+    biteParts.push(sili)
+
+    surfaceY = 0.94
+    maxRadius = 1.02
+  } else if (dishId === 'arroz-caldo') {
+    const bowl = buildCeramicBowl(1.42, 0.96, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#d48d5d')
+    group.add(bowl)
+    const porridge = mesh(new THREE.CylinderGeometry(1.3, 1.02, 0.2, 48), liquidMat('#e6c56c', 0.98))
+    porridge.position.y = 0.82
+    group.add(porridge)
+    liquidMesh = porridge
+
+    const egg = buildIngredient('egg-half')
+    egg.scale.setScalar(1.22)
+    egg.position.set(-0.34, 0.88, 0.14)
+    group.add(egg)
+    biteParts.push(egg)
+
+    const ch = buildIngredient('chicken')
+    ch.scale.setScalar(0.92)
+    ch.position.set(0.32, 0.84, -0.14)
+    group.add(ch)
+    biteParts.push(ch)
+
+    const gar = buildIngredient('garlic-chips')
+    gar.scale.setScalar(1.3)
+    gar.position.set(0.06, 0.92, 0.36)
+    group.add(gar)
+    biteParts.push(gar)
+
+    const sc = buildIngredient('scallions')
+    sc.scale.setScalar(1.25)
+    sc.position.set(-0.24, 0.92, -0.36)
+    group.add(sc)
+    biteParts.push(sc)
+
+    const chi = buildIngredient('chicharon')
+    chi.scale.setScalar(1.18)
+    chi.position.set(0.42, 0.91, 0.28)
+    group.add(chi)
+    biteParts.push(chi)
+
+    surfaceY = 0.95
+    maxRadius = 1.0
+  } else if (dishId === 'bicol-express') {
+    group.add(buildStyledPlate(1.78, plateStyle))
+    const sauce = mesh(new THREE.CylinderGeometry(1.24, 1.16, 0.08, 44), liquidMat('#ebd2a0', 0.96))
+    sauce.position.y = 0.15
+    group.add(sauce)
+    liquidMesh = sauce
+
+    for (const [x, z, rot] of [[-0.42, -0.2, 0.3], [0.42, -0.24, 1.5], [-0.24, 0.42, 2.2], [0.46, 0.36, 0.8]] as const) {
+      const p = buildIngredient('pork-belly')
+      p.position.set(x, 0.16, z)
+      p.rotation.y = rot
+      group.add(p)
+      biteParts.push(p)
+    }
+    const sili = buildIngredient('chili-green')
+    sili.scale.setScalar(1.2)
+    sili.position.set(0.04, 0.38, 0.04)
+    group.add(sili)
+    biteParts.push(sili)
+
+    const rings = buildIngredient('chili-rings')
+    rings.scale.setScalar(1.2)
+    rings.position.set(-0.18, 0.42, -0.04)
+    group.add(rings)
+
+    surfaceY = 0.26
+    maxRadius = 1.24
+  } else if (dishId === 'caldereta') {
+    const bowl = buildCeramicBowl(1.44, 0.94, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#c44b2d')
+    group.add(bowl)
+    const stew = mesh(new THREE.CylinderGeometry(1.32, 1.04, 0.18, 48), liquidMat('#b63c20', 0.98))
+    stew.position.y = 0.8
+    group.add(stew)
+    liquidMesh = stew
+
+    const b1 = buildIngredient('beef-cube')
+    b1.scale.setScalar(1.18)
+    b1.position.set(-0.34, 0.82, -0.1)
+    group.add(b1)
+    biteParts.push(b1)
+
+    const b2 = buildIngredient('beef-cube')
+    b2.scale.setScalar(1.15)
+    b2.position.set(0.3, 0.82, 0.14)
+    group.add(b2)
+    biteParts.push(b2)
+
+    const pot = buildIngredient('potato-cube')
+    pot.scale.setScalar(1.2)
+    pot.position.set(0.24, 0.88, -0.34)
+    group.add(pot)
+    biteParts.push(pot)
+
+    const pep = buildIngredient('bell-pepper-strip')
+    pep.scale.setScalar(1.2)
+    pep.position.set(-0.28, 0.9, 0.36)
+    group.add(pep)
+    biteParts.push(pep)
+
+    const chz = buildIngredient('cheese-grated')
+    chz.scale.setScalar(1.25)
+    chz.position.set(0, 0.94, 0)
+    group.add(chz)
+    biteParts.push(chz)
+
+    surfaceY = 0.94
+    maxRadius = 1.02
+  } else if (dishId === 'tapsilog') {
+    group.add(buildStyledPlate(1.82, plateStyle))
+
+    const rice = buildIngredient('garlic-rice')
+    rice.scale.setScalar(1.3)
+    rice.position.set(-0.56, 0.13, -0.24)
+    group.add(rice)
+    biteParts.push(rice)
+
+    for (const [x, z, rot] of [[0.52, -0.26, 0.3], [0.56, 0.24, -0.4], [0.18, 0.56, 0.9]] as const) {
+      const t = buildIngredient('beef-tapa')
+      t.scale.setScalar(1.06)
+      t.position.set(x, 0.14, z)
+      t.rotation.y = rot
+      group.add(t)
+      biteParts.push(t)
+    }
+
+    const egg = buildIngredient('egg-sunny')
+    egg.scale.setScalar(1.12)
+    egg.position.set(-0.52, 0.14, 0.52)
+    group.add(egg)
+    biteParts.push(egg)
+
+    const tom = buildIngredient('tomato-wedge')
+    tom.position.set(0.14, 0.15, -0.66)
+    group.add(tom)
+
+    surfaceY = 0.24
+    maxRadius = 1.3
+  } else if (dishId === 'tortang-talong') {
+    group.add(buildStyledPlate(1.8, plateStyle))
+    const rice = buildIngredient('rice')
+    rice.scale.setScalar(1.22)
+    rice.position.set(-0.66, 0.13, -0.24)
+    group.add(rice)
+    biteParts.push(rice)
+
+    for (const [x, z, rot] of [[0.34, -0.24, 0.22], [0.3, 0.26, -0.18]] as const) {
+      const o = buildIngredient('eggplant-omelet')
+      o.scale.setScalar(1.16)
+      o.position.set(x, 0.14, z)
+      o.rotation.y = rot
+      group.add(o)
+      biteParts.push(o)
+    }
+
+    const tom = buildIngredient('tomato-wedge')
+    tom.position.set(-0.52, 0.15, 0.56)
+    group.add(tom)
+    biteParts.push(tom)
+
+    const dip = buildIngredient('chili-sauce')
+    dip.position.set(0.76, 0.14, 0.62)
+    group.add(dip)
+    biteParts.push(dip)
+
+    surfaceY = 0.26
+    maxRadius = 1.26
+  } else if (dishId === 'pancit-canton') {
+    group.add(buildStyledPlate(1.82, plateStyle))
+    for (const [x, z, rot] of [[0, 0, 0], [-0.36, 0.18, 1.2], [0.36, -0.16, 2.4]] as const) {
+      const n = buildIngredient('canton-noodles')
+      n.scale.setScalar(1.38)
+      n.position.set(x, 0.14, z)
+      n.rotation.y = rot
+      group.add(n)
+      biteParts.push(n)
+    }
+    const sh = buildIngredient('shrimp')
+    sh.scale.setScalar(1.15)
+    sh.position.set(0.32, 0.36, 0.22)
+    group.add(sh)
+    biteParts.push(sh)
+
+    const cab = buildIngredient('cabbage')
+    cab.position.set(-0.42, 0.32, -0.22)
+    group.add(cab)
+    biteParts.push(cab)
+
+    const cal = buildIngredient('calamansi')
+    cal.position.set(0.86, 0.16, 0.44)
+    group.add(cal)
+
+    surfaceY = 0.36
+    maxRadius = 1.28
+  } else if (dishId === 'palabok') {
+    group.add(buildStyledPlate(1.82, plateStyle))
+    const n = buildIngredient('palabok-noodles')
+    n.scale.setScalar(1.8)
+    n.position.set(0, 0.14, 0)
+    group.add(n)
+
+    const sauce = mesh(new THREE.CylinderGeometry(1.06, 1.18, 0.14, 44), liquidMat('#df6b1d', 0.96))
+    sauce.position.y = 0.32
+    group.add(sauce)
+    liquidMesh = sauce
+
+    const sh = buildIngredient('shrimp')
+    sh.scale.setScalar(1.18)
+    sh.position.set(0.36, 0.4, -0.2)
+    group.add(sh)
+    biteParts.push(sh)
+
+    const egg = buildIngredient('egg-half')
+    egg.scale.setScalar(1.12)
+    egg.position.set(-0.4, 0.4, 0.16)
+    group.add(egg)
+    biteParts.push(egg)
+
+    const chi = buildIngredient('chicharon')
+    chi.scale.setScalar(1.3)
+    chi.position.set(0.08, 0.42, 0.34)
+    group.add(chi)
+    biteParts.push(chi)
+
+    const sc = buildIngredient('scallions')
+    sc.scale.setScalar(1.25)
+    sc.position.set(-0.14, 0.42, -0.34)
+    group.add(sc)
+    biteParts.push(sc)
+
+    const gar = buildIngredient('garlic-chips')
+    gar.scale.setScalar(1.2)
+    gar.position.set(0.46, 0.42, 0.24)
+    group.add(gar)
+    biteParts.push(gar)
+
+    surfaceY = 0.42
+    maxRadius = 1.26
+  } else if (dishId === 'turon') {
+    group.add(buildStyledPlate(1.78, plateStyle))
+    const rolls: Array<[number, number, number, number]> = [
+      [-0.1, 0.14, -0.34, 0.2],
+      [-0.08, 0.14, 0.04, 0.16],
+      [-0.06, 0.14, 0.42, 0.12],
+      [-0.08, 0.38, -0.14, 0.18],
+      [-0.07, 0.38, 0.24, 0.14],
+    ]
+    for (const [x, y, z, rot] of rolls) {
+      const r = buildIngredient('turon')
+      r.scale.setScalar(1.18)
+      r.position.set(x, y, z)
+      r.rotation.y = rot
+      group.add(r)
+      biteParts.push(r)
+    }
+    surfaceY = 0.34
+    maxRadius = 1.24
+  } else {
+    // Buko Pandan in chilled glass/ceramic dessert bowl!
+    const bowl = buildCeramicBowl(1.38, 0.94, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#579c5b')
+    group.add(bowl)
+    const cream = mesh(new THREE.CylinderGeometry(1.26, 0.98, 0.2, 48), liquidMat('#e6f2df', 0.98))
+    cream.position.y = 0.8
+    group.add(cream)
+    liquidMesh = cream
+
+    for (const [x, z, id] of [
+      [-0.36, -0.18, 'pandan-jelly'],
+      [0.34, -0.22, 'buko-strips'],
+      [-0.24, 0.36, 'nata'],
+      [0.32, 0.3, 'pandan-jelly'],
+      [0, 0, 'ice-cream'],
+    ] as const) {
+      const it = buildIngredient(id)
+      it.scale.setScalar(1.2)
+      it.position.set(x, 0.88, z)
+      group.add(it)
+      biteParts.push(it)
+    }
+
+    surfaceY = 0.94
+    maxRadius = 1.0
   }
 
   group.scale.setScalar(scale)

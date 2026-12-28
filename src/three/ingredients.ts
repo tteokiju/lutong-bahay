@@ -6,11 +6,14 @@ import {
   createBlueSpecklePlateTexture,
   createBraisedMeatTexture,
   createCalamansiFaceTexture,
+  createCharredEggplantTexture,
   createFriedPastryTexture,
   createLabelTexture,
   createLeafTexture,
   createRadishFaceTexture,
+  createRattanTexture,
   createRiceTexture,
+  createRootSkinTexture,
   createSinigangPacketTexture,
   createSpeckleTexture,
   createTomatoFaceTexture,
@@ -28,6 +31,10 @@ const tex = {
   clayWhite: null as THREE.Texture | null,
   packet: null as THREE.Texture | null,
   pastry: null as THREE.Texture | null,
+  rattan: null as THREE.Texture | null,
+  charEggplant: null as THREE.Texture | null,
+  gingerSkin: null as THREE.Texture | null,
+  potatoSkin: null as THREE.Texture | null,
   meat: new Map<string, THREE.Texture>(),
   leaf: new Map<string, THREE.Texture>(),
 }
@@ -42,6 +49,10 @@ const getClayTerra = () => (tex.clayTerra ||= createSpeckleTexture('#c77548', 42
 const getClayWhite = () => (tex.clayWhite ||= createSpeckleTexture('#faf8f5', 320, 0.04))
 const getPacketTex = () => (tex.packet ||= createSinigangPacketTexture())
 const getPastry = () => (tex.pastry ||= createFriedPastryTexture())
+const getRattan = () => (tex.rattan ||= createRattanTexture())
+const getCharEggplant = () => (tex.charEggplant ||= createCharredEggplantTexture())
+const getGingerSkin = () => (tex.gingerSkin ||= createRootSkinTexture('#cfa870'))
+const getPotatoSkin = () => (tex.potatoSkin ||= createRootSkinTexture('#d4b07e'))
 const getMeatTex = (hex: string) => {
   let t = tex.meat.get(hex)
   if (!t) {
@@ -910,12 +921,14 @@ export function buildIngredient(id: IngredientId): THREE.Group {
         new THREE.MeshBasicMaterial({ color: '#ffb84d' }),
       )
       flame.position.y = 0.56
+      flame.userData.flickerFlame = true
       g.add(flame)
       const inner = mesh(
         new THREE.SphereGeometry(0.036, 10, 8),
         new THREE.MeshBasicMaterial({ color: '#fff5c8' }),
       )
       inner.position.y = 0.52
+      inner.userData.flickerFlame = true
       g.add(inner)
       break
     }
@@ -991,14 +1004,410 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'ceramic-coaster': {
-      // Cute scalloped wooden/ceramic coaster
-      const base = mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.06, 28), toy('#e4ccb0', { map: getWood(), rough: 0.56 }))
-      base.position.y = 0.03
+      // Flat ceramic/wood coaster designed to sit right UNDER drinks!
+      const base = mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.045, 32), ceramic('#f7f4ee'))
+      base.position.y = 0.022
       g.add(base)
-      const inlay = mesh(new THREE.TorusGeometry(0.32, 0.018, 8, 28), toy('#8ba8ba', { rough: 0.4 }))
+      const inlay = mesh(new THREE.TorusGeometry(0.37, 0.018, 8, 32), toy('#8ba8ba', { rough: 0.42 }))
       inlay.rotation.x = Math.PI / 2
-      inlay.position.y = 0.062
+      inlay.position.y = 0.046
       g.add(inlay)
+      break
+    }
+
+    case 'woven-coaster': {
+      // Hand-woven Philippine rattan coaster designed to sit UNDER drinks!
+      const mat = matte('#ffffff', 0.86, { map: getRattan(), bumpScale: 0.024 })
+      const disc = mesh(new THREE.CylinderGeometry(0.48, 0.49, 0.042, 32), mat)
+      disc.position.y = 0.021
+      g.add(disc)
+      const braid = mesh(new THREE.TorusGeometry(0.47, 0.024, 10, 32), mat)
+      braid.rotation.x = Math.PI / 2
+      braid.position.y = 0.024
+      g.add(braid)
+      break
+    }
+
+    case 'salt-pepper': {
+      // Cute paired ceramic salt & pepper shakers
+      for (const [dx, col, cap] of [[-0.18, '#faf8f4', '#8ba8ba'], [0.18, '#4a545e', '#d48d5d']] as const) {
+        const body = mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 20), ceramic(col))
+        body.position.set(dx, 0.17, 0)
+        g.add(body)
+        const dome = mesh(new THREE.SphereGeometry(0.11, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), metal(cap, 0.3))
+        dome.position.set(dx, 0.34, 0)
+        g.add(dome)
+      }
+      break
+    }
+
+    case 'soy-cruet': {
+      // Classic Filipino table toyo glass bottle + tiny ceramic calamansi dish
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.44, 22), glassMat('#ffffff', 0.42))
+      bottle.position.set(-0.14, 0.22, 0)
+      g.add(bottle)
+      const soy = mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.28, 20), glossy('#3d1c0c', 0.22))
+      soy.position.set(-0.14, 0.15, 0)
+      g.add(soy)
+      const cap = mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.12, 16), toy('#c84434'))
+      cap.position.set(-0.14, 0.48, 0)
+      g.add(cap)
+      const dish = mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.06, 20), ceramic('#ffffff'))
+      dish.position.set(0.18, 0.03, 0.06)
+      g.add(dish)
+      const cal = mesh(new THREE.SphereGeometry(0.08, 12, 10), matte('#6d9c3c'))
+      cal.position.set(0.18, 0.1, 0.06)
+      g.add(cal)
+      break
+    }
+
+    case 'vintage-radio': {
+      // Cozy pastel muted-blue retro tabletop radio with brass dial!
+      const box = mesh(new RoundedBoxGeometry(0.68, 0.42, 0.28, 4, 0.06), toy('#8faec0', { rough: 0.45 }))
+      box.position.y = 0.22
+      g.add(box)
+      const grille = mesh(new RoundedBoxGeometry(0.32, 0.26, 0.03, 2, 0.02), matte('#f4ede0'))
+      grille.position.set(-0.12, 0.22, 0.14)
+      g.add(grille)
+      const dial = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 18), metal('#e2b86b', 0.28))
+      dial.rotation.x = Math.PI / 2
+      dial.position.set(0.18, 0.24, 0.14)
+      g.add(dial)
+      const antenna = mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.42, 8), metal('#d4dade', 0.2))
+      antenna.position.set(0.24, 0.56, -0.04)
+      antenna.rotation.z = -0.22
+      g.add(antenna)
+      break
+    }
+
+    case 'polaroid-frame': {
+      // Leaning mini Polaroid photo on a wooden block stand!
+      const stand = mesh(new RoundedBoxGeometry(0.36, 0.09, 0.14, 2, 0.02), matte('#c99a6b', 0.78, { map: getWood() }))
+      stand.position.y = 0.045
+      g.add(stand)
+      const card = mesh(new RoundedBoxGeometry(0.42, 0.5, 0.022, 2, 0.008), matte('#ffffff', 0.7))
+      card.position.set(0, 0.31, -0.02)
+      card.rotation.x = -0.14
+      g.add(card)
+      const pic = mesh(new THREE.PlaneGeometry(0.34, 0.34), matte('#9ab5c5', 0.5))
+      pic.position.set(0, 0.35, -0.006)
+      pic.rotation.x = -0.14
+      g.add(pic)
+      const sun = mesh(new THREE.CircleGeometry(0.06, 14), matte('#f2c05c', 0.5))
+      sun.position.set(0.08, 0.42, -0.004)
+      sun.rotation.x = -0.14
+      g.add(sun)
+      break
+    }
+
+    // ── Intricate Realistic Filipino Ingredients for 10 New Classics ──
+
+    case 'ginger': {
+      // Knobby branched organic ginger root (luya)
+      const gMat = matte('#ffffff', 0.82, { map: getGingerSkin(), bumpScale: 0.022 })
+      const main = mesh(wobble(new THREE.CapsuleGeometry(0.11, 0.38, 8, 16), 0.028, 7, 3), gMat)
+      main.rotation.z = Math.PI / 2 - 0.15
+      main.position.y = 0.12
+      g.add(main)
+      const knob1 = mesh(wobble(new THREE.CapsuleGeometry(0.085, 0.18, 6, 12), 0.02, 8, 5), gMat)
+      knob1.rotation.set(0.25, 0.6, 0.8)
+      knob1.position.set(0.14, 0.18, 0.11)
+      g.add(knob1)
+      const knob2 = mesh(wobble(new THREE.SphereGeometry(0.095, 14, 12), 0.02, 7, 8), gMat)
+      knob2.position.set(-0.18, 0.14, -0.08)
+      g.add(knob2)
+      break
+    }
+
+    case 'ginger-slices': {
+      const flesh = matte('#f4df9b', 0.72)
+      const rim = matte('#cfa870', 0.82)
+      for (const [x, z, rot] of [[-0.12, 0.05, 0.2], [0.1, -0.04, 1.1], [0.02, 0.12, 2.0]]) {
+        const sl = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), [rim, flesh, flesh])
+        sl.scale.set(1.2, 1, 0.82)
+        sl.position.set(x, 0.03, z)
+        sl.rotation.y = rot
+        g.add(sl)
+      }
+      break
+    }
+
+    case 'papaya':
+    case 'papaya-wedge': {
+      const skin = matte('#5e8f42', 0.72)
+      const flesh = matte('#dfecbf', 0.65)
+      if (id === 'papaya') {
+        const body = mesh(wobble(new THREE.SphereGeometry(0.28, 22, 16), 0.015, 5, 2), skin)
+        body.scale.set(1.38, 0.85, 0.92)
+        body.position.y = 0.23
+        g.add(body)
+      } else {
+        const w = mesh(
+          new THREE.CylinderGeometry(0.26, 0.26, 0.14, 18, 1, false, 0, Math.PI * 0.65),
+          [skin, flesh, flesh],
+        )
+        w.rotation.z = Math.PI / 2
+        w.position.y = 0.1
+        g.add(w)
+      }
+      break
+    }
+
+    case 'potato':
+    case 'potato-cube': {
+      const skin = matte('#ffffff', 0.86, { map: getPotatoSkin(), bumpScale: 0.02 })
+      if (id === 'potato') {
+        const p = mesh(wobble(new THREE.SphereGeometry(0.25, 22, 16), 0.026, 5, 4), skin)
+        p.scale.set(1.32, 0.84, 0.96)
+        p.position.y = 0.2
+        g.add(p)
+      } else {
+        const flesh = matte('#f0d894', 0.72)
+        for (const [x, z] of [[-0.1, 0.04], [0.12, -0.05], [0.02, 0.13]]) {
+          const c = mesh(wobble(new RoundedBoxGeometry(0.18, 0.16, 0.18, 3, 0.035), 0.012, 8, 2), flesh)
+          c.position.set(x, 0.08, z)
+          c.rotation.y = Math.random()
+          g.add(c)
+        }
+      }
+      break
+    }
+
+    case 'bell-pepper':
+    case 'bell-pepper-strip': {
+      const col = '#d44334'
+      if (id === 'bell-pepper') {
+        const pMat = toy(col, { rough: 0.42, clear: 0.25 })
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2
+          const lobe = mesh(new THREE.SphereGeometry(0.16, 16, 14), pMat)
+          lobe.scale.set(1, 1.32, 1)
+          lobe.position.set(Math.cos(a) * 0.085, 0.21, Math.sin(a) * 0.085)
+          g.add(lobe)
+        }
+        const stem = mesh(new THREE.CylinderGeometry(0.025, 0.038, 0.12, 8), matte('#4a7a36'))
+        stem.position.y = 0.42
+        g.add(stem)
+      } else {
+        const rMat = toy('#d44334', { rough: 0.48 })
+        const gMat = toy('#569442', { rough: 0.48 })
+        for (const [dx, dz, isR] of [[-0.1, 0.04, true], [0.1, -0.04, false], [0, 0.1, true]] as const) {
+          const st = mesh(new RoundedBoxGeometry(0.28, 0.055, 0.08, 2, 0.02), isR ? rMat : gMat)
+          st.position.set(dx, 0.04, dz)
+          st.rotation.y = dx * 3
+          g.add(st)
+        }
+      }
+      break
+    }
+
+    case 'eggplant-whole':
+    case 'eggplant-charred': {
+      const isChar = id === 'eggplant-charred'
+      const bodyMat = isChar
+        ? matte('#ffffff', 0.85, { map: getCharEggplant(), bumpScale: 0.024 })
+        : cookable(toy('#5a2d6b', { rough: 0.42, clear: 0.22 }), '#362336')
+      const pts = [
+        new THREE.Vector2(0, -0.44),
+        new THREE.Vector2(0.16, -0.36),
+        new THREE.Vector2(0.21, -0.1),
+        new THREE.Vector2(0.17, 0.22),
+        new THREE.Vector2(0.1, 0.4),
+        new THREE.Vector2(0, 0.44),
+      ]
+      const body = mesh(wobble(new THREE.LatheGeometry(pts, 22), 0.014, 7, 3), bodyMat)
+      body.rotation.z = Math.PI / 2
+      body.position.y = 0.18
+      g.add(body)
+      const cap = mesh(new THREE.ConeGeometry(0.12, 0.16, 6), matte('#4e7b38'))
+      cap.rotation.z = -Math.PI / 2
+      cap.position.set(0.45, 0.18, 0)
+      g.add(cap)
+      break
+    }
+
+    case 'eggplant-omelet': {
+      // Flattened golden beaten-egg tortang talong patty with charred eggplant stem!
+      const eggMat = cookable(matte('#f5d572', 0.68), '#c78c36')
+      const patty = mesh(wobble(new THREE.CylinderGeometry(0.46, 0.48, 0.12, 24), 0.03, 6, 4), eggMat)
+      patty.scale.set(1.42, 1, 0.72)
+      patty.position.y = 0.07
+      g.add(patty)
+      const stem = mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.26, 8), matte('#4c7636'))
+      stem.rotation.z = Math.PI / 2
+      stem.position.set(0.72, 0.08, 0)
+      g.add(stem)
+      break
+    }
+
+    case 'saba-whole': {
+      // Plump angular Philippine saba banana!
+      const skin = matte('#d9b44a', 0.76)
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.34, 0.12, 0.04),
+        new THREE.Vector3(0, 0.18, -0.05),
+        new THREE.Vector3(0.34, 0.11, 0.04),
+      ])
+      g.add(mesh(new THREE.TubeGeometry(curve, 16, 0.11, 6, false), skin))
+      break
+    }
+
+    case 'beef-tapa-raw':
+    case 'beef-tapa': {
+      const isRaw = id === 'beef-tapa-raw'
+      const mat = isRaw
+        ? cookable(matte('#8a4236', 0.68), '#5c2c18')
+        : toy('#ffffff', { map: getMeatTex('#5c2c18'), rough: 0.56, clear: 0.12 })
+      for (const [dz, rot] of [[-0.12, 0.14], [0.12, -0.12]]) {
+        const strip = mesh(wobble(new RoundedBoxGeometry(0.66, 0.08, 0.22, 3, 0.03), 0.016, 8, 2), mat)
+        strip.position.set(0, 0.05, dz)
+        strip.rotation.y = rot
+        g.add(strip)
+      }
+      break
+    }
+
+    case 'beef-cube-raw':
+    case 'beef-cube': {
+      const isRaw = id === 'beef-cube-raw'
+      const mat = isRaw
+        ? cookable(matte('#96423c', 0.68), '#6b361e')
+        : toy('#ffffff', { map: getMeatTex('#6b361e'), rough: 0.52, clear: 0.14 })
+      const cube = mesh(wobble(new RoundedBoxGeometry(0.38, 0.3, 0.36, 3, 0.07), 0.022, 7, 3), mat)
+      cube.position.y = 0.16
+      g.add(cube)
+      break
+    }
+
+    case 'chicharon': {
+      // Airy blistered crispy golden pork cracklings!
+      const mat = matte('#e0b36a', 0.78, { map: getPastry(), bumpScale: 0.028 })
+      for (const [x, z, r] of [[0, 0, 0.14], [0.16, 0.08, 0.11], [-0.14, 0.1, 0.12], [0.05, -0.15, 0.11]]) {
+        const cr = mesh(wobble(new THREE.DodecahedronGeometry(r, 1), 0.032, 9, 4), mat)
+        cr.scale.set(1.25, 0.55, 0.95)
+        cr.position.set(x, 0.06, z)
+        cr.rotation.y = Math.random() * Math.PI
+        g.add(cr)
+      }
+      break
+    }
+
+    case 'malunggay': {
+      // Delicate clusters of tiny oval Filipino malunggay leaves on tender twigs
+      const leafMat = matte('#4d8d40', 0.78, { map: getLeafTex('#4d8d40') })
+      const stem = mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.58, 8), matte('#5c9448'))
+      stem.rotation.z = Math.PI / 2
+      stem.position.y = 0.06
+      g.add(stem)
+      for (let i = -2; i <= 2; i++) {
+        for (const side of [-1, 1]) {
+          const lf = mesh(new THREE.SphereGeometry(0.075, 10, 8), leafMat)
+          lf.scale.set(1.2, 0.22, 0.82)
+          lf.position.set(i * 0.11, 0.07, side * 0.11)
+          lf.rotation.y = side * 0.4
+          g.add(lf)
+        }
+      }
+      break
+    }
+
+    case 'garlic-rice': {
+      const dome = mesh(
+        new THREE.SphereGeometry(0.56, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        matte('#faf2d8', 0.82, { map: getRice(), bumpScale: 0.02 }),
+      )
+      dome.scale.set(1, 0.72, 1)
+      g.add(dome)
+      const chipMat = matte('#c98c3c', 0.72)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        const c = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 8), chipMat)
+        c.position.set(Math.cos(a) * 0.22, 0.36 + (i % 2) * 0.03, Math.sin(a) * 0.22)
+        g.add(c)
+      }
+      break
+    }
+
+    case 'turon-raw':
+    case 'turon': {
+      const isRaw = id === 'turon-raw'
+      const geo = new THREE.CapsuleGeometry(0.165, 0.96, 8, 20)
+      geo.rotateZ(Math.PI / 2)
+      const mat = isRaw
+        ? cookable(matte('#f5ebd4', 0.8), '#a85a1c')
+        : glossy('#ffffff', 0.24, { map: getPastry(), bumpScale: 0.02 })
+      const roll = mesh(geo, mat)
+      roll.position.y = 0.16
+      g.add(roll)
+      if (!isRaw) {
+        // Crackly amber caramel glaze ribbons drizzled over the fried turon
+        const glaze = glossy('#8c3810', 0.16)
+        for (const dx of [-0.28, 0, 0.28]) {
+          const rib = mesh(new THREE.TorusGeometry(0.168, 0.02, 8, 18, Math.PI), glaze)
+          rib.rotation.y = Math.PI / 2
+          rib.position.set(dx, 0.16, 0)
+          g.add(rib)
+        }
+      }
+      break
+    }
+
+    case 'canton-noodles':
+    case 'palabok-noodles': {
+      // Tangled sculpted nest of real coiled noodle strands!
+      const isPal = id === 'palabok-noodles'
+      const nMat = matte(isPal ? '#f5ead6' : '#e6b858', isPal ? 0.72 : 0.64)
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(a) * 0.42, 0.08 + (i % 3) * 0.06, Math.sin(a) * 0.42),
+          new THREE.Vector3(Math.cos(a + 1.1) * 0.25, 0.22 + (i % 2) * 0.08, Math.sin(a + 1.1) * 0.25),
+          new THREE.Vector3(Math.cos(a + 2.4) * 0.44, 0.1 + (i % 3) * 0.05, Math.sin(a + 2.4) * 0.44),
+        ])
+        g.add(mesh(new THREE.TubeGeometry(curve, 18, isPal ? 0.03 : 0.036, 8, false), nMat))
+      }
+      break
+    }
+
+    case 'pandan-jelly': {
+      const m = glossy('#4ba65c', 0.22, { opacity: 0.9 })
+      for (const [x, z] of [[0, 0], [0.16, 0.08], [-0.14, 0.07], [0.04, -0.15]]) {
+        const c = mesh(new RoundedBoxGeometry(0.15, 0.14, 0.15, 2, 0.025), m)
+        c.position.set(x, 0.075, z)
+        c.rotation.y = Math.random()
+        g.add(c)
+      }
+      break
+    }
+
+    case 'buko-strips': {
+      const m = toy('#f8f9f4', { rough: 0.42, clear: 0.2 })
+      for (let i = 0; i < 4; i++) {
+        const arc = mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 16, Math.PI * 1.1), m)
+        arc.rotation.set(Math.PI / 2, 0, i * 1.4)
+        arc.position.set((i - 1.5) * 0.08, 0.045 + (i % 2) * 0.02, (i % 2) * 0.08)
+        g.add(arc)
+      }
+      break
+    }
+
+    case 'brown-sugar': {
+      const m = matte('#8c5326', 0.9)
+      const pile = mesh(new THREE.ConeGeometry(0.24, 0.16, 18), m)
+      pile.position.y = 0.08
+      g.add(pile)
+      break
+    }
+
+    case 'cheese-grated': {
+      const m = matte('#f4cb4c', 0.68)
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2
+        const sh = mesh(new RoundedBoxGeometry(0.22, 0.035, 0.05, 2, 0.01), m)
+        sh.position.set(Math.cos(a) * 0.12, 0.04 + (i % 3) * 0.025, Math.sin(a) * 0.12)
+        sh.rotation.y = a + 0.5
+        g.add(sh)
+      }
       break
     }
   }

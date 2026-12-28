@@ -23,7 +23,7 @@ interface PlatingTrayProps {
 const TABS: Array<{ id: PlatingTab; label: string }> = [
   { id: 'extra', label: 'Extras' },
   { id: 'drink', label: 'Drinks' },
-  { id: 'plate', label: 'Plates' },
+  { id: 'plate', label: 'Dishes' },
   { id: 'accessory', label: 'Decor' },
 ]
 
@@ -134,6 +134,12 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
               })}
             </div>
           )}
+        </div>
+        <div className="plating-sidebar-foot">
+          <span>
+            <kbd className="kbd-hint">A</kbd> <kbd className="kbd-hint">D</kbd> or <kbd className="kbd-hint">←</kbd>{' '}
+            <kbd className="kbd-hint">→</kbd> spin dish · <kbd className="kbd-hint">R</kbd> rotate item
+          </span>
         </div>
       </aside>
 

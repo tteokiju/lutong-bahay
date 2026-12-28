@@ -335,6 +335,76 @@ export function createLabelTexture(text: string, bg: string, fg: string): THREE.
     ctx.fillStyle = '#ffffff'
     ctx.font = 'bold 18px sans-serif'
     ctx.fillText('CREAMY & SWEET', 256, 230)
+  } else if (key.includes('DEL MONTE')) {
+    // Classic Del Monte Filipino Style Tomato Sauce label
+    ctx.fillStyle = '#b9261e'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#1f6a34'
+    ctx.fillRect(0, 0, 512, 54)
+    ctx.fillStyle = '#f5d24c'
+    ctx.fillRect(0, 54, 512, 8)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 48px Georgia, serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('Del Monte', 256, 126)
+    ctx.fillStyle = '#fde9a6'
+    ctx.font = 'bold 28px "Jua", sans-serif'
+    ctx.fillText('TOMATO SAUCE', 256, 174)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 18px sans-serif'
+    ctx.fillText('FILIPINO STYLE', 256, 220)
+  } else if (key.includes('PATIS')) {
+    // Classic Filipino Patis (Fish Sauce) label
+    ctx.fillStyle = '#fdf4dc'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#c46b24'
+    ctx.fillRect(0, 0, 512, 62)
+    ctx.fillRect(0, 200, 512, 56)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 26px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('DATU PUTI', 256, 40)
+    ctx.fillStyle = '#8b3e12'
+    ctx.font = 'bold 62px "Jua", sans-serif'
+    ctx.fillText('PATIS', 256, 148)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.fillText('FISH SAUCE', 256, 234)
+  } else if (key.includes('GATA')) {
+    // Creamy Philippine Coconut Milk can label
+    ctx.fillStyle = '#2c7b48'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#fcfaf2'
+    ctx.fillRect(0, 74, 512, 114)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 28px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('COCO MAMA', 256, 48)
+    ctx.fillStyle = '#235e36'
+    ctx.font = 'bold 52px "Jua", sans-serif'
+    ctx.fillText('FRESH GATA', 256, 140)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 20px sans-serif'
+    ctx.fillText('COCONUT CREAM', 256, 224)
+  } else if (key.includes('CREAM')) {
+    // Classic All-Purpose Cream carton/can label
+    ctx.fillStyle = '#1b589c'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#fff9ec'
+    ctx.fillRect(0, 72, 512, 116)
+    ctx.fillStyle = '#d49a38'
+    ctx.fillRect(0, 66, 512, 6)
+    ctx.fillRect(0, 188, 512, 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 34px "Jua", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('NESTLE', 256, 46)
+    ctx.fillStyle = '#1b589c'
+    ctx.font = 'bold 42px "Jua", sans-serif'
+    ctx.fillText('ALL-PURPOSE', 256, 124)
+    ctx.fillStyle = '#c4772c'
+    ctx.font = 'bold 34px "Jua", sans-serif'
+    ctx.fillText('CREAM', 256, 168)
   } else {
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, 512, 256)
@@ -542,6 +612,70 @@ export function createLeafTexture(baseHex: string, veinHex = '#b7df96'): THREE.C
     ctx.stroke()
   }
   ctx.globalAlpha = 1
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** Woven rattan texture for Philippine coaster & baskets. */
+export function createRattanTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256)
+  ctx.fillStyle = '#cfa36e'
+  ctx.fillRect(0, 0, 256, 256)
+  for (let y = 0; y < 256; y += 16) {
+    for (let x = 0; x < 256; x += 16) {
+      const alt = ((x + y) / 16) % 2 === 0
+      ctx.fillStyle = alt ? '#dfb882' : '#b88952'
+      ctx.fillRect(x + 1, y + 1, 14, 14)
+      ctx.strokeStyle = 'rgba(92, 58, 24, 0.25)'
+      ctx.strokeRect(x + 1, y + 1, 14, 14)
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
+/** Blistered smoky grilled eggplant skin texture. */
+export function createCharredEggplantTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256)
+  ctx.fillStyle = '#4b2a58'
+  ctx.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 85; i++) {
+    const x = Math.random() * 256
+    const y = Math.random() * 256
+    const r = 6 + Math.random() * 22
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r)
+    g.addColorStop(0, Math.random() > 0.3 ? 'rgba(28, 22, 24, 0.65)' : 'rgba(130, 92, 62, 0.35)')
+    g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 256, 256)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** Natural earthy ginger & potato peel texture with root rings. */
+export function createRootSkinTexture(baseHex = '#cfa972'): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256)
+  ctx.fillStyle = baseHex
+  ctx.fillRect(0, 0, 256, 256)
+  ctx.strokeStyle = 'rgba(110, 78, 42, 0.28)'
+  ctx.lineWidth = 3
+  for (let y = 14; y < 256; y += 22) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.bezierCurveTo(85, y - 5, 170, y + 6, 256, y)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = 'rgba(92, 64, 34, 0.2)'
+    ctx.beginPath()
+    ctx.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 0, Math.PI * 2)
+    ctx.fill()
+  }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex

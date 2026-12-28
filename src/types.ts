@@ -1,3 +1,5 @@
+export type DishCategory = 'mains' | 'soups' | 'merienda' | 'desserts'
+
 export type DishId =
   | 'adobo'
   | 'sinigang'
@@ -7,6 +9,17 @@ export type DishId =
   | 'kare-kare'
   | 'lumpia'
   | 'sisig'
+  // 10 new Filipino classics!
+  | 'tinola'
+  | 'arroz-caldo'
+  | 'bicol-express'
+  | 'caldereta'
+  | 'tapsilog'
+  | 'tortang-talong'
+  | 'pancit-canton'
+  | 'palabok'
+  | 'turon'
+  | 'buko-pandan'
 
 export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge'
 
@@ -48,6 +61,11 @@ export type AccessoryId =
   | 'cutlery-set'
   | 'linen-napkin'
   | 'ceramic-coaster'
+  | 'woven-coaster'
+  | 'salt-pepper'
+  | 'soy-cruet'
+  | 'vintage-radio'
+  | 'polaroid-frame'
 
 export type IngredientId =
   // sliceable / whole produce
@@ -56,12 +74,24 @@ export type IngredientId =
   | 'onion'
   | 'carrot'
   | 'pork-grilled'
+  | 'ginger'
+  | 'papaya'
+  | 'potato'
+  | 'bell-pepper'
+  | 'eggplant-whole'
+  | 'saba-whole'
   // prepped
   | 'garlic-chips'
   | 'tomato-wedge'
   | 'onion-slices'
   | 'onion-half'
   | 'carrot-bits'
+  | 'ginger-slices'
+  | 'papaya-wedge'
+  | 'potato-cube'
+  | 'bell-pepper-strip'
+  | 'eggplant-charred'
+  | 'eggplant-omelet'
   // proteins
   | 'chicken-raw'
   | 'chicken'
@@ -74,6 +104,11 @@ export type IngredientId =
   | 'pork-slab'
   | 'pork-bits'
   | 'ground-pork'
+  | 'beef-tapa-raw'
+  | 'beef-tapa'
+  | 'beef-cube-raw'
+  | 'beef-cube'
+  | 'chicharon'
   // eggs
   | 'egg'
   | 'egg-yolk'
@@ -92,24 +127,34 @@ export type IngredientId =
   | 'kangkong'
   | 'pechay'
   | 'cabbage'
+  | 'malunggay'
   | 'corn'
   | 'eggplant-slice'
   | 'sitaw'
   | 'rice'
-  // lumpia
+  | 'garlic-rice'
+  // noodles & rolls
   | 'lumpia'
   | 'lumpia-raw'
-  // halo-halo
+  | 'turon-raw'
+  | 'turon'
+  | 'canton-noodles'
+  | 'palabok-noodles'
+  // halo-halo & desserts
   | 'ice'
   | 'red-beans'
   | 'nata'
   | 'kaong'
   | 'gulaman'
+  | 'pandan-jelly'
+  | 'buko-strips'
   | 'banana'
   | 'ube'
   | 'flan-slice'
   | 'ice-cream'
   | 'pinipig'
+  | 'brown-sugar'
+  | 'cheese-grated'
   // sides & sweets
   | 'peanuts'
   | 'bagoong'
@@ -180,12 +225,14 @@ export interface DishVariant {
   swap?: Record<string, IngredientId>
 }
 
+export type ItemPlacement = 'dish' | 'table' | 'coaster'
+
 export interface GarnishDef {
   id: IngredientId
   label: string
   maxCount: number
   scale: number
-  placement?: 'dish' | 'table'
+  placement?: ItemPlacement
 }
 
 export interface PlacedGarnish {
@@ -195,7 +242,7 @@ export interface PlacedGarnish {
   z: number
   rotY: number
   scale: number
-  placement?: 'dish' | 'table'
+  placement?: ItemPlacement
 }
 
 export interface StampDef {
@@ -211,6 +258,7 @@ export type BiteSound = 'crunch' | 'soft' | 'slurp' | 'chew' | 'icy'
 export interface DishDef {
   id: DishId
   name: string
+  category: DishCategory
   subtitle: string
   eatVerb: string
   eatActionLabel: string

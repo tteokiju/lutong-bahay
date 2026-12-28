@@ -359,8 +359,125 @@ export const ToppingIcon: React.FC<{ id: IngredientId | string; size?: number }>
     case 'ceramic-coaster':
       return (
         <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-          <circle cx="24" cy="24" r="15" fill="#e4ccb0" stroke="#c9a882" strokeWidth="1.8" />
+          <circle cx="24" cy="24" r="15" fill="#f7f4ee" stroke="#d5cfc5" strokeWidth="1.8" />
           <circle cx="24" cy="24" r="10.5" fill="none" stroke="#8ba8ba" strokeWidth="2.2" />
+        </svg>
+      )
+    case 'woven-coaster':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <circle cx="24" cy="24" r="15.5" fill="#cfa36e" stroke="#a67945" strokeWidth="2" />
+          <circle cx="24" cy="24" r="11" fill="none" stroke="#e4c290" strokeWidth="2" strokeDasharray="3 3" />
+          <circle cx="24" cy="24" r="6" fill="none" stroke="#a67945" strokeWidth="1.6" strokeDasharray="3 2" />
+        </svg>
+      )
+    case 'salt-pepper':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="11" y="18" width="11" height="20" rx="4" fill="#faf8f4" stroke="#cfd5da" strokeWidth="1.4" />
+          <path d="M11 19 A5.5 5.5 0 0 1 22 19 Z" fill="#8ba8ba" />
+          <rect x="26" y="18" width="11" height="20" rx="4" fill="#4a545e" />
+          <path d="M26 19 A5.5 5.5 0 0 1 37 19 Z" fill="#d48d5d" />
+        </svg>
+      )
+    case 'soy-cruet':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M14 20 L12 38 L24 38 L22 20 Z" fill="#4a220e" stroke="#b9c8d2" strokeWidth="1.5" />
+          <rect x="15.5" y="12" width="5" height="8" rx="2" fill="#c84434" />
+          <ellipse cx="33" cy="34" rx="8" ry="4" fill="#ffffff" stroke="#8ba8ba" strokeWidth="1.5" />
+          <circle cx="33" cy="31" r="4" fill="#6d9c3c" />
+        </svg>
+      )
+    case 'vintage-radio':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M34 16 L38 7" stroke="#9aa5ad" strokeWidth="2" strokeLinecap="round" />
+          <rect x="8" y="16" width="32" height="22" rx="6" fill="#8faec0" />
+          <rect x="12" y="21" width="14" height="12" rx="3" fill="#f4ede0" />
+          <circle cx="32" cy="27" r="4.5" fill="#e2b86b" />
+        </svg>
+      )
+    case 'polaroid-frame':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="12" y="8" width="24" height="29" rx="2.5" fill="#ffffff" stroke="#d5dce2" strokeWidth="1.5" />
+          <rect x="15" y="11" width="18" height="17" rx="1" fill="#9ab5c5" />
+          <circle cx="28" cy="16" r="3" fill="#f2c05c" />
+          <rect x="14" y="36" width="20" height="5" rx="2" fill="#c99a6b" />
+        </svg>
+      )
+    case 'malunggay':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M12 34 L36 14" stroke="#5c9448" strokeWidth="2.2" strokeLinecap="round" />
+          <ellipse cx="18" cy="23" rx="4.5" ry="3" fill="#4d8d40" />
+          <ellipse cx="26" cy="27" rx="4.5" ry="3" fill="#599a4a" />
+          <ellipse cx="25" cy="17" rx="4.5" ry="3" fill="#4d8d40" />
+          <ellipse cx="33" cy="21" rx="4.5" ry="3" fill="#599a4a" />
+        </svg>
+      )
+    case 'papaya-wedge':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M10 30 Q24 14 38 30 Q24 38 10 30 Z" fill="#dfecbf" stroke="#5e8f42" strokeWidth="3" />
+        </svg>
+      )
+    case 'ginger-slices':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="18" cy="24" rx="8" ry="5.5" fill="#f4df9b" stroke="#cfa870" strokeWidth="2" />
+          <ellipse cx="30" cy="28" rx="7.5" ry="5" fill="#f4df9b" stroke="#cfa870" strokeWidth="2" />
+        </svg>
+      )
+    case 'chicharon':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M11 28 C10 18, 22 14, 31 19 C39 23, 38 34, 26 35 C16 36, 12 33, 11 28 Z" fill="#e0b36a" stroke="#b68038" strokeWidth="1.6" />
+          <circle cx="20" cy="24" r="2.2" fill="#f2d294" />
+          <circle cx="29" cy="27" r="2.5" fill="#c78e42" />
+        </svg>
+      )
+    case 'cheese-grated':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <g fill="#f4cb4c">
+            <rect x="11" y="20" width="14" height="3.6" rx="1.8" transform="rotate(-15 18 22)" />
+            <rect x="22" y="18" width="15" height="3.6" rx="1.8" transform="rotate(14 29 20)" />
+            <rect x="14" y="28" width="16" height="3.6" rx="1.8" transform="rotate(8 22 30)" />
+            <rect x="24" y="30" width="13" height="3.6" rx="1.8" transform="rotate(-12 30 32)" />
+          </g>
+        </svg>
+      )
+    case 'bell-pepper-strip':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="10" y="18" width="22" height="6" rx="3" transform="rotate(-14 21 21)" fill="#d44334" />
+          <rect x="16" y="26" width="22" height="6" rx="3" transform="rotate(10 27 29)" fill="#569442" />
+        </svg>
+      )
+    case 'potato-cube':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="12" y="18" width="13" height="12" rx="3.5" fill="#f0d894" stroke="#cfa964" strokeWidth="1.5" />
+          <rect x="23" y="23" width="13" height="12" rx="3.5" fill="#ebd082" stroke="#cfa964" strokeWidth="1.5" />
+        </svg>
+      )
+    case 'pandan-jelly':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="12" y="16" width="12" height="12" rx="3" fill="#4ba65c" />
+          <rect x="25" y="19" width="11" height="11" rx="3" fill="#5db86e" />
+          <rect x="18" y="27" width="11" height="11" rx="3" fill="#3f944f" />
+        </svg>
+      )
+    case 'buko-strips':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <g fill="none" stroke="#f2f4ec" strokeWidth="4.2" strokeLinecap="round">
+            <path d="M12 22 Q24 14 36 22" />
+            <path d="M14 30 Q24 23 35 31" />
+          </g>
         </svg>
       )
     default:
@@ -455,6 +572,108 @@ export const DishIcon: React.FC<{ id: DishId; size?: number }> = ({ id, size = 3
           <ellipse cx="24" cy="26" rx="13" ry="6.5" fill="#874824" />
           <ellipse cx="24" cy="25" rx="6.5" ry="4.5" fill="#ffffff" />
           <circle cx="24" cy="25" r="2.8" fill="#f59c1e" />
+        </svg>
+      )
+    case 'tinola':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M7 22 C8 36, 15 41, 24 41 C33 41, 40 36, 41 22 Z" fill="#faf8f4" stroke="#6c9157" strokeWidth="2" />
+          <ellipse cx="24" cy="22" rx="17" ry="7.5" fill="#dec984" stroke="#faf8f4" strokeWidth="2" />
+          <ellipse cx="20" cy="22" rx="6" ry="3.8" fill="#b88454" />
+          <path d="M26 20 Q32 16 34 22 Z" fill="#dfecbf" />
+          <circle cx="15" cy="24" r="2.6" fill="#4d8d40" />
+        </svg>
+      )
+    case 'arroz-caldo':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M7 22 C8 36, 15 41, 24 41 C33 41, 40 36, 41 22 Z" fill="#ffffff" stroke="#d48d5d" strokeWidth="2" />
+          <ellipse cx="24" cy="22" rx="17" ry="7.5" fill="#e6c56c" stroke="#ffffff" strokeWidth="2" />
+          <ellipse cx="19" cy="22" rx="5" ry="3.4" fill="#ffffff" />
+          <circle cx="19" cy="22" r="2.2" fill="#f0b138" />
+          <circle cx="29" cy="21" r="2" fill="#c98c3c" />
+          <circle cx="31" cy="24" r="1.8" fill="#5da346" />
+        </svg>
+      )
+    case 'bicol-express':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="28" rx="19" ry="12" fill="#ffffff" stroke="#8ba8ba" strokeWidth="2" />
+          <ellipse cx="24" cy="28" rx="13.5" ry="8" fill="#ebd2a0" />
+          <rect x="16" y="23" width="8" height="6" rx="2.5" fill="#8b4d2a" />
+          <rect x="25" y="25" width="8" height="6" rx="2.5" fill="#9c5934" />
+          <path d="M18 22 Q26 20 33 24" stroke="#5da346" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+          <circle cx="23" cy="28" r="2" fill="#dc3b30" />
+        </svg>
+      )
+    case 'caldereta':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M7 22 C8 36, 15 41, 24 41 C33 41, 40 36, 41 22 Z" fill="#ffffff" stroke="#c44b2d" strokeWidth="2" />
+          <ellipse cx="24" cy="22" rx="17" ry="7.5" fill="#b63c20" stroke="#ffffff" strokeWidth="2" />
+          <rect x="16" y="19" width="7" height="5.5" rx="2" fill="#6b361e" />
+          <rect x="26" y="19" width="6" height="5" rx="2" fill="#f0d894" />
+          <path d="M19 25 L29 24" stroke="#f4cb4c" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      )
+    case 'tapsilog':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="28" rx="19" ry="12" fill="#ffffff" stroke="#8ba8ba" strokeWidth="2" />
+          <path d="M11 26 C11 19, 21 17, 23 25 Z" fill="#faf2d8" stroke="#dfd5be" strokeWidth="1" />
+          <rect x="24" y="21" width="12" height="5" rx="2" fill="#5c2c18" />
+          <rect x="25" y="27" width="11" height="4.5" rx="2" fill="#6d351d" />
+          <ellipse cx="17" cy="31" rx="5.5" ry="4" fill="#ffffff" stroke="#e2dcd2" strokeWidth="1" />
+          <circle cx="17" cy="31" r="2.2" fill="#f59c1e" />
+        </svg>
+      )
+    case 'tortang-talong':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="28" rx="19" ry="12" fill="#ffffff" stroke="#8ba8ba" strokeWidth="2" />
+          <ellipse cx="22" cy="28" rx="11" ry="6.2" fill="#d99f42" />
+          <path d="M33 28 L39 27" stroke="#4c7636" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="16" cy="33" r="4" fill="#cf402c" />
+        </svg>
+      )
+    case 'pancit-canton':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="28" rx="19" ry="12" fill="#ffffff" stroke="#8ba8ba" strokeWidth="2" />
+          <ellipse cx="23" cy="27" rx="13" ry="7.5" fill="#e6b858" />
+          <path d="M14 27 Q23 22 32 27 M16 30 Q24 26 31 30" stroke="#c28e34" strokeWidth="2" fill="none" />
+          <circle cx="29" cy="25" r="3.4" fill="#f07c5a" />
+          <circle cx="36" cy="31" r="3.5" fill="#6da03b" />
+        </svg>
+      )
+    case 'palabok':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="28" rx="19" ry="12" fill="#ffffff" stroke="#d48d5d" strokeWidth="2" />
+          <ellipse cx="24" cy="27" rx="13.5" ry="8" fill="#df6b1d" />
+          <ellipse cx="18" cy="27" rx="4" ry="2.8" fill="#ffffff" />
+          <circle cx="18" cy="27" r="1.8" fill="#f0b138" />
+          <circle cx="29" cy="26" r="3.2" fill="#f07c5a" />
+          <circle cx="24" cy="31" r="2.6" fill="#e0b36a" />
+        </svg>
+      )
+    case 'turon':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <ellipse cx="24" cy="30" rx="19" ry="11" fill="#ffffff" stroke="#d48d5d" strokeWidth="2" />
+          <rect x="11" y="20" width="25" height="7" rx="3.5" transform="rotate(-10 23 23)" fill="#b86b24" />
+          <rect x="12" y="27" width="25" height="7" rx="3.5" transform="rotate(-5 24 30)" fill="#c97a2c" />
+          <path d="M16 20 L18 28 M25 19 L27 27" stroke="#7d2c0b" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'buko-pandan':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M8 22 C9 36, 15 41, 24 41 C33 41, 39 36, 40 22 Z" fill="#ffffff" stroke="#579c5b" strokeWidth="2" />
+          <ellipse cx="24" cy="22" rx="16" ry="7.2" fill="#e6f2df" stroke="#ffffff" strokeWidth="2" />
+          <rect x="15" y="19" width="6" height="5" rx="1.5" fill="#4ba65c" />
+          <rect x="27" y="20" width="6" height="5" rx="1.5" fill="#5db86e" />
+          <circle cx="24" cy="20" r="4" fill="#a474ce" />
         </svg>
       )
   }

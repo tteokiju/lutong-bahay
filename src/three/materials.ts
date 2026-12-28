@@ -22,21 +22,21 @@ export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.Me
   const c = new THREE.Color(color)
   const m = new THREE.MeshPhysicalMaterial({
     color: o.vertexColors ? 0xffffff : c,
-    roughness: o.rough ?? 0.34,
+    roughness: o.rough ?? 0.66,
     metalness: o.metal ?? 0,
-    clearcoat: o.clear ?? 0.52,
-    clearcoatRoughness: 0.16,
-    reflectivity: 0.65,
+    clearcoat: o.clear ?? 0.06,
+    clearcoatRoughness: 0.42,
+    reflectivity: 0.35,
     vertexColors: !!o.vertexColors,
     side: o.side ?? THREE.FrontSide,
     map: o.map ?? null,
     bumpMap: o.bumpMap === undefined ? getOrganicBump() : o.bumpMap,
-    bumpScale: o.bumpScale ?? 0.0045,
+    bumpScale: o.bumpScale ?? 0.014,
   })
   if (o.sheen) {
     m.sheen = o.sheen
-    m.sheenRoughness = 0.45
-    m.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.6)
+    m.sheenRoughness = 0.62
+    m.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.45)
   }
   if (o.glow) {
     m.emissive = c.clone()
@@ -50,17 +50,17 @@ export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.Me
   return m
 }
 
-/** Wet, saucy, caramelized surfaces with studio softbox clearcoat shine. */
-export const glossy = (c: THREE.ColorRepresentation, rough = 0.14, o: ToyOpts = {}) =>
-  toy(c, { rough, clear: 0.96, glow: 0.03, ...o })
+/** Wet, saucy, caramelized surfaces — realistic appetizing glaze without plastic glare. */
+export const glossy = (c: THREE.ColorRepresentation, rough = 0.28, o: ToyOpts = {}) =>
+  toy(c, { rough: Math.max(0.22, rough), clear: 0.48, bumpScale: 0.012, glow: 0.015, ...o })
 
-/** Dry, matte surfaces: rice, leaves, raw meat, paper. */
-export const matte = (c: THREE.ColorRepresentation, rough = 0.62, o: ToyOpts = {}) =>
-  toy(c, { rough, clear: 0.08, sheen: 0.32, ...o })
+/** Dry, textured surfaces: rice, leaves, raw produce, wrappers, bread, noodles. */
+export const matte = (c: THREE.ColorRepresentation, rough = 0.84, o: ToyOpts = {}) =>
+  toy(c, { rough, clear: 0, sheen: 0.22, bumpScale: 0.018, ...o })
 
-/** Glazed ceramic. */
+/** Glazed ceramic stoneware. */
 export const ceramic = (c: THREE.ColorRepresentation, map: THREE.Texture | null = null) =>
-  toy(c, { rough: 0.22, clear: 0.78, bumpScale: 0.002, map })
+  toy(c, { rough: 0.32, clear: 0.46, bumpScale: 0.004, map })
 
 /** Brushed steel / aluminium. */
 export const metal = (c: THREE.ColorRepresentation = '#cfd5da', rough = 0.32) =>

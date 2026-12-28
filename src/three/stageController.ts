@@ -78,6 +78,14 @@ interface SpringState {
   baseScale: number
 }
 
+interface LiquidRipple {
+  mesh: THREE.Mesh
+  age: number
+  maxAge: number
+  delay: number
+  maxScale: number
+}
+
 interface FryPiece {
   obj: THREE.Object3D
   flipped: number
@@ -207,6 +215,12 @@ export class StageController {
 
   // Finished dish, plating & bite-mark eating
   private builtDish: BuiltDish | null = null
+  private platePivot = new THREE.Group()
+  private dishTurnInput = 0
+  private dishTurnVel = 0
+  private ripples: LiquidRipple[] = []
+  private simBubbleTimer = 0
+  private vesselContentItems: THREE.Object3D[] = []
   private garnishMeshes = new Map<string, THREE.Group>()
   private garnishBiteState = new Map<string, number>()
   private selectedGarnishUid: string | null = null
@@ -245,17 +259,16 @@ export class StageController {
     this.renderer.toneMappingExposure = 1.08
     container.appendChild(this.renderer.domElement)
 
-    // Studio RoomEnvironment reflection map — gives smooth toy-food clearcoat sheen!
+    // Natural kitchen daylight IBL — balanced so food looks organically textured, not shiny plastic!
     const pmrem = new THREE.PMREMGenerator(this.renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.85
+    this.scene.environmentIntensity = 0.48
     pmrem.dispose()
 
-    // Studio softbox lighting for glossy ceramic/clay miniature food shading
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c5d4df', 0.48)
+    const hemi = new THREE.HemisphereLight('#ffffff', '#c5d4df', 0.56)
     this.scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fffbf2', 2.3)
+    const key = new THREE.DirectionalLight('#fffbf2', 2.25)
     key.position.set(-4.2, 8.8, 5.2)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
@@ -348,7 +361,12 @@ export class StageController {
       this.activeGroup.remove(this.activeGroup.children[0])
     }
     this.particles = []
+    this.ripples = []
+    this.vesselContentItems = []
     this.springs.clear()
+    this.platePivot = new THREE.Group()
+    this.dishTurnInput = 0
+    this.dishTurnVel = 0
     this.hoveredChopTarget = null
     this.pourLockedActive = false
     this.packetLockedActive = false
@@ -543,7 +561,10 @@ export class StageController {
         const cy = liqCol ? v.baseY + (v.topY - v.baseY) * level - 0.08 : v.baseY + 0.04
         m.position.set(Math.cos(a) * r, cy, Math.sin(a) * r)
         m.rotation.y = a
+        m.userData.baseY = cy
+        m.userData.bobPhase = i * 1.15
         contentGroup.add(m)
+        if (liqCol) this.vesselContentItems.push(m)
       })
     }
     return { v, contentGroup }
@@ -887,10 +908,19 @@ export class StageController {
     this.softBlob.visible = true
     this.softBlob.scale.setScalar(1.25)
 
+    this.platePivot = new THREE.Group()
+    this.activeGroup.add(this.platePivot)
     this.builtDish = buildFinishedDish(dishId, variantId, 1.0, this.plateStyle)
-    this.activeGroup.add(this.builtDish.group)
+    this.platePivot.add(this.builtDish.group)
 
-    if (dishId === 'sinigang' || dishId === 'bulalo' || dishId === 'sisig') {
+    if (
+      dishId === 'sinigang' ||
+      dishId === 'bulalo' ||
+      dishId === 'sisig' ||
+      dishId === 'tinola' ||
+      dishId === 'arroz-caldo' ||
+      dishId === 'caldereta'
+    ) {
       this.steamActive = true
       this.steamOrigin.set(0, this.builtDish.surfaceY + 0.35, 0)
     }
@@ -901,22 +931,26 @@ export class StageController {
       new THREE.Vector3(0, this.builtDish.surfaceY, 0),
     )
 
-    // Frame slightly right/zoomed-out so the left-side Pinterest plating menu + table drinks/accessories fit nicely!
+    // Frame slightly right & zoomed-out so the 1/4-width left sidebar + realistically scaled drinks/accessories fit!
     if (dishId === 'halo-halo') {
-      this.camPosTarget.set(-0.45, 5.2, 8.6)
-      this.camLookTarget.set(-0.45, 1.0, 0.25)
+      this.camPosTarget.set(-0.75, 5.4, 9.2)
+      this.camLookTarget.set(-0.75, 1.0, 0.25)
     } else {
-      this.camPosTarget.set(-0.45, 5.8, 7.6)
-      this.camLookTarget.set(-0.45, 0.25, 0.3)
+      this.camPosTarget.set(-0.75, 6.2, 8.4)
+      this.camLookTarget.set(-0.75, 0.25, 0.25)
     }
+  }
+
+  public setDishTurnInput(dir: -1 | 0 | 1) {
+    this.dishTurnInput = dir
   }
 
   public updatePlateStyle(plateStyle: PlateStyleId, garnishes: PlacedGarnish[]) {
     this.plateStyle = plateStyle
     if (!this.builtDish) return
-    this.activeGroup.remove(this.builtDish.group)
+    this.platePivot.remove(this.builtDish.group)
     this.builtDish = buildFinishedDish(this.dishId, this.variantId, 1.0, plateStyle)
-    this.activeGroup.add(this.builtDish.group)
+    this.platePivot.add(this.builtDish.group)
     this.impulseSpring(this.builtDish.group, -2.6, 210, 12, 1.0)
     this.syncGarnishes(garnishes)
   }
@@ -939,8 +973,10 @@ export class StageController {
     this.softBlob.visible = true
     this.softBlob.scale.setScalar(1.22)
 
+    this.platePivot = new THREE.Group()
+    this.activeGroup.add(this.platePivot)
     this.builtDish = buildFinishedDish(dishId, variantId, 1.0, plateStyle)
-    this.activeGroup.add(this.builtDish.group)
+    this.platePivot.add(this.builtDish.group)
     this.syncGarnishes(garnishes)
 
     this.builtDish.biteParts.forEach((p, idx) => {
@@ -1016,26 +1052,45 @@ export class StageController {
     }
   }
 
+  private computeTableItemY(x: number, z: number, placement: string): number {
+    if (placement === 'coaster') return 0.004
+    if (placement !== 'table') return (this.builtDish?.surfaceY || 0.28) + 0.02
+    // Check if this table item (drink/accessory) sits over any coaster -> rest cleanly ON TOP of the coaster!
+    for (const m of this.garnishMeshes.values()) {
+      if (m.userData.placement !== 'coaster' || !m.visible) continue
+      if (Math.hypot(m.position.x - x, m.position.z - z) < 0.72) {
+        return 0.072
+      }
+    }
+    return 0.01
+  }
+
   public syncGarnishes(garnishes: PlacedGarnish[]) {
     if (!this.builtDish) return
     const alive = new Set(garnishes.map((g) => g.uid))
     for (const [uid, m] of this.garnishMeshes.entries()) {
       if (!alive.has(uid)) {
-        this.activeGroup.remove(m)
+        m.parent?.remove(m)
         this.garnishMeshes.delete(uid)
         this.garnishBiteState.delete(uid)
       }
     }
-    for (const item of garnishes) {
+    // Sync coasters first so drinks immediately detect coasters underneath them
+    const ordered = [...garnishes].sort((a, b) =>
+      a.placement === 'coaster' ? -1 : b.placement === 'coaster' ? 1 : 0,
+    )
+    for (const item of ordered) {
       let m = this.garnishMeshes.get(item.uid)
-      const isTable = item.placement === 'table'
-      const targetY = isTable ? 0.01 : this.builtDish.surfaceY + 0.02
+      const placement = item.placement || 'dish'
+      const isDishItem = placement === 'dish'
+      const targetY = this.computeTableItemY(item.x, item.z, placement)
       if (!m) {
         m = buildIngredient(item.garnishId)
         m.userData.garnishUid = item.uid
         m.userData.baseScale = item.scale
-        m.userData.placement = item.placement || 'dish'
-        this.activeGroup.add(m)
+        m.userData.placement = placement
+        if (isDishItem) this.platePivot.add(m)
+        else this.activeGroup.add(m)
         this.garnishMeshes.set(item.uid, m)
         this.garnishBiteState.set(item.uid, 0)
         this.spawnBurst(new THREE.Vector3(item.x, targetY + 0.14, item.z), '#ffffff', 5)
@@ -1049,7 +1104,7 @@ export class StageController {
       m.position.set(item.x, targetY, item.z)
       m.rotation.y = item.rotY
       const nibble = bState === 1 ? 0.62 : 1
-      const targetSc = item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.1 : 1)
+      const targetSc = item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.07 : 1)
       const sp = this.springs.get(m)
       if (sp) sp.baseScale = targetSc
       else m.scale.setScalar(targetSc)
@@ -1100,10 +1155,10 @@ export class StageController {
       this.activeGroup.add(c)
     }
 
-    // Nearby dish toppings get visibly bitten then disappear cleanly (table drinks/accessories stay!)
+    // Nearby dish toppings get visibly bitten then disappear cleanly (table drinks/accessories/coasters stay!)
     const isFinal = this.bitesTaken >= total
     for (const [uid, gMesh] of this.garnishMeshes.entries()) {
-      if (gMesh.userData.placement === 'table') continue
+      if (gMesh.userData.placement === 'table' || gMesh.userData.placement === 'coaster') continue
       const state = this.garnishBiteState.get(uid) || 0
       if (state >= 2) continue
       const dist = Math.hypot(gMesh.position.x - worldPos.x, gMesh.position.z - worldPos.z)
@@ -1214,6 +1269,34 @@ export class StageController {
   private addTrauma(amount: number) {
     if (this.reducedMotion) return
     this.trauma = Math.min(1, this.trauma + Math.max(0, amount))
+  }
+
+  /** Spawn 2 concentric expanding liquid surface ripples at impact! */
+  private spawnLiquidRipple(x: number, y: number, z: number, tint = '#ffffff') {
+    const baseColor = new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), 0.65)
+    for (let ring = 0; ring < 2; ring++) {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.016, 8, 32),
+        new THREE.MeshBasicMaterial({
+          color: baseColor,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+        }),
+      )
+      m.rotation.x = Math.PI / 2
+      m.position.set(x, y + 0.025, z)
+      m.scale.setScalar(0.25)
+      m.visible = ring === 0
+      this.activeGroup.add(m)
+      this.ripples.push({
+        mesh: m,
+        age: 0,
+        delay: ring * 0.14,
+        maxAge: 0.72 + ring * 0.16,
+        maxScale: 2.1 + ring * 0.55,
+      })
+    }
   }
 
   private spawnBurst(origin: THREE.Vector3, colorHex: string, count: number) {
@@ -1485,28 +1568,42 @@ export class StageController {
     if (!this.isDragging) return
 
     if (this.mode === 'plate' && this.dragTarget && this.builtDish) {
-      const isTable = this.dragTarget.userData.placement === 'table'
-      const maxR = isTable ? 2.95 : this.builtDish.maxRadius
-      const minTableR = 1.65
-      let x = this.lastHitPoint.x
-      let z = this.lastHitPoint.z
+      const placement = (this.dragTarget.userData.placement as string) || 'dish'
+      const isDishItem = placement === 'dish'
+      const isTableOrCoaster = !isDishItem
+      const maxR = isTableOrCoaster ? 3.45 : this.builtDish.maxRadius
+      const minTableR = 1.75
+
+      // Convert hit point into platePivot local space for dish items (so dragging works at any turntable angle!)
+      let pt = this.lastHitPoint.clone()
+      if (isDishItem) pt = this.platePivot.worldToLocal(pt)
+
+      let x = pt.x
+      let z = pt.z
       const dist = Math.hypot(x, z)
       if (dist > maxR) {
         x = (x / dist) * maxR
         z = (z / dist) * maxR
-      } else if (isTable && dist < minTableR) {
+      } else if (isTableOrCoaster && dist < minTableR) {
         const ang = dist > 0.001 ? Math.atan2(z, x) : 0.4
         x = Math.cos(ang) * minTableR
         z = Math.sin(ang) * minTableR
       }
-      const targetY = isTable ? 0.06 : this.builtDish.surfaceY + 0.08
+
+      const targetY =
+        placement === 'coaster'
+          ? 0.004
+          : placement === 'table'
+            ? this.computeTableItemY(x, z, 'table') + 0.04
+            : this.builtDish.surfaceY + 0.08
       this.dragTarget.position.set(x, targetY, z)
-      // Prevent dragged item from merging into same-layer plated items
+
+      // Prevent same-layer items from merging (coasters NEVER push away drinks so drinks sit right on top!)
       const dragUid = this.dragTarget.userData.garnishUid as string
-      const minSep = isTable ? 0.68 : 0.42
+      const minSep = placement === 'coaster' ? 0.95 : placement === 'table' ? 0.85 : 0.42
       for (const [uid, other] of this.garnishMeshes.entries()) {
         if (uid === dragUid || !other.visible) continue
-        if ((other.userData.placement === 'table') !== isTable) continue
+        if ((other.userData.placement || 'dish') !== placement) continue
         const dx = this.dragTarget.position.x - other.position.x
         const dz = this.dragTarget.position.z - other.position.z
         const d = Math.hypot(dx, dz)
@@ -1521,6 +1618,14 @@ export class StageController {
       if (clampedDist > maxR) {
         this.dragTarget.position.x = (this.dragTarget.position.x / clampedDist) * maxR
         this.dragTarget.position.z = (this.dragTarget.position.z / clampedDist) * maxR
+      }
+      // If a coaster moved, smoothly refresh resting heights of drinks on the table
+      if (placement === 'coaster') {
+        for (const m of this.garnishMeshes.values()) {
+          if (m.userData.placement === 'table') {
+            m.position.y = this.computeTableItemY(m.position.x, m.position.z, 'table')
+          }
+        }
       }
       this.callbacks.onGarnishMove?.(dragUid, this.dragTarget.position.x, this.dragTarget.position.z)
       return
@@ -1756,7 +1861,97 @@ export class StageController {
 
     if (this.mode === 'serve' && this.builtDish) {
       this.dishSpinTarget += dt * 0.25
-      this.builtDish.group.rotation.y = Math.sin(this.dishSpinTarget) * 0.22
+      this.platePivot.rotation.y = Math.sin(this.dishSpinTarget) * 0.22
+    }
+    if (this.mode === 'plate' && this.builtDish) {
+      const targetVel = this.dishTurnInput * 2.1
+      this.dishTurnVel = THREE.MathUtils.lerp(this.dishTurnVel, targetVel, Math.min(1, dt * 10))
+      if (Math.abs(this.dishTurnVel) > 0.002) {
+        this.platePivot.rotation.y += this.dishTurnVel * dt
+      }
+    }
+
+    // Living ambient motion across every mode so nothing ever feels stiff or frozen!
+    if (!this.reducedMotion) {
+      if (this.mode === 'hub' && this.hubCounterGroup) {
+        this.hubCounterGroup.children.forEach((child, i) => {
+          child.rotation.y = Math.sin(t * 0.9 + i * 1.4) * 0.06
+        })
+      }
+      // Dancing scented candle flames
+      this.activeGroup.traverse((o) => {
+        if (o.userData.flickerFlame) {
+          const flick = 1 + Math.sin(t * 13 + o.id) * 0.1 + Math.sin(t * 19.7) * 0.07
+          o.scale.set(1 / Math.sqrt(flick), flick, 1 / Math.sqrt(flick))
+          o.rotation.z = Math.sin(t * 7.3) * 0.09
+        }
+      })
+      // Gently bobbing uncracked eggs
+      for (let i = 0; i < this.crackEggs.length; i++) {
+        const egg = this.crackEggs[i]
+        if (!egg.userData.cracked && this.vessel) {
+          egg.position.y = this.vessel.topY + 0.72 + Math.sin(t * 2.6 + i * 1.2) * 0.045
+          egg.rotation.z = Math.sin(t * 1.9 + i) * 0.06
+        }
+      }
+      // Subtle floating sway of pot ingredients & gentle liquid surface simmer
+      for (const item of this.vesselContentItems) {
+        const baseY = (item.userData.baseY as number) || 0.6
+        const ph = (item.userData.bobPhase as number) || 0
+        item.position.y = baseY + Math.sin(t * 2.3 + ph) * 0.018
+        item.rotation.z = Math.sin(t * 1.7 + ph) * 0.045
+      }
+      if (this.vesselLiquid && this.mode === 'cook' && this.currentStep?.config.liquid) {
+        this.simBubbleTimer -= dt
+        const isWarm = this.currentStep.action === 'heat' || this.currentStep.action === 'skim' || this.currentStep.action === 'stir' || this.currentStep.action === 'drop' || this.currentStep.action === 'packet'
+        if (isWarm && this.simBubbleTimer <= 0 && this.vessel) {
+          this.simBubbleTimer = 0.24 + Math.random() * 0.22
+          const ang = Math.random() * Math.PI * 2
+          const rad = Math.random() * this.vessel.innerRadius * 0.78
+          const liqLevel = this.currentStep.config.level ?? 0.55
+          const ly = this.vessel.baseY + (this.vessel.topY - this.vessel.baseY) * liqLevel
+          const b = mesh(
+            new THREE.SphereGeometry(0.035 + Math.random() * 0.025, 8, 6),
+            new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42 }),
+          )
+          b.position.set(this.vessel.group.position.x + Math.cos(ang) * rad, ly + 0.02, this.vessel.group.position.z + Math.sin(ang) * rad)
+          this.activeGroup.add(b)
+          this.particles.push({
+            mesh: b,
+            vel: new THREE.Vector3(0, 0.26, 0),
+            life: 0,
+            maxLife: 0.42,
+            gravity: 0.2,
+            scale0: 1.0,
+            fadeOut: true,
+          })
+        }
+      }
+      // Subtle sizzling micro-tremble on frying/grilling pieces
+      for (let i = 0; i < this.fryPieces.length; i++) {
+        const fp = this.fryPieces[i]
+        if (fp.flipAnim <= 0) {
+          fp.obj.rotation.z = Math.sin(t * 22 + i * 2.3) * 0.018
+        }
+      }
+    }
+
+    // Expanding concentric liquid surface ripples!
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const rp = this.ripples[i]
+      rp.age += dt
+      if (rp.age < rp.delay) continue
+      const localAge = rp.age - rp.delay
+      if (localAge >= rp.maxAge) {
+        this.activeGroup.remove(rp.mesh)
+        this.ripples.splice(i, 1)
+        continue
+      }
+      rp.mesh.visible = true
+      const p = localAge / rp.maxAge
+      const easeOut = 1 - Math.pow(1 - p, 2.2)
+      rp.mesh.scale.setScalar(0.25 + easeOut * rp.maxScale)
+      ;(rp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.8
     }
     if (this.biteBounce > 0 && this.builtDish) {
       this.biteBounce = Math.max(0, this.biteBounce - dt * 4)
@@ -2077,10 +2272,12 @@ export class StageController {
           if (inLiquid && !dp.splashed) {
             dp.splashed = true
             sfx.splash(0.92)
+            this.spawnLiquidRipple(dp.obj.position.x, liquidY, dp.obj.position.z, this.currentStep?.config.liquid || '#ffffff')
+            if (this.vesselLiquid) this.impulseSpring(this.vesselLiquid, -1.6, 155, 8.5, 1.0)
             this.spawnBurst(
               new THREE.Vector3(dp.obj.position.x, liquidY + 0.02, dp.obj.position.z),
               this.currentStep?.config.liquid || '#f4ece0',
-              6,
+              7,
             )
             dp.vel.multiplyScalar(0.38)
             this.impulseSpring(dp.obj, -3.4, 180, 9.5)

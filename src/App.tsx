@@ -326,9 +326,17 @@ export default function App() {
     })
   }, [selectedGarnishUid])
 
-  // Keyboard 'R' shortcut to rotate selected garnish/drink/accessory during plating stage
+  // Keyboard controls during plating: 'R' rotates selected item, A/D or Left/Right rotates the whole dish!
   useEffect(() => {
-    if (mode !== 'plate') return
+    if (mode !== 'plate') {
+      stageRef.current?.setDishTurnInput(0)
+      return
+    }
+    const keys = { left: false, right: false }
+    const updateSpin = () => {
+      const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
+      stageRef.current?.setDishTurnInput(dir as -1 | 0 | 1)
+    }
     const onKeyDown = (ev: KeyboardEvent) => {
       const tag = (ev.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
@@ -336,10 +344,32 @@ export default function App() {
         ev.preventDefault()
         sfx.tap()
         handleRotateSelected()
+      } else if (ev.key === 'a' || ev.key === 'A' || ev.key === 'ArrowLeft') {
+        ev.preventDefault()
+        keys.left = true
+        updateSpin()
+      } else if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ArrowRight') {
+        ev.preventDefault()
+        keys.right = true
+        updateSpin()
+      }
+    }
+    const onKeyUp = (ev: KeyboardEvent) => {
+      if (ev.key === 'a' || ev.key === 'A' || ev.key === 'ArrowLeft') {
+        keys.left = false
+        updateSpin()
+      } else if (ev.key === 'd' || ev.key === 'D' || ev.key === 'ArrowRight') {
+        keys.right = false
+        updateSpin()
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      stageRef.current?.setDishTurnInput(0)
+    }
   }, [mode, handleRotateSelected])
 
   const handleRefreshCounter = () => {
@@ -388,23 +418,45 @@ export default function App() {
 
   const handleAddGarnish = (def: GarnishDef) => {
     const uid = `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    const isTable = def.placement === 'table'
-    const sameLayerCount = garnishes.filter((g) => (g.placement === 'table') === isTable).length
+    const placement = def.placement || 'dish'
+    const isTableOrCoaster = placement === 'table' || placement === 'coaster'
+    const sameLayerCount = garnishes.filter((g) => (g.placement || 'dish') === placement).length
     let x = 0
     let z = 0
-    if (isTable) {
-      // Place aesthetic drinks & cozy accessories naturally on the table around the right/back/side of the plate!
-      const tableSpots: Array<[number, number]> = [
-        [2.05, -0.75],
-        [2.15, 0.55],
-        [-1.85, -1.05],
-        [1.55, 1.35],
-        [0.4, -1.95],
-        [-1.9, 0.85],
+    if (placement === 'coaster') {
+      const coasterSpots: Array<[number, number]> = [
+        [2.35, -0.85],
+        [2.45, 0.72],
+        [-2.15, -1.15],
       ]
-      const spot = tableSpots[sameLayerCount % tableSpots.length]
+      const spot = coasterSpots[sameLayerCount % coasterSpots.length]
       x = spot[0]
       z = spot[1]
+    } else if (isTableOrCoaster) {
+      // If adding a drink and a coaster is already on the table, snap right onto the first open coaster!
+      const openCoaster = garnishes.find(
+        (c) =>
+          c.placement === 'coaster' &&
+          !garnishes.some(
+            (t) => t.placement === 'table' && Math.hypot(t.x - c.x, t.z - c.z) < 0.65,
+          ),
+      )
+      if (openCoaster && ['iced-kape', 'calamansi-juice', 'sago-gulaman', 'tsokolate', 'buko-juice'].includes(def.id)) {
+        x = openCoaster.x
+        z = openCoaster.z
+      } else {
+        const tableSpots: Array<[number, number]> = [
+          [2.35, -0.85],
+          [2.45, 0.72],
+          [-2.15, -1.15],
+          [1.85, 1.65],
+          [0.45, -2.25],
+          [-2.25, 0.95],
+        ]
+        const spot = tableSpots[sameLayerCount % tableSpots.length]
+        x = spot[0]
+        z = spot[1]
+      }
     } else {
       const angle = sameLayerCount * 1.45 + 0.55
       const rad = currentDish.id === 'halo-halo' ? 0.36 : currentDish.id === 'adobo' ? 0.92 : 0.64
@@ -416,9 +468,9 @@ export default function App() {
       garnishId: def.id,
       x,
       z,
-      rotY: isTable ? 0 : Math.random() * Math.PI * 2,
+      rotY: isTableOrCoaster ? 0 : Math.random() * Math.PI * 2,
       scale: def.scale,
-      placement: def.placement || 'dish',
+      placement,
     }
     setGarnishes((prev) => [...prev, next])
     setSelectedGarnishUid(uid)
@@ -682,7 +734,7 @@ export default function App() {
       {mode === 'plate' && (
         <>
           <div className="receipt-wrap">
-            <ReceiptHeader title={`Plate ${currentDish.name}`} instruction="Drag to arrange · R to rotate" />
+            <ReceiptHeader title={`Plate ${currentDish.name}`} instruction="A/D or ←→ spin dish · R rotate item" />
           </div>
 
           <PlatingTray
