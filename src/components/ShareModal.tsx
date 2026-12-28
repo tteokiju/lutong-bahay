@@ -92,7 +92,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             }}
             disabled={savedToFridge}
           >
-            <Refrigerator size={15} /> {savedToFridge ? 'Saved' : 'Save'}
+            <Refrigerator size={15} /> {savedToFridge ? 'In ref' : 'Keep in ref'}
           </button>
           <button
             className="soft-pill-btn"

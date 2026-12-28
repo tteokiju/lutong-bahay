@@ -22,20 +22,21 @@ export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.Me
   const c = new THREE.Color(color)
   const m = new THREE.MeshPhysicalMaterial({
     color: o.vertexColors ? 0xffffff : c,
-    roughness: o.rough ?? 0.42,
+    roughness: o.rough ?? 0.34,
     metalness: o.metal ?? 0,
-    clearcoat: o.clear ?? 0.32,
-    clearcoatRoughness: 0.28,
+    clearcoat: o.clear ?? 0.52,
+    clearcoatRoughness: 0.16,
+    reflectivity: 0.65,
     vertexColors: !!o.vertexColors,
     side: o.side ?? THREE.FrontSide,
     map: o.map ?? null,
     bumpMap: o.bumpMap === undefined ? getOrganicBump() : o.bumpMap,
-    bumpScale: o.bumpScale ?? 0.008,
+    bumpScale: o.bumpScale ?? 0.0045,
   })
   if (o.sheen) {
     m.sheen = o.sheen
-    m.sheenRoughness = 0.55
-    m.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.55)
+    m.sheenRoughness = 0.45
+    m.sheenColor = c.clone().lerp(new THREE.Color('#ffffff'), 0.6)
   }
   if (o.glow) {
     m.emissive = c.clone()
@@ -49,17 +50,17 @@ export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.Me
   return m
 }
 
-/** Wet, saucy, caramelized surfaces. */
-export const glossy = (c: THREE.ColorRepresentation, rough = 0.2, o: ToyOpts = {}) =>
-  toy(c, { rough, clear: 0.9, glow: 0.04, ...o })
+/** Wet, saucy, caramelized surfaces with studio softbox clearcoat shine. */
+export const glossy = (c: THREE.ColorRepresentation, rough = 0.14, o: ToyOpts = {}) =>
+  toy(c, { rough, clear: 0.96, glow: 0.03, ...o })
 
 /** Dry, matte surfaces: rice, leaves, raw meat, paper. */
-export const matte = (c: THREE.ColorRepresentation, rough = 0.68, o: ToyOpts = {}) =>
-  toy(c, { rough, clear: 0.05, sheen: 0.3, ...o })
+export const matte = (c: THREE.ColorRepresentation, rough = 0.62, o: ToyOpts = {}) =>
+  toy(c, { rough, clear: 0.08, sheen: 0.32, ...o })
 
 /** Glazed ceramic. */
 export const ceramic = (c: THREE.ColorRepresentation, map: THREE.Texture | null = null) =>
-  toy(c, { rough: 0.3, clear: 0.6, map })
+  toy(c, { rough: 0.22, clear: 0.78, bumpScale: 0.002, map })
 
 /** Brushed steel / aluminium. */
 export const metal = (c: THREE.ColorRepresentation = '#cfd5da', rough = 0.32) =>

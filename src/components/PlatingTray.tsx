@@ -1,5 +1,5 @@
 import React from 'react'
-import { RotateCw, Trash2, ArrowRight, Plus } from 'lucide-react'
+import { RotateCw, Trash2, ArrowRight, Plus, Refrigerator } from 'lucide-react'
 import type { DishDef, IngredientId, PlacedGarnish } from '../types'
 import { sfx } from '../audio/soundEngine'
 import { ToppingIcon } from './ToppingIcon'
@@ -11,6 +11,7 @@ interface PlatingTrayProps {
   onAddGarnish: (garnishId: IngredientId) => void
   onRotateSelected: () => void
   onRemoveSelected: () => void
+  onSaveForLater: () => void
   onDonePlating: () => void
 }
 
@@ -21,6 +22,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
   onAddGarnish,
   onRotateSelected,
   onRemoveSelected,
+  onSaveForLater,
   onDonePlating,
 }) => {
   const countById = garnishes.reduce<Record<string, number>>((acc, g) => {
@@ -38,9 +40,10 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
               sfx.tap()
               onRotateSelected()
             }}
-            aria-label="Rotate"
+            aria-label="Rotate (R)"
+            title="Press R to rotate"
           >
-            <RotateCw size={14} /> Rotate
+            <RotateCw size={14} /> Rotate <kbd className="kbd-hint">R</kbd>
           </button>
           <button
             className="plating-mini-btn danger"
@@ -85,15 +88,27 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
         })}
       </div>
 
-      <button
-        className="cta-blue full"
-        onClick={() => {
-          sfx.tok()
-          onDonePlating()
-        }}
-      >
-        Done <ArrowRight size={17} />
-      </button>
+      <div className="plating-cta-row">
+        <button
+          className="soft-pill-btn"
+          onClick={() => {
+            sfx.tap()
+            onSaveForLater()
+          }}
+        >
+          <Refrigerator size={15} /> Save in ref
+        </button>
+        <button
+          className="cta-blue"
+          style={{ flex: 1 }}
+          onClick={() => {
+            sfx.tok()
+            onDonePlating()
+          }}
+        >
+          Write note <ArrowRight size={17} />
+        </button>
+      </div>
     </div>
   )
 }

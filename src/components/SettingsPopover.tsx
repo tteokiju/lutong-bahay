@@ -1,16 +1,23 @@
 import React from 'react'
-import { Volume2, VolumeX, Sparkles, X } from 'lucide-react'
-import type { AppSettings } from '../types'
+import { Volume2, VolumeX, Sparkles, X, LogIn, LogOut, User } from 'lucide-react'
+import type { AppSettings, UserAccount } from '../types'
+import { backend } from '../lib/backend'
 
 interface SettingsPopoverProps {
   settings: AppSettings
+  user: UserAccount | null
   onChange: (next: AppSettings) => void
+  onSignIn: () => void
+  onSignOut: () => void
   onClose: () => void
 }
 
 export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   settings,
+  user,
   onChange,
+  onSignIn,
+  onSignOut,
   onClose,
 }) => {
   return (
@@ -21,6 +28,25 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           <button className="modal-close inline" onClick={onClose} aria-label="Close settings">
             <X size={16} />
           </button>
+        </div>
+
+        <div className="settings-account">
+          <div className="settings-account-info">
+            <User size={16} />
+            <div>
+              <strong>{user ? user.name : 'Guest'}</strong>
+              <span>{user ? user.email : 'Playing freely'}</span>
+            </div>
+          </div>
+          {user ? (
+            <button className="soft-pill-btn compact" onClick={onSignOut}>
+              <LogOut size={14} /> Sign out
+            </button>
+          ) : (
+            <button className="soft-pill-btn compact" onClick={onSignIn}>
+              <LogIn size={14} /> Sign in
+            </button>
+          )}
         </div>
 
         <label className="settings-row">
@@ -48,9 +74,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         </label>
 
         <label className="settings-row">
-          <span className="settings-label">
-            Reduce motion
-          </span>
+          <span className="settings-label">Reduce motion</span>
           <input
             type="checkbox"
             checked={settings.reducedMotion}
@@ -58,7 +82,11 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           />
         </label>
 
-        <p className="settings-note">No accounts, no ads. Everything lives in your browser &amp; link.</p>
+        <p className="settings-note">
+          {backend.isCloud
+            ? 'Connected to Supabase cloud database.'
+            : 'Session stays signed in on this browser until cache reset.'}
+        </p>
       </div>
     </div>
   )

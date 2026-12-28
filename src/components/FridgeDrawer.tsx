@@ -1,32 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { X, DoorOpen, Pencil, Plus, Trash2, MailOpen } from 'lucide-react'
+import { X, DoorOpen, Pencil, Plus, Trash2, MailOpen, Send, LogIn } from 'lucide-react'
 import { DISHES, EXTRA_MAGNET_IDS } from '../data/recipes'
-import type { DoodleStroke, FridgeEntry, FridgeMagnet } from '../types'
+import type { DoodleStroke, FridgeEntry, FridgeMagnet, UserAccount } from '../types'
 import { sfx } from '../audio/soundEngine'
 import { DishIcon, ToppingIcon } from './ToppingIcon'
 
 interface FridgeDrawerProps {
+  user: UserAccount | null
   entries: FridgeEntry[]
   magnets: FridgeMagnet[]
   chalk: DoodleStroke[]
   onUpdateMagnets: (next: FridgeMagnet[]) => void
   onUpdateChalk: (next: DoodleStroke[]) => void
   onOpenEntry: (entry: FridgeEntry) => void
+  onSendSavedEntry: (entry: FridgeEntry) => void
   onRemoveEntry: (id: string) => void
+  onRequestAuth: () => void
   onClose: () => void
 }
 
 export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
+  user,
   entries,
   magnets,
   chalk,
   onUpdateMagnets,
   onUpdateChalk,
   onOpenEntry,
+  onSendSavedEntry,
   onRemoveEntry,
+  onRequestAuth,
   onClose,
 }) => {
-  const [doorOpen, setDoorOpen] = useState(entries.length > 0)
+  const [doorOpen, setDoorOpen] = useState(true)
   const [drawMode, setDrawMode] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
   const doorRef = useRef<HTMLDivElement | null>(null)
@@ -197,15 +203,29 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
           </div>
         ) : (
           <div className="fridge-inside">
-            {entries.length === 0 ? (
+            {!user ? (
               <div className="fridge-empty">
-                <p>Empty.</p>
+                <p>Sign in to keep dishes &amp; leftovers in your ref.</p>
+                <button
+                  className="cta-blue"
+                  onClick={() => {
+                    sfx.tap()
+                    onRequestAuth()
+                  }}
+                >
+                  <LogIn size={15} /> Sign in
+                </button>
+              </div>
+            ) : entries.length === 0 ? (
+              <div className="fridge-empty">
+                <p>Ref is empty. Save a cooked dish or leftovers here.</p>
               </div>
             ) : (
               <div className="fridge-grid">
                 {entries.map((entry) => {
                   const dish = DISHES[entry.payload.dishId]
                   if (!dish) return null
+                  const remaining = Math.max(0, dish.totalBites - (entry.bitesTaken || 0))
                   return (
                     <div key={entry.id} className="fridge-item">
                       {entry.thumbnail ? (
@@ -217,20 +237,36 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
                       )}
                       <div className="fridge-item-meta">
                         <span className="fridge-kind">
-                          {entry.kind === 'received' ? entry.payload.senderName : entry.payload.recipientName}
+                          {entry.kind === 'saved'
+                            ? 'Ready to send'
+                            : entry.kind === 'received'
+                              ? `Leftover · ${remaining} left`
+                              : `Sent to ${entry.payload.recipientName}`}
                         </span>
                         <strong>{dish.name}</strong>
                       </div>
                       <div className="fridge-item-actions">
-                        <button
-                          className="fridge-open-btn"
-                          onClick={() => {
-                            sfx.paper()
-                            onOpenEntry(entry)
-                          }}
-                        >
-                          <MailOpen size={13} /> Open
-                        </button>
+                        {entry.kind === 'saved' ? (
+                          <button
+                            className="fridge-open-btn"
+                            onClick={() => {
+                              sfx.paper()
+                              onSendSavedEntry(entry)
+                            }}
+                          >
+                            <Send size={13} /> Send
+                          </button>
+                        ) : (
+                          <button
+                            className="fridge-open-btn"
+                            onClick={() => {
+                              sfx.paper()
+                              onOpenEntry(entry)
+                            }}
+                          >
+                            <MailOpen size={13} /> Open
+                          </button>
+                        )}
                         <button
                           className="fridge-del-btn"
                           onClick={() => {

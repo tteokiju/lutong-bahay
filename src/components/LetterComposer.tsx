@@ -3,6 +3,7 @@ import { Send, Eraser, PenLine } from 'lucide-react'
 import { DEFAULT_LETTER_SUGGESTIONS, STAMPS } from '../data/recipes'
 import type { DishDef, DoodleStroke } from '../types'
 import { sfx } from '../audio/soundEngine'
+import { formatNoteTimestamp } from '../utils/share'
 import { StampBadge } from './StampBadge'
 
 interface LetterComposerProps {
@@ -38,6 +39,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
   const drawingRef = useRef(false)
   const activeStrokeRef = useRef<Array<[number, number]>>([])
   const [sealing, setSealing] = useState(false)
+  const [composedAt] = useState(() => new Date().toISOString())
 
   // Redraw saved strokes on mount/update
   useEffect(() => {
@@ -117,6 +119,9 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
   return (
     <div className="letter-overlay">
       <div className={`letter-sheet ${sealing ? 'sealing' : ''}`}>
+        <div className="note-timestamp-bar">
+          <span className="note-timestamp">{formatNoteTimestamp(composedAt)}</span>
+        </div>
         <div className="letter-names">
           <label>
             <span>To</span>

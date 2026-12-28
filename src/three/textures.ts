@@ -233,21 +233,122 @@ export function createShavedIceTexture(): THREE.CanvasTexture {
 
 export function createLabelTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 128
+  canvas.width = 512
+  canvas.height = 256
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 256, 128)
-  ctx.strokeStyle = fg
-  ctx.lineWidth = 3.5
-  ctx.globalAlpha = 0.28
-  ctx.strokeRect(10, 10, 236, 108)
-  ctx.globalAlpha = 1
-  ctx.fillStyle = fg
-  ctx.font = 'bold 40px "Jua", sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, 128, 64)
+  const key = text.toUpperCase()
+
+  if (key.includes('ALASKA') && key.includes('EVAP')) {
+    // Classic Alaska Evaporada red/white/blue can label
+    ctx.fillStyle = '#c8232c'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 88, 512, 92)
+    ctx.fillStyle = '#1b4785'
+    ctx.fillRect(0, 180, 512, 76)
+    ctx.fillStyle = '#f5c742'
+    ctx.fillRect(0, 82, 512, 6)
+    ctx.fillRect(0, 178, 512, 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 54px "Jua", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('ALASKA', 256, 58)
+    ctx.fillStyle = '#c8232c'
+    ctx.font = 'bold 42px "Jua", sans-serif'
+    ctx.fillText('EVAPORADA', 256, 148)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 20px sans-serif'
+    ctx.fillText('EVAPORATED FILLED MILK', 256, 224)
+  } else if (key.includes('ALASKA')) {
+    // Classic Alaska Condensada navy/cream can label
+    ctx.fillStyle = '#1d447e'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#fbf4df'
+    ctx.fillRect(0, 86, 512, 98)
+    ctx.fillStyle = '#d49a38'
+    ctx.fillRect(0, 80, 512, 6)
+    ctx.fillRect(0, 184, 512, 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 54px "Jua", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('ALASKA', 256, 58)
+    ctx.fillStyle = '#1d447e'
+    ctx.font = 'bold 38px "Jua", sans-serif'
+    ctx.fillText('CONDENSADA', 256, 148)
+    ctx.fillStyle = '#fbf4df'
+    ctx.font = 'bold 20px sans-serif'
+    ctx.fillText('SWEETENED CONDENSED MILK', 256, 224)
+  } else if (key.includes('SILVER SWAN')) {
+    // Classic Silver Swan Soy Sauce label (deep red, cream crest, gold trim)
+    ctx.fillStyle = '#8b1e24'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.strokeStyle = '#e8c468'
+    ctx.lineWidth = 8
+    ctx.strokeRect(14, 14, 484, 228)
+    ctx.fillStyle = '#fdf8ec'
+    ctx.beginPath()
+    ctx.ellipse(256, 128, 192, 82, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#8b1e24'
+    ctx.font = 'bold 42px "Jua", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('SILVER SWAN', 256, 118)
+    ctx.fillStyle = '#2d3a46'
+    ctx.font = 'bold 26px sans-serif'
+    ctx.fillText('SOY SAUCE · TOYO', 256, 162)
+  } else if (key.includes('DATU PUTI')) {
+    // Classic Datu Puti Vinegar label (warm cream, heritage green/gold/red ribbon)
+    ctx.fillStyle = '#fbf6e8'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#2b6a48'
+    ctx.fillRect(0, 0, 512, 64)
+    ctx.fillStyle = '#c83c2b'
+    ctx.fillRect(0, 198, 512, 58)
+    ctx.fillStyle = '#f5c742'
+    ctx.fillRect(0, 64, 512, 8)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 28px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('PHILIPPINE VINEGAR', 256, 42)
+    ctx.fillStyle = '#1f4f36'
+    ctx.font = 'bold 54px "Jua", sans-serif'
+    ctx.fillText('DATU PUTI', 256, 148)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 24px sans-serif'
+    ctx.fillText('SUKA · WHITE VINEGAR', 256, 234)
+  } else if (key.includes("LILY")) {
+    // Classic Lily's Peanut Butter jar label (forest green & sunny yellow)
+    ctx.fillStyle = '#2d7a47'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#f6d14b'
+    ctx.fillRect(0, 62, 512, 132)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('CLASSIC FILIPINO', 256, 40)
+    ctx.fillStyle = '#235e36'
+    ctx.font = 'bold 64px "Jua", sans-serif'
+    ctx.fillText("Lily's", 256, 134)
+    ctx.fillStyle = '#8b3e1b'
+    ctx.font = 'bold 28px sans-serif'
+    ctx.fillText('PEANUT BUTTER', 256, 176)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 18px sans-serif'
+    ctx.fillText('CREAMY & SWEET', 256, 230)
+  } else {
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.strokeStyle = fg
+    ctx.lineWidth = 6
+    ctx.globalAlpha = 0.28
+    ctx.strokeRect(18, 18, 476, 220)
+    ctx.globalAlpha = 1
+    ctx.fillStyle = fg
+    ctx.font = 'bold 62px "Jua", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 256, 128)
+  }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
@@ -258,51 +359,64 @@ export function createSinigangPacketTexture(): THREE.CanvasTexture {
   canvas.width = 256
   canvas.height = 384
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#fbf7ee'
+  // Iconic Knorr Sinigang sa Sampalok Mix sachet (deep green top, warm yellow/cream body, red accent!)
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, 384)
+  bgGrad.addColorStop(0, '#2c7a3b')
+  bgGrad.addColorStop(0.26, '#3b9448')
+  bgGrad.addColorStop(0.27, '#f8e68c')
+  bgGrad.addColorStop(1, '#f4d464')
+  ctx.fillStyle = bgGrad
   ctx.fillRect(0, 0, 256, 384)
-  ctx.fillStyle = '#6c9157'
-  ctx.fillRect(0, 0, 256, 78)
-  ctx.fillStyle = '#d48d5d'
-  ctx.fillRect(0, 78, 256, 12)
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+
+  // Perforated tear line
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
   ctx.setLineDash([8, 6])
   ctx.lineWidth = 3
-  ctx.beginPath(); ctx.moveTo(10, 48); ctx.lineTo(246, 48); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(10, 44); ctx.lineTo(246, 44); ctx.stroke()
   ctx.setLineDash([])
 
-  ctx.fillStyle = '#ffffff'
-  ctx.font = 'bold 18px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('LUTONG BAHAY', 128, 30)
-
-  ctx.fillStyle = '#334232'
-  ctx.font = 'bold 38px "Jua", sans-serif'
-  ctx.fillText('Sinigang', 128, 134)
-  ctx.fillStyle = '#c47746'
-  ctx.font = 'bold 28px "Jua", sans-serif'
-  ctx.fillText('Mix', 128, 166)
-  ctx.fillStyle = '#6c7782'
-  ctx.font = 'bold 14px monospace'
-  ctx.fillText('SA SAMPALOK', 128, 194)
-
-  ctx.fillStyle = '#e7eef2'
-  ctx.beginPath(); ctx.arc(128, 268, 56, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#d99e4e'
-  ctx.beginPath(); ctx.arc(128, 262, 34, 0, Math.PI, true); ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#8aa8ba'
+  // Knorr green banner crest
+  ctx.fillStyle = '#1f642c'
+  ctx.beginPath()
+  ctx.roundRect(42, 54, 172, 48, 18)
+  ctx.fill()
+  ctx.strokeStyle = '#f8e68c'
   ctx.lineWidth = 3
-  ctx.beginPath(); ctx.arc(128, 262, 36, 0, Math.PI, false); ctx.closePath(); ctx.fill(); ctx.stroke()
-  ctx.fillStyle = '#cf4a3c'
-  ctx.beginPath(); ctx.arc(108, 255, 8, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#5c914b'
-  ctx.beginPath(); ctx.ellipse(142, 252, 12, 6, -0.35, 0, Math.PI * 2); ctx.fill()
+  ctx.stroke()
 
-  ctx.fillStyle = '#d48d5d'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = 'italic bold 34px Georgia, serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('Knorr', 128, 89)
+
+  // Product title
+  ctx.fillStyle = '#1e5b2b'
+  ctx.font = 'bold 38px "Jua", sans-serif'
+  ctx.fillText('Sinigang', 128, 146)
+  ctx.fillStyle = '#c42e23'
+  ctx.font = 'bold 20px "Jua", sans-serif'
+  ctx.fillText('sa Sampalok Mix', 128, 174)
+  ctx.fillStyle = '#5a4320'
+  ctx.font = 'bold 12px sans-serif'
+  ctx.fillText('WITH REAL TAMARIND', 128, 196)
+
+  // Bowl illustration
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath(); ctx.arc(128, 274, 58, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#d99e4e'
+  ctx.beginPath(); ctx.arc(128, 268, 36, 0, Math.PI, true); ctx.fill()
+  ctx.fillStyle = '#8aa8ba'
+  ctx.beginPath(); ctx.arc(128, 268, 38, 0, Math.PI, false); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = '#cf4a3c'
+  ctx.beginPath(); ctx.arc(108, 261, 8, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#5c914b'
+  ctx.beginPath(); ctx.ellipse(142, 258, 12, 6, -0.35, 0, Math.PI * 2); ctx.fill()
+
+  ctx.fillStyle = '#c42e23'
   ctx.fillRect(0, 344, 256, 40)
   ctx.fillStyle = '#fff9f2'
   ctx.font = 'bold 16px monospace'
-  ctx.fillText('22g', 128, 369)
+  ctx.fillText('ORIGINAL · 22g', 128, 369)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace

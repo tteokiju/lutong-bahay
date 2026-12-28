@@ -1549,3 +1549,360 @@
 .bgm-fab:active {
   transform: scale(0.94);
 }
+
+/* ── Corner nav groups, badges, toast, keyboard hints ── */
+.corner-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.corner-badge.orange {
+  background: var(--orange);
+}
+
+.app-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 999px;
+  box-shadow: 0 10px 26px rgba(45, 58, 70, 0.22);
+  pointer-events: none;
+}
+
+.kbd-hint {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  background: rgba(95, 130, 150, 0.14);
+  color: var(--blue-deep);
+}
+
+.plating-cta-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.recipient-keep-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.recipient-keep-row .soft-pill-btn {
+  flex: 1;
+}
+
+/* ── Note timestamps ── */
+.note-timestamp-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.note-timestamp {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.note-timestamp.block {
+  display: block;
+  margin-top: 2px;
+}
+
+/* ── Settings Account block ── */
+.settings-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+}
+
+.settings-account-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.settings-account-info strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.settings-account-info span {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+/* ── Auth Modal ── */
+.auth-card {
+  position: relative;
+  width: min(360px, 92vw);
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 24px 22px 20px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(45, 58, 70, 0.22);
+}
+
+.auth-title {
+  font-family: 'Jua', sans-serif;
+  font-size: 24px;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+
+.auth-reason {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 0 0 14px;
+  line-height: 1.4;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface-tint);
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.auth-tabs button {
+  border: none;
+  background: transparent;
+  padding: 8px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.auth-tabs button.active {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 2px 6px rgba(45, 58, 70, 0.08);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-form label span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.auth-form input {
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.auth-form input:focus {
+  border-color: var(--blue-deep);
+}
+
+.auth-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #c24b3d;
+}
+
+.auth-footnote {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* ── Corkboard Modal ── */
+.cork-sheet {
+  width: min(560px, 94vw);
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(45, 58, 70, 0.24);
+}
+
+.cork-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cork-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Jua', sans-serif;
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.cork-surface {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  background:
+    radial-gradient(rgba(128, 76, 36, 0.14) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(180deg, #d7ab7c 0%, #c89867 100%);
+  border: 10px solid #a9784c;
+}
+
+.cork-empty {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 18px;
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.cork-empty p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.cork-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 18px;
+}
+
+.cork-note {
+  position: relative;
+  background: #fffdf8;
+  border-radius: 4px;
+  padding: 22px 14px 14px;
+  box-shadow: 0 8px 18px rgba(56, 35, 16, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cork-pin {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f0b183, #c46d3b);
+  box-shadow: 0 3px 5px rgba(45, 28, 12, 0.35);
+}
+
+.cork-note-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cork-note-dish {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.cork-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.cork-del-btn:hover {
+  background: rgba(194, 75, 61, 0.1);
+  color: #c24b3d;
+}
+
+.cork-note-date {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--blue-deep);
+}
+
+.cork-note-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.cork-note-doodle {
+  width: 100%;
+  max-width: 180px;
+  height: auto;
+  align-self: center;
+}
+
+.cork-note-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(95, 130, 150, 0.22);
+  font-size: 11px;
+  color: var(--ink-soft);
+}

@@ -10,11 +10,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'chew',
     biteToastMessages: ['Garlicky.', 'With hot rice.', 'Savory glaze.', 'Warm.', 'Ubos na.'],
-    variants: [
-      { id: 'chicken', label: 'Chicken', swap: { raw: 'chicken-raw', cooked: 'chicken' } },
-      { id: 'pork', label: 'Pork Belly', swap: { raw: 'pork-belly-raw', cooked: 'pork-belly' } },
-      { id: 'spicy', label: 'Spicy Gata', swap: { raw: 'chicken-raw', cooked: 'chicken' } },
-    ],
+    variants: [{ id: 'classic', label: 'Classic', swap: { raw: 'chicken-raw', cooked: 'chicken' } }],
     steps: [
       {
         id: 'chop-garlic',
@@ -25,22 +21,22 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'brown-meat',
-        title: 'Sear',
+        title: 'Sear chicken',
         hint: 'Tap pieces to flip',
         action: 'fry',
-        config: { vessel: 'pan', items: ['$raw', '$raw', '$raw'], liquid: '#e8c87a', level: 0.14 },
+        config: { vessel: 'pan', items: ['chicken-raw', 'chicken-raw', 'chicken-raw'], liquid: '#e8c87a', level: 0.14 },
       },
       {
         id: 'pour-toyo-suka',
         title: 'Toyo & suka',
-        hint: 'Drag over pot',
+        hint: 'Drag bottle over pot',
         action: 'pour',
         config: {
           vessel: 'palayok',
-          contents: ['$cooked', '$cooked', 'garlic-chips'],
+          contents: ['chicken', 'chicken', 'garlic-chips'],
           pours: [
-            { label: 'TOYO', color: '#421e0d', kind: 'bottle' },
-            { label: 'SUKA', color: '#efe5c8', kind: 'bottle' },
+            { label: 'SILVER SWAN', color: '#421e0d', kind: 'bottle' },
+            { label: 'DATU PUTI', color: '#efe5c8', kind: 'bottle' },
           ],
           liquidTo: '#552813',
           levelTo: 0.56,
@@ -53,7 +49,7 @@ export const DISHES: Record<DishId, DishDef> = {
         action: 'drop',
         config: {
           vessel: 'palayok',
-          contents: ['$cooked', '$cooked', '$cooked'],
+          contents: ['chicken', 'chicken', 'chicken'],
           liquid: '#552813',
           level: 0.56,
           items: ['bay-leaf', 'bay-leaf', 'peppercorns', 'egg-half'],
@@ -61,12 +57,12 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'simmer-adobo',
-        title: 'Simmer',
+        title: 'Simmer glaze',
         hint: 'Drag dial right',
         action: 'heat',
         config: {
           vessel: 'palayok',
-          contents: ['$cooked', '$cooked', 'bay-leaf', 'egg-half'],
+          contents: ['chicken', 'chicken', 'bay-leaf', 'egg-half'],
           liquid: '#5a2b14',
           toColor: '#3f1c0b',
           level: 0.55,
@@ -94,11 +90,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'slurp',
     biteToastMessages: ['Sour & warm.', 'Cozy broth.', 'Crisp gulay.', 'One more.', 'Ubos na.'],
-    variants: [
-      { id: 'baboy', label: 'Baboy', swap: { protein: 'pork-rib' } },
-      { id: 'hipon', label: 'Hipon', swap: { protein: 'shrimp' } },
-      { id: 'calamansi', label: 'Extra Asim', swap: { protein: 'pork-rib' } },
-    ],
+    variants: [{ id: 'classic', label: 'Classic', swap: { protein: 'pork-rib' } }],
     steps: [
       {
         id: 'chop-sinigang',
@@ -108,13 +100,25 @@ export const DISHES: Record<DishId, DishDef> = {
         config: { items: ['tomato', 'radish', 'tomato', 'radish'], cuts: 1 },
       },
       {
+        id: 'drop-pork-base',
+        title: 'Boil pork & tomato',
+        hint: 'Drag into pot',
+        action: 'drop',
+        config: {
+          vessel: 'palayok',
+          liquid: '#dfe7ec',
+          level: 0.58,
+          items: ['pork-rib', 'pork-rib', 'tomato-wedge', 'radish'],
+        },
+      },
+      {
         id: 'sinigang-mix',
-        title: 'Sinigang mix',
+        title: 'Knorr Sinigang Mix',
         hint: 'Swipe top, then pour',
         action: 'packet',
         config: {
           vessel: 'palayok',
-          contents: ['$protein', 'tomato-wedge', 'radish'],
+          contents: ['pork-rib', 'tomato-wedge', 'radish'],
           liquid: '#dfe7ec',
           liquidTo: '#d89b4b',
           level: 0.62,
@@ -127,20 +131,20 @@ export const DISHES: Record<DishId, DishDef> = {
         action: 'drop',
         config: {
           vessel: 'palayok',
-          contents: ['$protein', 'tomato-wedge', 'radish'],
+          contents: ['pork-rib', 'tomato-wedge', 'radish'],
           liquid: '#d89b4b',
           level: 0.62,
-          items: ['kangkong', 'okra', 'chili-green', '$protein'],
+          items: ['kangkong', 'okra', 'chili-green', 'shrimp'],
         },
       },
       {
         id: 'stir-sinigang',
         title: 'Simmer & stir',
-        hint: 'Move ladle in circles',
+        hint: 'Move ladle in 3 circles',
         action: 'stir',
         config: {
           vessel: 'palayok',
-          contents: ['$protein', 'tomato-wedge', 'radish', 'kangkong', 'chili-green'],
+          contents: ['pork-rib', 'tomato-wedge', 'radish', 'kangkong', 'chili-green'],
           liquid: '#d89b4b',
           level: 0.65,
         },
@@ -167,11 +171,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'soft',
     biteToastMessages: ['Silky.', 'Rich caramel.', 'Creamy.', 'Almost gone.', 'Ubos na.'],
-    variants: [
-      { id: 'classic', label: 'Classic' },
-      { id: 'ube', label: 'Ube Halaya' },
-      { id: 'calamansi', label: 'Calamansi' },
-    ],
+    variants: [{ id: 'classic', label: 'Classic' }],
     steps: [
       {
         id: 'crack-eggs',
@@ -182,21 +182,24 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'pour-milk',
-        title: 'Condensed milk',
-        hint: 'Drag can over bowl',
+        title: 'Alaska milks',
+        hint: 'Drag cans over bowl',
         action: 'pour',
         config: {
           vessel: 'bowl',
           contents: ['egg-yolk', 'egg-yolk', 'egg-yolk'],
-          pours: [{ label: 'MILK', color: '#f7efd6', kind: 'can', thick: true }],
+          pours: [
+            { label: 'ALASKA CONDENSADA', color: '#f7efd6', kind: 'can', thick: true },
+            { label: 'ALASKA EVAP', color: '#fdfaf1', kind: 'can' },
+          ],
           liquidTo: '#f5dc8a',
-          levelTo: 0.62,
+          levelTo: 0.66,
         },
       },
       {
         id: 'whisk-custard',
         title: 'Whisk gently',
-        hint: 'Move whisk in circles',
+        hint: 'Move whisk in 3 circles',
         action: 'whisk',
         config: {
           vessel: 'bowl',
@@ -244,11 +247,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'icy',
     biteToastMessages: ['So cold.', 'Sweet ube.', 'Creamy milk.', 'Mix it up.', 'Ubos na.'],
-    variants: [
-      { id: 'classic', label: 'Classic' },
-      { id: 'ube-special', label: 'Ube Special' },
-      { id: 'creamy', label: 'Extra Flan' },
-    ],
+    variants: [{ id: 'classic', label: 'Classic' }],
     steps: [
       {
         id: 'layer-sweets',
@@ -263,7 +262,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'shave-ice',
         title: 'Shave ice',
-        hint: 'Crank in circles',
+        hint: 'Crank in 3 circles',
         action: 'shave',
         config: {
           vessel: 'glass',
@@ -272,14 +271,14 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'pour-evap',
-        title: 'Evap milk',
+        title: 'Alaska Evap',
         hint: 'Drag can over glass',
         action: 'pour',
         config: {
           vessel: 'glass',
           contents: ['red-beans', 'nata', 'kaong', 'gulaman'],
           iced: true,
-          pours: [{ label: 'EVAP', color: '#fdfaf1', kind: 'can' }],
+          pours: [{ label: 'ALASKA EVAP', color: '#fdfaf1', kind: 'can' }],
           liquidTo: '#f8f2e4',
           levelTo: 0.72,
         },
@@ -318,10 +317,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'slurp',
     biteToastMessages: ['Rich broth.', 'Soft marrow.', 'Sweet corn.', 'Warming.', 'Ubos na.'],
-    variants: [
-      { id: 'classic', label: 'Classic' },
-      { id: 'spicy', label: 'Spicy' },
-    ],
+    variants: [{ id: 'classic', label: 'Classic' }],
     steps: [
       {
         id: 'drop-shank',
@@ -396,35 +392,32 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'chew',
     biteToastMessages: ['Nutty & rich.', 'With bagoong.', 'Velvety.', 'Comfort food.', 'Ubos na.'],
-    variants: [
-      { id: 'oxtail', label: 'Oxtail', swap: { meat: 'oxtail' } },
-      { id: 'crispy', label: 'Crispy Pork', swap: { meat: 'pork-belly' } },
-    ],
+    variants: [{ id: 'classic', label: 'Classic', swap: { meat: 'oxtail' } }],
     steps: [
       {
         id: 'drop-oxtail',
-        title: 'Add meat',
+        title: 'Add oxtail',
         hint: 'Drag into palayok',
         action: 'drop',
         config: {
           vessel: 'palayok',
           liquid: '#e6d4b3',
           level: 0.45,
-          items: ['$meat', '$meat', '$meat', 'garlic-chips'],
+          items: ['oxtail', 'oxtail', 'oxtail', 'garlic-chips'],
         },
       },
       {
         id: 'pour-peanut',
-        title: 'Peanut & atsuete',
+        title: "Lily's & atsuete",
         hint: 'Drag over pot',
         action: 'pour',
         config: {
           vessel: 'palayok',
-          contents: ['$meat', '$meat'],
+          contents: ['oxtail', 'oxtail'],
           liquid: '#e6d4b3',
           level: 0.45,
           pours: [
-            { label: 'PEANUT', color: '#c4813c', kind: 'jar', thick: true },
+            { label: "LILY'S PEANUT", color: '#c4813c', kind: 'jar', thick: true },
             { label: 'ATSUETE', color: '#c94c1f', kind: 'bowl' },
           ],
           liquidTo: '#d47c2e',
@@ -434,11 +427,11 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'stir-karekare',
         title: 'Stir thick',
-        hint: 'Move spoon in circles',
+        hint: 'Move spoon in 3 circles',
         action: 'stir',
         config: {
           vessel: 'palayok',
-          contents: ['$meat', '$meat'],
+          contents: ['oxtail', 'oxtail'],
           liquid: '#d47c2e',
           level: 0.68,
         },
@@ -450,7 +443,7 @@ export const DISHES: Record<DishId, DishDef> = {
         action: 'drop',
         config: {
           vessel: 'palayok',
-          contents: ['$meat', '$meat'],
+          contents: ['oxtail', 'oxtail'],
           liquid: '#d47c2e',
           level: 0.68,
           items: ['eggplant-slice', 'sitaw', 'pechay', 'peanuts'],
@@ -477,10 +470,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'crunch',
     biteToastMessages: ['Crispy!', 'Dip in sauce.', 'So crunchy.', 'One more roll.', 'Ubos na.'],
-    variants: [
-      { id: 'shanghai', label: 'Shanghai' },
-      { id: 'veggie', label: 'Veggie' },
-    ],
+    variants: [{ id: 'classic', label: 'Classic' }],
     steps: [
       {
         id: 'chop-lumpia',
@@ -538,10 +528,7 @@ export const DISHES: Record<DishId, DishDef> = {
     totalBites: 5,
     biteSound: 'crunch',
     biteToastMessages: ['Sizzling!', 'Bright calamansi.', 'Crispy edges.', 'Creamy yolk.', 'Ubos na.'],
-    variants: [
-      { id: 'pork', label: 'Classic Pork' },
-      { id: 'spicy', label: 'Extra Chili' },
-    ],
+    variants: [{ id: 'classic', label: 'Classic' }],
     steps: [
       {
         id: 'grill-sisig',

@@ -219,11 +219,28 @@ export interface GiftPayload {
 
 export interface FridgeEntry {
   id: string
-  kind: 'received' | 'sent'
+  kind: 'saved' | 'sent' | 'received'
   payload: GiftPayload
   thumbnail?: string
   savedAt: string
   bitesTaken: number
+}
+
+export interface CorkboardNote {
+  id: string
+  dishId: DishId
+  senderName: string
+  recipientName: string
+  letterText: string
+  doodle: DoodleStroke[]
+  stampId: string
+  createdAt: string
+}
+
+export interface UserAccount {
+  id: string
+  email: string
+  name: string
 }
 
 export interface FridgeMagnet {

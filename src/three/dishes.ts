@@ -484,20 +484,60 @@ export function buildKitchenHub(): KitchenHubRefs {
   tile.castShadow = false
   g.add(tile)
 
-  // Matte white retro fridge on left
+  // Matte white retro fridge on left — directly clickable to open the Ref!
+  const fridgeGroup = new THREE.Group()
+  fridgeGroup.userData.hubAction = 'fridge'
   const fridge = mesh(new RoundedBoxGeometry(2.05, 5.1, 1.9, 5, 0.26), ceramic('#ffffff', whiteTex))
   fridge.position.set(-3.15, 1.55, -2.1)
-  g.add(fridge)
+  fridgeGroup.add(fridge)
   const seam = mesh(new THREE.BoxGeometry(2.06, 0.04, 0.05), toy('#d5dce2'))
   seam.position.set(-3.15, 2.05, -1.12)
-  g.add(seam)
+  fridgeGroup.add(seam)
   const hMat = metal('#ccd3da', 0.35)
   const h1 = mesh(new RoundedBoxGeometry(0.11, 0.88, 0.14, 2, 0.04), hMat)
   h1.position.set(-2.42, 2.8, -1.04)
-  g.add(h1)
+  fridgeGroup.add(h1)
   const h2 = mesh(new RoundedBoxGeometry(0.11, 1.32, 0.14, 2, 0.04), hMat)
   h2.position.set(-2.42, 0.9, -1.04)
-  g.add(h2)
+  fridgeGroup.add(h2)
+  // Cute fridge magnets on the 3D fridge door
+  const magColors = ['#d48d5d', '#8ba8ba', '#e8c468']
+  magColors.forEach((col, i) => {
+    const mag = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 16), glossy(col, 0.2))
+    mag.rotation.x = Math.PI / 2
+    mag.position.set(-3.55 + i * 0.36, 2.85 - (i % 2) * 0.34, -1.13)
+    fridgeGroup.add(mag)
+  })
+  g.add(fridgeGroup)
+
+  // Interactive Corkboard on kitchen wall above stove — directly clickable to view saved notes!
+  const corkGroup = new THREE.Group()
+  corkGroup.userData.hubAction = 'corkboard'
+  const corkFrame = mesh(new RoundedBoxGeometry(2.35, 1.48, 0.14, 3, 0.04), toy('#c69260', { map: getWood(), rough: 0.6 }))
+  corkFrame.position.set(0.05, 3.05, -3.5)
+  corkGroup.add(corkFrame)
+  const corkTex = createSpeckleTexture('#cf9e6c', 420, 0.12)
+  const corkSurface = mesh(new THREE.BoxGeometry(2.12, 1.24, 0.05), toy('#cf9e6c', { map: corkTex, rough: 0.86, clear: 0 }))
+  corkSurface.position.set(0.05, 3.05, -3.44)
+  corkGroup.add(corkSurface)
+  // Pinned mini sticky notes & thumbtacks
+  const miniNotes: Array<[number, number, number, string, string]> = [
+    [-0.58, 3.2, 0.07, '#fffdf7', '#d48d5d'],
+    [0.05, 3.12, -0.05, '#f2f7fa', '#5f8296'],
+    [0.64, 3.18, 0.08, '#fdf5eb', '#d48d5d'],
+    [-0.25, 2.74, -0.04, '#ffffff', '#5f8296'],
+    [0.38, 2.72, 0.05, '#fffdf7', '#d48d5d'],
+  ]
+  for (const [nx, ny, rot, paper, pinCol] of miniNotes) {
+    const card = mesh(new THREE.BoxGeometry(0.42, 0.38, 0.02), toy(paper, { rough: 0.85, clear: 0 }))
+    card.position.set(nx, ny, -3.4)
+    card.rotation.z = rot
+    corkGroup.add(card)
+    const pin = mesh(new THREE.SphereGeometry(0.042, 12, 10), glossy(pinCol, 0.18))
+    pin.position.set(nx, ny + 0.14, -3.37)
+    corkGroup.add(pin)
+  }
+  g.add(corkGroup)
 
   // Muted-blue gas stove
   const stoveMat = toy('#9ab5c5', { map: blueTex, rough: 0.52, clear: 0.35 })
@@ -583,7 +623,7 @@ export function buildKitchenHub(): KitchenHubRefs {
   g.add(counterBase)
 
   const display: Array<[DishId, string, number, number, number]> = [
-    ['adobo', 'chicken', -2.1, 1.24, 0.36],
+    ['adobo', 'classic', -2.1, 1.24, 0.36],
     ['bulalo', 'classic', -0.72, 1.06, 0.38],
     ['leche-flan', 'classic', 0.68, 1.16, 0.38],
     ['halo-halo', 'classic', 1.98, 1.12, 0.38],
