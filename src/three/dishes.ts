@@ -10,6 +10,7 @@ import {
   getWood,
 } from './ingredients'
 import { ceramic, glossy, gradientY, liquidMat, mesh, metal, shade, toy } from './materials'
+import { clampInsideVesselXZ, groundObjectToY } from './grounding'
 import { createShavedIceTexture, createSpeckleTexture, createTileBacksplashTexture } from './textures'
 
 let shavedIceTex: THREE.Texture | null = null
@@ -20,6 +21,8 @@ export interface BuiltDish {
   biteParts: THREE.Object3D[]
   liquidMesh?: THREE.Mesh
   surfaceY: number
+  /** Physical dish/plate/bowl bottom height where crumbs settle flush (zero floating!). */
+  floorY: number
   maxRadius: number
 }
 
@@ -63,6 +66,7 @@ export function buildFinishedDish(
   const biteParts: THREE.Object3D[] = []
   let liquidMesh: THREE.Mesh | undefined
   let surfaceY = 0.28
+  let floorY = 0.12
   let maxRadius = 1.2
   const styleDef = PLATE_STYLES.find((p) => p.id === plateStyle)
 
@@ -795,8 +799,33 @@ export function buildFinishedDish(
     maxRadius = 1.0
   }
 
+  // Enforce strict flush grounding & anti-clipping inside bowl/plate walls (zero meshing!)
+  const isBowl =
+    dishId === 'sinigang' ||
+    dishId === 'bulalo' ||
+    dishId === 'kare-kare' ||
+    dishId === 'tinola' ||
+    dishId === 'arroz-caldo' ||
+    dishId === 'caldereta' ||
+    dishId === 'buko-pandan'
+  const isGlass = dishId === 'halo-halo'
+  const isSizzling = dishId === 'sisig'
+  const isFlan = dishId === 'leche-flan'
+  floorY = isGlass ? 1.88 : isBowl ? 0.88 : isSizzling ? 0.31 : 0.12
+  const vesselCenterX = dishId === 'sinigang' ? -0.14 : dishId === 'kare-kare' ? -0.18 : 0
+  const vesselCenterZ = dishId === 'sinigang' ? -0.08 : dishId === 'kare-kare' ? -0.06 : 0
+
+  if (!isFlan && !isGlass) {
+    for (const part of biteParts) {
+      clampInsideVesselXZ(part, vesselCenterX, vesselCenterZ, maxRadius + 0.18, 0.06)
+      if (!isBowl && dishId !== 'lumpia' && dishId !== 'turon') {
+        groundObjectToY(part, floorY, 0.004)
+      }
+    }
+  }
+
   group.scale.setScalar(scale)
-  return { group: shade(group), biteParts, liquidMesh, surfaceY, maxRadius }
+  return { group: shade(group), biteParts, liquidMesh, surfaceY, floorY, maxRadius }
 }
 
 export interface KitchenHubRefs {

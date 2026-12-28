@@ -11,6 +11,8 @@ import {
   buildKnife,
   buildLlaneraTin,
   buildPourContainer,
+  buildPrepTray,
+  buildSidePrepBowl,
   buildSinigangPacket,
   buildSingleBurner,
   buildVessel,
@@ -20,10 +22,13 @@ import {
   type BuiltPourContainer,
   type BuiltVessel,
 } from './ingredients'
+import { CrumbPool } from './crumbPool'
+import { clampInsideVesselXZ, groundObjectToY } from './grounding'
 import { glossy, liquidMat, matte, mesh, toy } from './materials'
+import { ALL_FOOD_PRESETS, createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
 import { createShadowCircleTexture, createShavedIceTexture, createSteamSpriteTexture } from './textures'
 
-export type StageViewMode = 'hub' | 'cook' | 'plate' | 'serve' | 'eat'
+export type StageViewMode = 'hub' | 'cook' | 'plate' | 'serve' | 'eat' | 'debug'
 
 export interface StageCallbacks {
   onHubDishClick?: (dishId: DishId) => void
@@ -78,6 +83,20 @@ interface SpringState {
   baseScale: number
 }
 
+interface ChopItem {
+  id: IngredientId
+  group: THREE.Group
+  pieces: THREE.Object3D[]
+  home: THREE.Vector3
+  state: 'dock' | 'dragging' | 'on_board' | 'stowing' | 'stowed'
+  cutsDone: number
+  cutsRequired: number
+  stowT: number
+  stowFrom: THREE.Vector3
+  stowTo: THREE.Vector3
+  returnHome: boolean
+}
+
 interface LiquidRipple {
   mesh: THREE.Mesh
   age: number
@@ -114,7 +133,6 @@ export class StageController {
   private springs = new Map<THREE.Object3D, SpringState>()
   private dragPrevPos = new THREE.Vector3()
   private dragVel = new THREE.Vector3()
-  private hoveredChopTarget: THREE.Object3D | null = null
   private pourLockedActive = false
   private packetLockedActive = false
   private plateStyle: PlateStyleId = 'speckled-blue'
@@ -152,8 +170,13 @@ export class StageController {
   private vesselLiquid: THREE.Mesh | null = null
 
   private knifeObj: THREE.Group | null = null
-  private chopTargets: THREE.Object3D[] = []
+  private chopItems: ChopItem[] = []
+  private activeChopItem: ChopItem | null = null
+  private draggingChopItem: ChopItem | null = null
+  private chopStowedCount = 0
   private knifeSwing = 0
+  private crumbPool = new CrumbPool(64)
+  private debugGroup: THREE.Group | null = null
 
   private fryPieces: FryPiece[] = []
 
@@ -311,6 +334,7 @@ export class StageController {
     this.scene.add(this.softBlob)
 
     this.scene.add(this.activeGroup)
+    this.scene.add(this.crumbPool.object)
 
     for (let i = 0; i < 8; i++) {
       const sp = new THREE.Sprite(
@@ -362,12 +386,12 @@ export class StageController {
     }
     this.particles = []
     this.ripples = []
+    this.crumbPool.clear()
     this.vesselContentItems = []
     this.springs.clear()
     this.platePivot = new THREE.Group()
     this.dishTurnInput = 0
     this.dishTurnVel = 0
-    this.hoveredChopTarget = null
     this.pourLockedActive = false
     this.packetLockedActive = false
     this.garnishMeshes.clear()
@@ -376,7 +400,11 @@ export class StageController {
     this.vessel = null
     this.vesselLiquid = null
     this.knifeObj = null
-    this.chopTargets = []
+    this.chopItems = []
+    this.activeChopItem = null
+    this.draggingChopItem = null
+    this.chopStowedCount = 0
+    this.debugGroup = null
     this.fryPieces = []
     this.pourContainers = []
     this.activePourIdx = 0
@@ -571,28 +599,105 @@ export class StageController {
   }
 
   private buildChopScene(step: CookingStepDef) {
-    this.activeGroup.add(buildCuttingBoard())
-    const refs = step.config.items || ['garlic', 'garlic', 'garlic', 'garlic']
-    this.stepTarget = refs.length
-    const span = Math.min(2.2, (refs.length - 1) * 0.72)
+    // Cutting board centered, raw ingredient dock BELOW board, and auto-stow prep bowl to the LEFT!
+    const board = buildCuttingBoard()
+    board.position.set(0, 0, -0.22)
+    this.activeGroup.add(board)
+
+    const tray = buildPrepTray()
+    tray.position.set(0, 0, 1.78)
+    this.activeGroup.add(tray)
+
+    const sideBowl = buildSidePrepBowl()
+    sideBowl.position.set(-2.65, 0, -0.35)
+    this.activeGroup.add(sideBowl)
+
+    const refs = step.config.items || ['garlic', 'onion', 'garlic']
+    const cutsRequired = Math.max(2, step.config.cuts ?? 2) // enforce MINIMUM 2 chops per ingredient!
+    this.stepTarget = refs.length * cutsRequired
+    this.chopItems = []
+    this.activeChopItem = null
+    this.draggingChopItem = null
+    this.chopStowedCount = 0
+
+    const span = Math.min(3.5, Math.max(0.8, (refs.length - 1) * 0.82))
     refs.forEach((ref, i) => {
       const id = resolveIngredient(ref, this.dishId, this.variantId)
+      const wrapper = new THREE.Group()
       const piece = buildIngredient(id)
+      // Locked orientation (rotation.y = 0) — NEVER shifts unexpectedly between steps!
+      wrapper.add(piece)
       const x = refs.length === 1 ? 0 : -span / 2 + (i / (refs.length - 1)) * span
-      piece.position.set(x, 0.25, i % 2 === 0 ? -0.15 : 0.16)
-      piece.rotation.y = i * 0.5
-      piece.userData.chopped = false
-      piece.userData.ingId = id
-      this.activeGroup.add(piece)
-      this.chopTargets.push(piece)
+      wrapper.position.set(x, 0.12, 1.78)
+      this.activeGroup.add(wrapper)
+      groundObjectToY(wrapper, 0.105, 0.004)
+      wrapper.userData.chopIdx = i
+
+      this.chopItems.push({
+        id,
+        group: wrapper,
+        pieces: [piece],
+        home: wrapper.position.clone(),
+        state: 'dock',
+        cutsDone: 0,
+        cutsRequired,
+        stowT: 0,
+        stowFrom: new THREE.Vector3(),
+        stowTo: new THREE.Vector3(-2.65, 0.26, -0.35),
+        returnHome: false,
+      })
     })
 
     const knife = buildKnife()
-    knife.position.set(0.3, 1.05, -0.35)
+    knife.position.set(1.55, 1.05, -0.45)
     knife.rotation.set(0.14, -0.25, -0.08)
     this.activeGroup.add(knife)
     this.knifeObj = knife
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.65, 0))
+
+    this.camPosTarget.set(-0.2, 5.75, 7.65)
+    this.camLookTarget.set(-0.25, 0.25, 0.52)
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.55, 0))
+  }
+
+  /** Side-by-side Material & Lighting Studio preview for inspecting roughness, clearcoat & craggy textures! */
+  public showMaterialDebug() {
+    this.mode = 'debug'
+    this.currentStep = null
+    this.clearActiveGroup()
+    this.scene.background = new THREE.Color('#f4f2ee')
+    this.softBlob.visible = false
+
+    const dg = new THREE.Group()
+    const cols = 4
+    const spacingX = 1.48
+    const spacingZ = 1.48
+    ALL_FOOD_PRESETS.forEach((entry, idx) => {
+      const col = idx % cols
+      const row = Math.floor(idx / cols)
+      const x = (col - (cols - 1) / 2) * spacingX
+      const z = (row - 1) * spacingZ
+
+      const mat = createStylizedFoodMaterial(entry.preset)
+      let geo: THREE.BufferGeometry
+      if (entry.sampleShape === 'drumstick') {
+        geo = displaceCraggy(new THREE.SphereGeometry(0.42, 32, 24), 0.065, 11.5, 1.5, idx + 1)
+      } else if (entry.sampleShape === 'donut') {
+        geo = displaceCraggy(new THREE.TorusGeometry(0.32, 0.14, 18, 36), 0.025, 10, 1.3, idx + 2)
+      } else if (entry.sampleShape === 'box') {
+        geo = displaceCraggy(new THREE.BoxGeometry(0.68, 0.48, 0.56, 12, 12, 12), 0.028, 9, 1.3, idx + 3)
+      } else {
+        geo = displaceCraggy(new THREE.SphereGeometry(0.42, 32, 24), 0.02, 8, 1.2, idx + 4)
+      }
+      const m = mesh(geo, mat)
+      m.position.set(x, 0.45, z)
+      groundObjectToY(m, 0.02, 0.02)
+      dg.add(m)
+    })
+
+    this.debugGroup = dg
+    this.activeGroup.add(dg)
+    this.camPosTarget.set(0, 5.4, 7.6)
+    this.camLookTarget.set(0, 0.3, 0)
   }
 
   private buildFryScene(step: CookingStepDef) {
@@ -1108,6 +1213,11 @@ export class StageController {
       const sp = this.springs.get(m)
       if (sp) sp.baseScale = targetSc
       else m.scale.setScalar(targetSc)
+      // Enforce flush support-surface contact so garnishes & table props never clip through dishes/table!
+      if (isDishItem && this.builtDish) {
+        clampInsideVesselXZ(m, 0, 0, this.builtDish.maxRadius + 0.08, 0.04)
+      }
+      groundObjectToY(m, targetY, 0.004)
     }
   }
 
@@ -1141,19 +1251,14 @@ export class StageController {
             ? '#d47c2e'
             : '#e2b55b'
 
-    // Realistic crumbs left behind on the dish
-    const crumbGeo = new THREE.SphereGeometry(0.045, 8, 8)
-    const crumbMat = toy(crumbCol, { rough: 0.6 })
-    for (let i = 0; i < 5; i++) {
-      const c = mesh(crumbGeo, crumbMat)
-      c.position.set(
-        worldPos.x + (Math.random() - 0.5) * 0.4,
-        this.builtDish.surfaceY - 0.03,
-        worldPos.z + (Math.random() - 0.5) * 0.4,
-      )
-      c.scale.set(1.2, 0.55, 0.9)
-      this.activeGroup.add(c)
-    }
+    // Grounded physical crumbs that fall, bounce, and settle FLUSH on the dish bottom (zero floating!)
+    this.crumbPool.spawn({
+      origin: worldPos,
+      color: crumbCol,
+      floorY: this.builtDish.floorY,
+      maxR: this.builtDish.maxRadius * 0.82,
+      count: 9,
+    })
 
     // Nearby dish toppings get visibly bitten then disappear cleanly (table drinks/accessories/coasters stay!)
     const isFinal = this.bitesTaken >= total
@@ -1198,7 +1303,15 @@ export class StageController {
     if (!this.currentStep || this.stepCompleted) return
     const a = this.currentStep.action
     if (a === 'chop') {
-      for (const p of this.chopTargets) if (!p.userData.chopped) this.chopPiece(p)
+      for (const item of this.chopItems) {
+        if (item.state === 'stowed') continue
+        item.group.position.set(0, 0.25, -0.22)
+        item.state = 'on_board'
+        this.activeChopItem = item
+        while (item.cutsDone < item.cutsRequired) {
+          this.performChopOnActive()
+        }
+      }
     } else if (a === 'flip') {
       this.triggerFlip()
     } else if (a === 'packet') {
@@ -1227,27 +1340,67 @@ export class StageController {
     }, 460)
   }
 
-  private chopPiece(piece: THREE.Object3D) {
-    if (piece.userData.chopped) return
-    piece.userData.chopped = true
+  private performChopOnActive() {
+    const item = this.activeChopItem
+    if (!item || item.state !== 'on_board') return
+
+    item.cutsDone++
     this.knifeSwing = 1.0
-    const id = (piece.userData.ingId as string) || ''
-    sfx.chop(id.includes('pork') ? 'meat' : id === 'garlic' ? 'garlic' : 'veg')
-
-    const pos = piece.position.clone()
-    piece.scale.set(0.52, 0.52, 0.52)
-    piece.position.x -= 0.17
-    const clone = piece.clone()
-    clone.position.set(pos.x + 0.19, pos.y + 0.05, pos.z + 0.08)
-    this.activeGroup.add(clone)
-    this.impulseSpring(piece, -4.2, 230, 11, 0.52)
-    this.impulseSpring(clone, -4.6, 230, 11, 0.52)
-
-    this.spawnBurst(pos, '#f4ead6', 5)
+    sfx.chop(item.id.includes('pork') ? 'meat' : item.id === 'garlic' ? 'garlic' : 'veg')
     this.addTrauma(0.14)
+
+    // Spawn grounded cutting-board crumbs flush on board top (y = 0.244)
+    this.crumbPool.spawn({
+      origin: item.group.position.clone().add(new THREE.Vector3(0, 0.16, 0)),
+      color: item.id.includes('pork') ? '#7b4022' : '#f3e5c8',
+      floorY: 0.244,
+      centerX: 0,
+      centerZ: -0.22,
+      maxR: 1.55,
+      count: 6,
+    })
+
+    // Localized slice split feedback while keeping base orientation LOCKED!
+    const spread = item.cutsDone === 1 ? 0.16 : 0.26
+    const scaleSub = item.cutsDone === 1 ? 0.68 : 0.52
+    const newPieces: THREE.Object3D[] = []
+    for (const oldP of item.pieces) {
+      item.group.remove(oldP)
+    }
+    const count = item.cutsDone === 1 ? 2 : 4
+    for (let i = 0; i < count; i++) {
+      const sub = buildIngredient(item.id)
+      sub.scale.setScalar(scaleSub)
+      const dx = count === 2 ? (i === 0 ? -spread : spread) : ((i % 2) - 0.5) * spread * 1.4
+      const dz = count === 2 ? 0 : (Math.floor(i / 2) - 0.5) * spread * 1.2
+      sub.position.set(dx, 0, dz)
+      // Orientation stays locked (0) — no spinning!
+      item.group.add(sub)
+      this.impulseSpring(sub, -4.4, 230, 11, scaleSub)
+      newPieces.push(sub)
+    }
+    item.pieces = newPieces
+    groundObjectToY(item.group, 0.242, 0.004)
+
     this.stepProgress++
     this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
-    if (this.stepProgress >= this.stepTarget) this.completeStep()
+
+    // Once minimum chops (>= 2) are met, auto-lift & arc the chopped ingredient to the side prep bowl!
+    if (item.cutsDone >= item.cutsRequired) {
+      item.state = 'stowing'
+      item.stowT = 0
+      item.stowFrom.copy(item.group.position)
+      const angle = this.chopStowedCount * 1.65
+      const r = Math.min(0.32, this.chopStowedCount * 0.08)
+      item.stowTo.set(-2.65 + Math.cos(angle) * r, 0.26 + this.chopStowedCount * 0.03, -0.35 + Math.sin(angle) * r)
+      this.chopStowedCount++
+      this.activeChopItem = null
+      if (this.stepProgress >= this.stepTarget) {
+        setTimeout(() => {
+          if (!this.disposed) this.completeStep()
+        }, 650)
+      }
+    }
   }
 
   private triggerPacketTear() {
@@ -1383,24 +1536,39 @@ export class StageController {
     const action = this.currentStep.action
 
     if (action === 'chop') {
-      // Hover-to-chop: NEVER snap knife to an ingredient — only chop the piece directly under the knife blade!
+      // 1. If no ingredient is on the cutting board yet, allow dragging ANY ingredient from the below-board dock!
+      if (!this.activeChopItem) {
+        const dockMeshes = this.chopItems.filter((c) => c.state === 'dock').map((c) => c.group)
+        const hits = this.raycaster.intersectObjects(dockMeshes, true)
+        if (hits.length > 0) {
+          let o: THREE.Object3D | null = hits[0].object
+          while (o && o.userData.chopIdx === undefined) o = o.parent
+          if (o) {
+            const item = this.chopItems[o.userData.chopIdx as number]
+            if (item && item.state === 'dock') {
+              item.state = 'dragging'
+              item.returnHome = false
+              this.draggingChopItem = item
+              this.isDragging = true
+              this.dragTarget = item.group
+              sfx.tap()
+              return
+            }
+          }
+        }
+        return
+      }
+      // 2. Active ingredient is on the board: hover knife over it and click to chop (>= 2 chops required)!
       const bladeX = this.knifeObj ? this.knifeObj.position.x - 0.36 : this.lastHitPoint.x
       const bladeZ = this.knifeObj ? this.knifeObj.position.z : this.lastHitPoint.z
-      let best: THREE.Object3D | null = null
-      let bestD = Infinity
-      for (const c of this.chopTargets) {
-        if (c.userData.chopped) continue
-        const d = Math.hypot(c.position.x - bladeX, c.position.z - bladeZ)
-        if (d < 0.72 && d < bestD) {
-          bestD = d
-          best = c
-        }
-      }
-      if (best) {
-        this.chopPiece(best)
+      const d = Math.hypot(
+        this.activeChopItem.group.position.x - bladeX,
+        this.activeChopItem.group.position.z - bladeZ,
+      )
+      if (d < 0.92) {
+        this.performChopOnActive()
       } else {
-        // Swing on empty cutting board without teleporting
-        this.knifeSwing = 0.75
+        this.knifeSwing = 0.72
         sfx.chop('veg')
       }
     } else if (action === 'fry') {
@@ -1536,32 +1704,18 @@ export class StageController {
     this.raycaster.ray.intersectPlane(this.dragPlane, this.lastHitPoint)
 
     if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.knifeObj && !this.stepCompleted) {
+      // Dragging an ingredient from the below-board dock onto the cutting board
+      if (this.isDragging && this.draggingChopItem) {
+        const x = THREE.MathUtils.clamp(this.lastHitPoint.x, -2.1, 2.1)
+        const z = THREE.MathUtils.clamp(this.lastHitPoint.z, -1.1, 2.15)
+        this.draggingChopItem.group.position.set(x, 0.56, z)
+        return
+      }
+      // Otherwise knife follows mouse smoothly over the cutting board
       const tx = THREE.MathUtils.clamp(this.lastHitPoint.x + 0.36, -1.5, 1.9)
-      const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.95, 0.95)
+      const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -1.15, 0.85)
       this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, tx, 0.5)
       this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, tz, 0.5)
-      // Highlight the unchopped ingredient currently directly under the knife blade
-      const bladeX = this.knifeObj.position.x - 0.36
-      const bladeZ = this.knifeObj.position.z
-      let nearest: THREE.Object3D | null = null
-      let bestD = 0.72
-      for (const c of this.chopTargets) {
-        if (c.userData.chopped) continue
-        const d = Math.hypot(c.position.x - bladeX, c.position.z - bladeZ)
-        if (d < bestD) {
-          bestD = d
-          nearest = c
-        }
-      }
-      if (this.hoveredChopTarget && this.hoveredChopTarget !== nearest && !this.hoveredChopTarget.userData.chopped) {
-        this.hoveredChopTarget.scale.setScalar(1)
-        this.hoveredChopTarget.position.y = 0.25
-      }
-      this.hoveredChopTarget = nearest
-      if (nearest) {
-        nearest.scale.setScalar(1.09)
-        nearest.position.y = 0.3
-      }
       return
     }
 
@@ -1788,6 +1942,28 @@ export class StageController {
       this.impulseSpring(this.dragTarget, -3.5, 220, 12, (this.dragTarget.userData.baseScale as number) || 1)
     }
 
+    if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.draggingChopItem) {
+      const item = this.draggingChopItem
+      this.draggingChopItem = null
+      const x = item.group.position.x
+      const z = item.group.position.z
+      const onBoard = Math.abs(x) < 1.85 && z > -1.45 && z < 1.05
+      if (onBoard && !this.activeChopItem) {
+        item.state = 'on_board'
+        item.group.position.set(THREE.MathUtils.clamp(x, -1.15, 1.15), 0.25, THREE.MathUtils.clamp(z, -0.85, 0.45))
+        groundObjectToY(item.group, 0.242, 0.004)
+        this.activeChopItem = item
+        this.impulseSpring(item.group, -3.6, 220, 12, 1.0)
+        sfx.thud(0.85)
+      } else {
+        item.state = 'dock'
+        item.returnHome = true
+      }
+      this.isDragging = false
+      this.dragTarget = null
+      return
+    }
+
     if (this.mode === 'cook' && this.currentStep?.action === 'drop' && this.dragTarget && this.vessel) {
       const idx = this.dragTarget.userData.dropIndex as number
       const dp = this.dropPieces[idx]
@@ -1858,6 +2034,36 @@ export class StageController {
       this.camera.position.y += Math.sin(this.shakeClock * 2.3) * sq
     }
     this.camera.lookAt(this.camLookCurrent)
+
+    if (this.mode === 'debug' && this.debugGroup) {
+      this.debugGroup.children.forEach((m, i) => {
+        m.rotation.y += dt * (0.45 + (i % 3) * 0.12)
+      })
+    }
+
+    // Chopping state machine animations: auto-lift & arc chopped ingredient to side prep bowl!
+    for (const item of this.chopItems) {
+      if (item.state === 'stowing') {
+        item.stowT = Math.min(1, item.stowT + dt * 1.95)
+        const p = item.stowT
+        const ease = 1 - Math.pow(1 - p, 2.5)
+        item.group.position.lerpVectors(item.stowFrom, item.stowTo, ease)
+        // Smooth Y lift arc as the chopped ingredient rises up and moves to the side!
+        item.group.position.y += Math.sin(p * Math.PI) * 0.92
+        if (item.stowT >= 1) {
+          item.state = 'stowed'
+          item.group.position.copy(item.stowTo)
+          sfx.clink()
+          this.impulseSpring(item.group, -3.2, 220, 11, 1.0)
+        }
+      } else if (item.returnHome) {
+        item.group.position.lerp(item.home, Math.min(1, dt * 12))
+        if (item.group.position.distanceTo(item.home) < 0.02) {
+          item.group.position.copy(item.home)
+          item.returnHome = false
+        }
+      }
+    }
 
     if (this.mode === 'serve' && this.builtDish) {
       this.dishSpinTarget += dt * 0.25
@@ -2231,8 +2437,11 @@ export class StageController {
     this.renderer.render(this.scene, this.camera)
   }
 
-  /** Fixed 60 Hz physics integrator: directional gravity, wall collisions, sink vs. float buoyancy, & squash-stretch springs. */
+  /** Fixed 60 Hz physics integrator: directional gravity, wall collisions, sink/float buoyancy, settled crumbs, & squash-stretch springs. */
   private stepFixedPhysics(dt: number, elapsed: number) {
+    // 0. Settled physical crumbs (flush on plate/board bottom — zero floating!)
+    this.crumbPool.step(dt)
+
     // 1. Damped harmonic jiggle/bounce springs (volume-preserving squash & stretch)
     for (const [obj, sp] of this.springs.entries()) {
       const accel = -sp.k * sp.y - sp.d * sp.v

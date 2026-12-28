@@ -54,6 +54,8 @@ class SoundEngine {
 
   private _muted = false
   private _musicEnabled = true
+  private _volume = 0.9
+  private lastEatAt = 0
 
   get muted() {
     return this._muted
@@ -61,9 +63,19 @@ class SoundEngine {
   set muted(v: boolean) {
     this._muted = v
     if (this.masterBus && this.ctx) {
-      this.masterBus.gain.setTargetAtTime(v ? 0 : 0.9, this.ctx.currentTime, 0.05)
+      this.masterBus.gain.setTargetAtTime(v ? 0 : this._volume * this._volume, this.ctx.currentTime, 0.05)
     }
     this.syncBgm()
+  }
+
+  get volume() {
+    return this._volume
+  }
+  set volume(v: number) {
+    this._volume = Math.max(0, Math.min(1, v))
+    if (this.masterBus && this.ctx && !this._muted) {
+      this.masterBus.gain.setTargetAtTime(this._volume * this._volume, this.ctx.currentTime, 0.04)
+    }
   }
 
   get musicEnabled() {
@@ -324,16 +336,42 @@ class SoundEngine {
   }
 
   bite(kind: 'crunch' | 'soft' | 'slurp' | 'chew' | 'icy' = 'chew') {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    if (nowMs - this.lastEatAt < 210) return // anti-spam cooldown so rapid clicks never clip
+    this.lastEatAt = nowMs
+
     if (kind === 'slurp') {
-      this.playSample('pour', { gain: 0.52, dur: 0.42, offsetMax: 2.0, pitchMin: 1.08, pitchMax: 1.24 })
+      this.playSample('pour', { gain: 0.72, dur: 0.44, offsetMax: 2.0, pitchMin: 1.06, pitchMax: 1.24 })
+      setTimeout(() => {
+        this.playSample('splash', { gain: 0.34, dur: 0.24, offsetMax: 0.4, pitchMin: 1.15, pitchMax: 1.3 })
+      }, 160)
     } else if (kind === 'soft') {
-      this.playSample('crunch', { gain: 0.36, dur: 0.28, offsetMax: 1.5, pitchMin: 0.76, pitchMax: 0.86 })
+      this.playSample('crunch', { gain: 0.46, dur: 0.26, offsetMax: 1.5, pitchMin: 0.72, pitchMax: 0.84 })
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.28, dur: 0.22, offsetMax: 2.2, pitchMin: 0.68, pitchMax: 0.8 })
+      }, 175)
     } else if (kind === 'icy') {
-      this.playSample('crunch', { gain: 0.68, dur: 0.38, offsetMax: 2.0, pitchMin: 1.18, pitchMax: 1.32 })
+      this.playSample('crunch', { gain: 0.88, dur: 0.38, offsetMax: 2.0, pitchMin: 1.16, pitchMax: 1.34 })
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.52, dur: 0.28, offsetMax: 2.8, pitchMin: 1.08, pitchMax: 1.24 })
+      }, 165)
     } else if (kind === 'crunch') {
-      this.playSample('crunch', { gain: 0.85, dur: 0.42, offsetMax: 2.0, pitchMin: 0.96, pitchMax: 1.12 })
+      this.playSample('crunch', { gain: 1.05, dur: 0.42, offsetMax: 2.0, pitchMin: 0.94, pitchMax: 1.12 })
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.62, dur: 0.28, offsetMax: 2.8, pitchMin: 0.86, pitchMax: 1.02 })
+      }, 155)
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.38, dur: 0.22, offsetMax: 3.4, pitchMin: 0.82, pitchMax: 0.96 })
+      }, 310)
     } else {
-      this.playSample('crunch', { gain: 0.55, dur: 0.32, offsetMax: 2.0, pitchMin: 0.86, pitchMax: 0.98 })
+      // Realistic savory chew cadence: initial bite + two soft follow-through chews
+      this.playSample('crunch', { gain: 0.78, dur: 0.34, offsetMax: 2.0, pitchMin: 0.84, pitchMax: 0.98 })
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.46, dur: 0.24, offsetMax: 2.6, pitchMin: 0.78, pitchMax: 0.92 })
+      }, 160)
+      setTimeout(() => {
+        this.playSample('crunch', { gain: 0.28, dur: 0.2, offsetMax: 3.2, pitchMin: 0.75, pitchMax: 0.88 })
+      }, 310)
     }
   }
 

@@ -21,7 +21,7 @@ export type DishId =
   | 'turon'
   | 'buko-pandan'
 
-export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge'
+export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge' | 'debug'
 
 export type StepActionType =
   | 'chop'
@@ -328,7 +328,9 @@ export interface FridgeMagnet {
 
 export interface AppSettings {
   muted: boolean
+  volume: number
   musicEnabled: boolean
   showAssist: boolean
   reducedMotion: boolean
+  graphicsQuality: 'high' | 'medium'
 }

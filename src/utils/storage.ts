@@ -72,9 +72,11 @@ export function loadSettings(): AppSettings {
   const saved = readJson<Partial<AppSettings>>(KEYS.settings, {})
   return {
     muted: saved.muted ?? false,
+    volume: typeof saved.volume === 'number' ? saved.volume : 0.9,
     musicEnabled: saved.musicEnabled ?? true,
     showAssist: saved.showAssist ?? true,
     reducedMotion: saved.reducedMotion ?? false,
+    graphicsQuality: saved.graphicsQuality === 'medium' ? 'medium' : 'high',
   }
 }
 

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { IngredientId, PourDef, VesselKind } from '../types'
 import { castIron, ceramic, cookable, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
+import { createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
 import {
   createBlueSpecklePlateTexture,
   createBraisedMeatTexture,
@@ -199,32 +200,35 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'chicken-raw':
     case 'chicken': {
+      // Craggy displaced drumstick matching reference image_c665bc.jpg!
       const isRaw = id === 'chicken-raw'
       const mat = isRaw
-        ? cookable(toy('#ecc2b4', { rough: 0.46, clear: 0.42, bumpScale: 0.015 }), '#9a5429')
-        : glossy('#ffffff', 0.24, { map: getMeatTex('#9a5429'), bumpScale: 0.018 })
+        ? createStylizedFoodMaterial('meatSavory', { color: '#e6b8a8', cookedColor: '#b3662c', roughness: 0.72 })
+        : createStylizedFoodMaterial('friedBatter', { color: '#ffffff', map: getMeatTex('#a65c29'), bumpScale: 0.036 })
       const pts = [
-        new THREE.Vector2(0, -0.42),
-        new THREE.Vector2(0.18, -0.38),
-        new THREE.Vector2(0.32, -0.18),
-        new THREE.Vector2(0.33, 0.05),
-        new THREE.Vector2(0.24, 0.24),
-        new THREE.Vector2(0.11, 0.36),
-        new THREE.Vector2(0, 0.42),
+        new THREE.Vector2(0, -0.44),
+        new THREE.Vector2(0.19, -0.39),
+        new THREE.Vector2(0.34, -0.18),
+        new THREE.Vector2(0.35, 0.05),
+        new THREE.Vector2(0.25, 0.25),
+        new THREE.Vector2(0.11, 0.37),
+        new THREE.Vector2(0, 0.43),
       ]
-      const meat = mesh(new THREE.LatheGeometry(pts, 26), mat)
+      const rawGeo = new THREE.LatheGeometry(pts, 32)
+      const meatGeo = isRaw ? wobble(rawGeo, 0.02, 7, 2) : displaceCraggy(rawGeo, 0.052, 12.5, 1.45, 3.7)
+      const meat = mesh(meatGeo, mat)
       meat.rotation.z = -Math.PI / 2
       meat.scale.set(0.84, 1, 0.92)
-      meat.position.y = 0.24
+      meat.position.y = 0.26
       g.add(meat)
-      const boneMat = toy('#f7f1e5', { rough: 0.55 })
+      const boneMat = createStylizedFoodMaterial('powderyDust', { color: '#f5efe2', roughness: 0.78 })
       const bone = mesh(new THREE.CylinderGeometry(0.048, 0.06, 0.32, 14), boneMat)
       bone.rotation.z = Math.PI / 2
-      bone.position.set(0.47, 0.24, 0)
+      bone.position.set(0.47, 0.25, 0)
       g.add(bone)
       for (const dz of [-0.04, 0.04]) {
         const k = mesh(new THREE.SphereGeometry(0.062, 12, 10), boneMat)
-        k.position.set(0.62, 0.24, dz)
+        k.position.set(0.62, 0.25, dz)
         g.add(k)
       }
       break
@@ -236,24 +240,30 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'pork-grilled': {
       const isRaw = id === 'pork-belly-raw' || id === 'pork-slab'
       const leanMat = isRaw
-        ? cookable(toy('#e0988d', { rough: 0.48, clear: 0.35, bumpScale: 0.015 }), '#7b4022')
-        : glossy('#ffffff', 0.26, { map: getMeatTex(id === 'pork-grilled' ? '#6d391e' : '#854624'), bumpScale: 0.018 })
-      const fatMat = isRaw ? cookable(toy('#faf1e6', { rough: 0.42 }), '#e5c199') : glossy('#e5c199', 0.22)
-      const rindMat = isRaw ? cookable(toy('#e8cbb8', { rough: 0.45 }), '#542610') : glossy('#582811', 0.16)
+        ? createStylizedFoodMaterial('meatSavory', { color: '#dd9488', cookedColor: '#7b4022', roughness: 0.7 })
+        : createStylizedFoodMaterial('meatSavory', {
+            color: '#ffffff',
+            map: getMeatTex(id === 'pork-grilled' ? '#68341b' : '#854624'),
+          })
+      const fatMat = isRaw
+        ? createStylizedFoodMaterial('creamyCustard', { color: '#faf1e6', cookedColor: '#e3be94', roughness: 0.56 })
+        : createStylizedFoodMaterial('creamyCustard', { color: '#e3be94', roughness: 0.48 })
+      const rindMat = isRaw
+        ? createStylizedFoodMaterial('bakedCrust', { color: '#e8cbb8', cookedColor: '#542610' })
+        : createStylizedFoodMaterial('glazedSauce', { color: '#582811', roughness: 0.3 })
       const w = id === 'pork-slab' || id === 'pork-grilled' ? 0.95 : 0.62
       const d = id === 'pork-slab' || id === 'pork-grilled' ? 0.56 : 0.48
-      const lean = mesh(new RoundedBoxGeometry(w, 0.18, d, 3, 0.05), leanMat)
+      const lean = mesh(displaceCraggy(new RoundedBoxGeometry(w, 0.18, d, 4, 0.05), 0.022, 10, 1.3, 2.1), leanMat)
       lean.position.y = 0.09
       g.add(lean)
-      const fat = mesh(new RoundedBoxGeometry(w * 0.98, 0.11, d * 0.98, 3, 0.04), fatMat)
+      const fat = mesh(wobble(new RoundedBoxGeometry(w * 0.98, 0.11, d * 0.98, 3, 0.04), 0.015, 8, 5), fatMat)
       fat.position.y = 0.22
       g.add(fat)
-      const rind = mesh(new RoundedBoxGeometry(w * 0.96, 0.075, d * 0.96, 3, 0.03), rindMat)
+      const rind = mesh(displaceCraggy(new RoundedBoxGeometry(w * 0.96, 0.075, d * 0.96, 3, 0.03), 0.016, 12, 1.4, 7), rindMat)
       rind.position.y = 0.3
       g.add(rind)
       if (id === 'pork-grilled') {
-        // Dark char grill stripes across top!
-        const charMat = matte('#2a1810', 0.8)
+        const charMat = createStylizedFoodMaterial('powderyDust', { color: '#26150e', roughness: 0.92 })
         for (const sx of [-0.26, 0, 0.26]) {
           const s = mesh(new THREE.BoxGeometry(0.06, 0.015, d * 0.92), charMat)
           s.position.set(sx, 0.34, 0)
@@ -265,14 +275,16 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'pork-rib': {
-      // Sculpted braised pork rib chunk with creamy bone tip
-      const meat = mesh(new RoundedBoxGeometry(0.58, 0.28, 0.42, 4, 0.09), glossy('#b87854', 0.3))
+      const meat = mesh(
+        displaceCraggy(new RoundedBoxGeometry(0.58, 0.28, 0.42, 4, 0.09), 0.026, 9, 1.4, 1.5),
+        createStylizedFoodMaterial('meatSavory', { color: '#b4744e' }),
+      )
       meat.position.y = 0.15
       g.add(meat)
-      const fat = mesh(new RoundedBoxGeometry(0.54, 0.09, 0.38, 3, 0.04), glossy('#f0d8be', 0.28))
+      const fat = mesh(wobble(new RoundedBoxGeometry(0.54, 0.09, 0.38, 3, 0.04), 0.014, 8, 4), createStylizedFoodMaterial('creamyCustard', { color: '#eed6ba' }))
       fat.position.y = 0.29
       g.add(fat)
-      const bone = mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.24, 12), toy('#f7f1e6'))
+      const bone = mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.24, 12), createStylizedFoodMaterial('powderyDust', { color: '#f5efe4' }))
       bone.rotation.z = Math.PI / 2
       bone.position.set(0.32, 0.14, 0)
       g.add(bone)
@@ -280,27 +292,29 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'beef-shank': {
-      // Iconic Filipino Bulalo beef shank: rich beef collar around creamy bone & glossy marrow center!
       const beef = mesh(
-        wobble(new THREE.CylinderGeometry(0.46, 0.48, 0.4, 28), 0.025, 6, 3),
-        glossy('#ffffff', 0.32, { map: getMeatTex('#7a4b32'), bumpScale: 0.022 }),
+        displaceCraggy(new THREE.CylinderGeometry(0.46, 0.48, 0.4, 30, 4), 0.032, 8.5, 1.4, 3),
+        createStylizedFoodMaterial('meatSavory', { color: '#ffffff', map: getMeatTex('#75452c') }),
       )
       beef.position.y = 0.21
       g.add(beef)
-      const bone = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.43, 24), toy('#f5eee2', { rough: 0.46 }))
+      const bone = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.43, 24), createStylizedFoodMaterial('powderyDust', { color: '#f5eee2', roughness: 0.72 }))
       bone.position.y = 0.215
       g.add(bone)
-      const marrow = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.445, 20), glossy('#e6c999', 0.18))
+      const marrow = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.445, 20), createStylizedFoodMaterial('creamyCustard', { color: '#e6c999', roughness: 0.3 }))
       marrow.position.y = 0.22
       g.add(marrow)
       break
     }
 
     case 'oxtail': {
-      const meat = mesh(wobble(new THREE.CylinderGeometry(0.34, 0.36, 0.28, 24), 0.02, 7, 2), glossy('#8c4f2b', 0.24))
+      const meat = mesh(
+        displaceCraggy(new THREE.CylinderGeometry(0.34, 0.36, 0.28, 24, 3), 0.026, 9, 1.35, 2),
+        createStylizedFoodMaterial('meatSavory', { color: '#864926' }),
+      )
       meat.position.y = 0.15
       g.add(meat)
-      const bone = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 18), toy('#f4ece0', { rough: 0.5 }))
+      const bone = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 18), createStylizedFoodMaterial('powderyDust', { color: '#f4ece0' }))
       bone.position.y = 0.155
       g.add(bone)
       break
@@ -363,11 +377,11 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'egg-half': {
-      const white = mesh(new THREE.SphereGeometry(0.32, 24, 16), toy('#ffffff', { rough: 0.34, clear: 0.52 }))
+      const white = mesh(new THREE.SphereGeometry(0.32, 24, 16), createStylizedFoodMaterial('eggWhite'))
       white.scale.set(0.95, 0.44, 1.24)
       white.position.y = 0.09
       g.add(white)
-      const yolk = mesh(new THREE.SphereGeometry(0.175, 22, 16), glossy('#f4ae2c', 0.24))
+      const yolk = mesh(new THREE.SphereGeometry(0.175, 22, 16), createStylizedFoodMaterial('eggYolk', { color: '#f3aa28' }))
       yolk.scale.set(1, 0.62, 1)
       yolk.position.y = 0.19
       g.add(yolk)
@@ -377,11 +391,11 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'egg-sunny': {
       const white = mesh(
         wobble(new THREE.CylinderGeometry(0.46, 0.5, 0.055, 28), 0.04, 5, 4),
-        glossy('#fffdf9', 0.18),
+        createStylizedFoodMaterial('eggWhite'),
       )
       white.position.y = 0.03
       g.add(white)
-      const yolk = mesh(new THREE.SphereGeometry(0.19, 24, 18), glossy('#f79d1e', 0.1))
+      const yolk = mesh(new THREE.SphereGeometry(0.19, 24, 18), createStylizedFoodMaterial('eggYolk'))
       yolk.scale.set(1, 0.68, 1)
       yolk.position.y = 0.11
       g.add(yolk)
@@ -510,7 +524,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       })
       geo.rotateX(-Math.PI / 2)
       wobble(geo, 0.028, 9, id === 'cabbage' ? 7 : 2)
-      const lMat = glossy('#ffffff', 0.28, { map: getLeafTex(leafCol), bumpScale: 0.014 })
+      const lMat = createStylizedFoodMaterial('leafyGreen', { color: '#ffffff', map: getLeafTex(leafCol) })
       const count = id === 'cabbage' ? 2 : 3
       for (let i = 0; i < count; i++) {
         const ang = (i - (count - 1) / 2) * 0.55
@@ -581,17 +595,16 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'lumpia-raw':
     case 'lumpia': {
       const isRaw = id === 'lumpia-raw'
-      const geo = new THREE.CapsuleGeometry(0.145, 0.92, 8, 20)
+      const geo = new THREE.CapsuleGeometry(0.145, 0.92, 10, 22)
       geo.rotateZ(Math.PI / 2)
       const mat = isRaw
-        ? cookable(toy('#f6eedc', { rough: 0.54, clear: 0.14, bumpScale: 0.012 }), '#c98034')
-        : toy('#ffffff', { map: getPastry(), rough: 0.44, clear: 0.24, bumpScale: 0.022 })
-      const roll = mesh(geo, mat)
+        ? createStylizedFoodMaterial('bakedCrust', { color: '#f4ebd6', cookedColor: '#c98034', map: null })
+        : createStylizedFoodMaterial('friedBatter', { color: '#ffffff', map: getPastry() })
+      const roll = mesh(isRaw ? geo : displaceCraggy(geo, 0.018, 13, 1.4, 2.2), mat)
       roll.position.y = 0.15
       g.add(roll)
-      // Golden seam line + savory filling peek at cut end
       if (!isRaw) {
-        const end = mesh(new THREE.CircleGeometry(0.115, 16), toy('#8c512c', { rough: 0.5 }))
+        const end = mesh(new THREE.CircleGeometry(0.115, 16), createStylizedFoodMaterial('meatSavory', { color: '#8c512c' }))
         end.rotation.y = Math.PI / 2
         end.position.set(0.54, 0.15, 0)
         g.add(end)
@@ -1615,17 +1628,17 @@ export function buildCeramicBowl(radius = 1.38, height = 0.98, tint = '#ffffff',
 
 export function buildLlaneraTin(scale = 1): THREE.Group {
   const g = new THREE.Group()
-  const silver = metal('#dce1e6', 0.26)
-  const outer = mesh(new THREE.CylinderGeometry(0.96, 0.78, 0.54, 42), silver)
+  const silver = createStylizedFoodMaterial('crinkledFoil')
+  const outer = mesh(wobble(new THREE.CylinderGeometry(0.96, 0.78, 0.54, 42, 3), 0.015, 18, 2), silver)
   outer.scale.set(1.28, 1, 0.86)
   outer.position.y = 0.27
   g.add(outer)
-  const rim = mesh(new THREE.TorusGeometry(0.96, 0.045, 14, 42), silver)
+  const rim = mesh(wobble(new THREE.TorusGeometry(0.96, 0.048, 14, 44), 0.018, 22, 4), silver)
   rim.rotation.x = Math.PI / 2
   rim.scale.set(1.28, 0.86, 1)
   rim.position.y = 0.54
   g.add(rim)
-  const inner = mesh(new THREE.CylinderGeometry(0.88, 0.72, 0.44, 36), metal('#b5bcc3', 0.38))
+  const inner = mesh(new THREE.CylinderGeometry(0.88, 0.72, 0.44, 36), createStylizedFoodMaterial('crinkledFoil', { color: '#bfc6cd' }))
   inner.scale.set(1.24, 1, 0.82)
   inner.position.y = 0.31
   g.add(inner)
@@ -1793,13 +1806,31 @@ export function buildIceShaver(): { group: THREE.Group; crank: THREE.Group } {
 
 export function buildCuttingBoard(): THREE.Group {
   const g = new THREE.Group()
-  const board = mesh(new RoundedBoxGeometry(3.85, 0.24, 2.55, 4, 0.14), toy('#e8dac6', { map: getWood(), rough: 0.66, clear: 0.14 }))
+  const board = mesh(new RoundedBoxGeometry(3.85, 0.24, 2.35, 4, 0.14), matte('#e8dac6', 0.76, { map: getWood(), bumpScale: 0.018 }))
   board.position.y = 0.12
   g.add(board)
   const hole = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.26, 22), matte('#cfd6dc'))
   hole.position.set(-1.58, 0.13, 0)
   hole.castShadow = false
   g.add(hole)
+  return shade(g)
+}
+
+/** Shallow ceramic prep dock positioned directly below the cutting board for selectable raw ingredients. */
+export function buildPrepTray(): THREE.Group {
+  const g = new THREE.Group()
+  const tray = mesh(new RoundedBoxGeometry(4.4, 0.1, 1.05, 3, 0.04), createStylizedFoodMaterial('ceramicDish', { color: '#f7f5f0' }))
+  tray.position.y = 0.05
+  g.add(tray)
+  const lip = mesh(new RoundedBoxGeometry(4.46, 0.05, 1.11, 2, 0.02), createStylizedFoodMaterial('ceramicDish', { color: '#8ba8ba' }))
+  lip.position.y = 0.025
+  g.add(lip)
+  return shade(g)
+}
+
+/** Side ceramic prep bowl where auto-stowed chopped ingredients land neatly! */
+export function buildSidePrepBowl(): THREE.Group {
+  const g = buildCeramicBowl(0.85, 0.44, '#faf8f4', '#d48d5d')
   return shade(g)
 }
 

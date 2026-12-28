@@ -16,6 +16,7 @@ import { ShareModal } from './components/ShareModal'
 import { DEFAULT_LETTER_SUGGESTIONS, DISHES, DISH_LIST } from './data/recipes'
 import { backend, getClientId } from './lib/backend'
 import { StageController } from './three/stageController'
+import { ALL_FOOD_PRESETS, setGraphicsQuality } from './three/stylizedFoodMaterials'
 import type {
   AppMode,
   AppSettings,
@@ -212,7 +213,9 @@ export default function App() {
 
   useEffect(() => {
     sfx.muted = settings.muted
+    sfx.volume = settings.volume
     sfx.musicEnabled = settings.musicEnabled
+    setGraphicsQuality(settings.graphicsQuality)
     if (stageRef.current) stageRef.current.reducedMotion = settings.reducedMotion
     saveSettings(settings)
   }, [settings])
@@ -301,6 +304,10 @@ export default function App() {
     }
 
     openGiftFromHash()
+    if (new URLSearchParams(window.location.search).get('debug') === 'materials') {
+      setMode('debug')
+      controller.showMaterialDebug()
+    }
     window.addEventListener('hashchange', openGiftFromHash)
 
     return () => {
@@ -405,7 +412,7 @@ export default function App() {
       setActiveGift(null)
       setMode('share')
       stageRef.current?.showServePreview(sharePayload.dishId, sharePayload.variantId, sharePayload.garnishes, sharePayload.plateStyle)
-    } else if (mode === 'share' || mode === 'recipient') {
+    } else if (mode === 'share' || mode === 'recipient' || mode === 'debug') {
       clearGiftHash()
       setActiveGift(null)
       setIsRecipientPreview(false)
@@ -909,6 +916,37 @@ export default function App() {
         />
       )}
 
+      {mode === 'debug' && (
+        <div className="debug-studio-bar">
+          <div className="debug-studio-head">
+            <strong>Material Studio</strong>
+            <div className="quality-toggle">
+              <button
+                type="button"
+                className={settings.graphicsQuality === 'high' ? 'active' : ''}
+                onClick={() => setSettings((s) => ({ ...s, graphicsQuality: 'high' }))}
+              >
+                High PBR
+              </button>
+              <button
+                type="button"
+                className={settings.graphicsQuality === 'medium' ? 'active' : ''}
+                onClick={() => setSettings((s) => ({ ...s, graphicsQuality: 'medium' }))}
+              >
+                Medium
+              </button>
+            </div>
+          </div>
+          <div className="debug-preset-chips">
+            {ALL_FOOD_PRESETS.map((p) => (
+              <span key={p.preset} className="debug-chip">
+                {p.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {settingsOpen && (
         <SettingsPopover
           settings={settings}
@@ -918,6 +956,11 @@ export default function App() {
             setUser(u)
             setSenderName(u.username)
             showToast(`Username updated to @${u.username}`)
+          }}
+          onOpenMaterialStudio={() => {
+            setSettingsOpen(false)
+            setMode('debug')
+            stageRef.current?.showMaterialDebug()
           }}
           onSignIn={() => {
             setSettingsOpen(false)

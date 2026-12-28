@@ -9,6 +9,7 @@ interface SettingsPopoverProps {
   user: UserAccount | null
   onChange: (next: AppSettings) => void
   onUpdateUser: (next: UserAccount) => void
+  onOpenMaterialStudio: () => void
   onSignIn: () => void
   onSignOut: () => void
   onClose: () => void
@@ -19,6 +20,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   user,
   onChange,
   onUpdateUser,
+  onOpenMaterialStudio,
   onSignIn,
   onSignOut,
   onClose,
@@ -122,6 +124,47 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           />
         </label>
 
+        {!settings.muted && (
+          <label className="settings-row">
+            <span className="settings-label">Volume</span>
+            <input
+              type="range"
+              min={0.15}
+              max={1}
+              step={0.05}
+              value={settings.volume}
+              onChange={(e) => onChange({ ...settings, volume: parseFloat(e.target.value) })}
+              style={{ width: 112 }}
+            />
+          </label>
+        )}
+
+        <div className="settings-row">
+          <span className="settings-label">Graphics</span>
+          <div className="quality-toggle">
+            <button
+              type="button"
+              className={settings.graphicsQuality === 'high' ? 'active' : ''}
+              onClick={() => {
+                sfx.tap()
+                onChange({ ...settings, graphicsQuality: 'high' })
+              }}
+            >
+              High
+            </button>
+            <button
+              type="button"
+              className={settings.graphicsQuality === 'medium' ? 'active' : ''}
+              onClick={() => {
+                sfx.tap()
+                onChange({ ...settings, graphicsQuality: 'medium' })
+              }}
+            >
+              Medium
+            </button>
+          </div>
+        </div>
+
         <label className="settings-row">
           <span className="settings-label">
             <Sparkles size={17} />
@@ -142,6 +185,18 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             onChange={(e) => onChange({ ...settings, reducedMotion: e.target.checked })}
           />
         </label>
+
+        <button
+          type="button"
+          className="soft-pill-btn compact"
+          style={{ width: '100%', marginTop: 8 }}
+          onClick={() => {
+            sfx.tap()
+            onOpenMaterialStudio()
+          }}
+        >
+          Inspect 3D Materials
+        </button>
 
         <p className="settings-note">
           {backend.isCloud

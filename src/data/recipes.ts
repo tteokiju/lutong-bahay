@@ -34,7 +34,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-garlic',
         title: 'Chop aromatics',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['garlic', 'onion', 'garlic', 'onion'], cuts: 1 },
       },
@@ -127,7 +127,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-sinigang',
         title: 'Slice veggies',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['tomato', 'radish', 'onion', 'tomato', 'radish'], cuts: 1 },
       },
@@ -312,7 +312,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-saba-halohalo',
         title: 'Slice sweet saba',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['saba-whole', 'saba-whole', 'saba-whole'], cuts: 1 },
       },
@@ -390,7 +390,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-bulalo',
         title: 'Cut aromatics & corn',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['onion', 'corn', 'onion', 'corn'], cuts: 1 },
       },
@@ -473,7 +473,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-karekare',
         title: 'Slice talong & aromatics',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['eggplant-whole', 'garlic', 'onion', 'eggplant-whole'], cuts: 1 },
       },
@@ -573,7 +573,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-lumpia',
         title: 'Mince filling',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['carrot', 'garlic', 'onion', 'carrot', 'garlic'], cuts: 1 },
       },
@@ -649,7 +649,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-sisig',
         title: 'Chop sisig fine',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['pork-grilled', 'onion', 'chili', 'pork-grilled', 'onion'], cuts: 1 },
       },
@@ -717,7 +717,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-tinola',
         title: 'Slice ginger & papaya',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['ginger', 'papaya', 'garlic', 'onion', 'papaya'], cuts: 1 },
       },
@@ -797,7 +797,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-arroz',
         title: 'Slice ginger & garlic',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['ginger', 'garlic', 'onion', 'garlic'], cuts: 1 },
       },
@@ -878,7 +878,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-bicol',
         title: 'Slice sili & aromatics',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['chili-green', 'chili', 'garlic', 'onion', 'ginger'], cuts: 1 },
       },
@@ -966,7 +966,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-caldereta',
         title: 'Cube veggies',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['potato', 'carrot', 'bell-pepper', 'onion', 'garlic'], cuts: 1 },
       },
@@ -1055,7 +1055,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-tapsilog',
         title: 'Mince garlic & tomato',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['garlic', 'garlic', 'tomato', 'garlic'], cuts: 1 },
       },
@@ -1121,7 +1121,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-torta',
         title: 'Chop tomato & onion',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['tomato', 'onion', 'garlic'], cuts: 1 },
       },
@@ -1172,7 +1172,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-pancit',
         title: 'Julienne veggies',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['carrot', 'garlic', 'onion', 'cabbage'], cuts: 1 },
       },
@@ -1251,7 +1251,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-palabok',
         title: 'Mince garlic & onion',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['garlic', 'garlic', 'onion', 'garlic'], cuts: 1 },
       },
@@ -1331,7 +1331,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-turon',
         title: 'Slice saba bananas',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['saba-whole', 'saba-whole', 'saba-whole'], cuts: 1 },
       },
@@ -1389,7 +1389,7 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-buko-pandan',
         title: 'Cube pandan jelly',
-        hint: 'Hover knife & click each',
+        hint: 'Drag onto board & chop 2×',
         action: 'chop',
         config: { items: ['pandan-jelly', 'pandan-jelly', 'pandan-jelly', 'pandan-jelly'], cuts: 1 },
       },

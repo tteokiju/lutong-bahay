@@ -2316,3 +2316,70 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ── Quality toggle & Material Studio debug bar ── */
+.quality-toggle {
+  display: inline-flex;
+  background: var(--surface-tint);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 3px;
+  border: 1px solid var(--border);
+}
+
+.quality-toggle button {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.quality-toggle button.active {
+  background: #ffffff;
+  color: var(--blue-deep);
+  box-shadow: 0 2px 6px rgba(45, 58, 70, 0.1);
+}
+
+.debug-studio-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(640px, 92vw);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 12px 16px;
+  box-shadow: 0 14px 36px rgba(45, 58, 70, 0.14);
+}
+
+.debug-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.debug-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.debug-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
