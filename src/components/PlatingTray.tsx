@@ -2,6 +2,7 @@ import React from 'react'
 import { RotateCw, Trash2, ArrowRight, Plus } from 'lucide-react'
 import type { DishDef, PlacedGarnish } from '../types'
 import { sfx } from '../audio/soundEngine'
+import { ToppingIcon } from './ToppingIcon'
 
 interface PlatingTrayProps {
   dish: DishDef
@@ -70,8 +71,8 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
               }}
               role="listitem"
             >
-              <span className="garnish-emoji" aria-hidden="true">
-                {g.emoji}
+              <span className="garnish-icon-wrap" aria-hidden="true">
+                <ToppingIcon id={g.id} size={36} />
               </span>
               <span className="garnish-label">{g.label}</span>
               {!disabled && (

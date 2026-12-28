@@ -10,6 +10,7 @@ import { ReceiptHeader } from './components/ReceiptHeader'
 import { RecipientView } from './components/RecipientView'
 import { SettingsPopover } from './components/SettingsPopover'
 import { ShareModal } from './components/ShareModal'
+import { DishIcon, ToppingIcon } from './components/ToppingIcon'
 import { DEFAULT_LETTER_SUGGESTIONS, DISHES } from './data/recipes'
 import { StageController } from './three/stageController'
 import type {
@@ -309,17 +310,17 @@ export default function App() {
       {/* Live 3D Three.js Diorama Canvas */}
       <div ref={hostRef} className="stage-canvas-host" />
 
-      {/* Floating die-cut hub stickers (Loaf Letters signature framing) */}
+      {/* Floating die-cut hub stickers — custom illustrated Filipino food icons */}
       {mode === 'hub' && (
         <>
           <div className="hub-sticker s1" aria-hidden="true">
-            🍮
+            <DishIcon id="leche-flan" size={38} />
           </div>
           <div className="hub-sticker s2" aria-hidden="true">
-            🍋
+            <ToppingIcon id="calamansi" size={34} />
           </div>
           <div className="hub-sticker s3" aria-hidden="true">
-            💌
+            <ToppingIcon id="chili" size={34} />
           </div>
         </>
       )}

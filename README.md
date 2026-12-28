@@ -1,20 +1,17 @@
-# Kusina Letters 🍚💌
+# lutong bahay 🍲💌
 
 A cozy 3D web cooking & letter-sending experience inspired by *Loaf Letters* — featuring classic Filipino dishes (**Adobo**, **Sinigang**, and **Leche Flan**).
 
-Cook warm dishes step-by-step in a soft matte-clay diorama kitchen, plate them with pre-made Filipino garnishes, slip a typewriter letter and doodle into a stamped envelope, and send a **shareable link** that anyone can open right in their browser to eat bite-by-bite.
+Cook warm dishes step-by-step in a clean muted-blue, muted-orange, and white miniature kitchen, plate them with illustrated pre-made Filipino garnishes, slip a typewriter letter and doodle into an envelope with **vintage Republika ng Pilipinas stamps**, and send a **shareable link** that anyone can open right in their browser to eat bite-by-bite.
 
-## Features
-- **3 Filipino Classics with Twists:**
-  - **Adobo** (*Chicken Adobo*, *Pork Belly Adobo*, *Spicy Coconut Adobo*)
-  - **Sinigang** (*Sinigang na Baboy*, *Sinigang na Hipon*, *Extra Asim Twist*)
-  - **Leche Flan** (*Classic Caramel*, *Ube Halaya Flan*, *Calamansi Zest*)
-- **Tactile Interactive 3D Steps (Three.js):** Chop garlic/veggies, tilt & pour soy sauce/tamarind/caramel, drop ingredients into the terracotta *palayok*, stir/whisk with swirling bubbles, turn the pastel-blue dial to steam, and flip & wobble the tin *llanera*!
-- **Pre-Made Plating Studio:** Drag, rotate, and arrange Filipino garnishes (*steamed rice, boiled egg halves, toasted garlic chips, kangkong, shrimp, calamansi, siling labuyo, langka, macapuno, ube cream,* and more).
-- **Zero-Backend Shareable Links:** Letters, doodles, stamps, dish choices, and garnish placements are compressed straight into the URL hash (`#gift=...`) with `lz-string`. Works 100% statically on GitHub Pages — no database or login required.
-- **Recipient Mode:** Sealed stamped envelope → unseal & read the typewriter letter → tap the dish to take bites/spoonfuls with particle bursts and WebAudio foley.
-- **Kusina Ref (Virtual Fridge):** Decorate your fridge door with draggable magnets & crayon doodles, and open it to revisit saved dishes.
-- **Cozy WebAudio Foley:** Synthesized chop, pour, plop, swirl, simmer, ceramic clink, paper fold, bite, and kalimba chimes (zero external audio files).
+## Highlights
+- **3 Filipino Classics with Twists:** Adobo (*Chicken, Pork Belly, Spicy Coconut*), Sinigang (*Baboy, Hipon, Extra Asim*), and Leche Flan (*Classic Caramel, Ube Halaya, Calamansi Zest*).
+- **Direct Pointer-Following 3D Controls:** Knife follows your cursor over sculpted garlic cloves, pouring bottles drain precisely from their spout opening with splash ripples, whisk/wooden spoon track your touch inside the bowl/pot, burner dial rotates with your drag, and the brushed tin *llanera* lifts to reveal a jiggly flan.
+- **Detailed Realistic Textures & Shadows:** Procedural bump maps for wood grain, clay pores, backsplash grout, rice grains, citrus segments, braised adobo glaze, and glossy caramel drips with 2048×2048 soft shadows.
+- **Custom 3D-Matched Topping Icons:** Clean illustrated SVG icons matching exactly how each garnish looks on the plate.
+- **Bite Marks & Eaten Toppings:** When recipients eat, food portions leave crumbs and nearby toppings visibly get nibbled before disappearing cleanly.
+- **Vintage Filipino Postage Stamps:** Perforated heritage stamps (*Sampaguita, Pilipinas Sun, Calamansi, Mayon Post, Sulat Air, Jeepney*) with Manila postmarks.
+- **Zero-Backend Share Links:** Everything compresses into `#gift=...` via `lz-string` and deploys statically on GitHub Pages.
 
 ## Local Development
 

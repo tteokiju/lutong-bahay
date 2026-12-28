@@ -8,7 +8,7 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
     description: 'Braise tender cuts in toyo, suka, garlic & laurel leaves until glossy.',
     categoryLabel: 'Lutong Bahay',
     accentColor: '#9b633c',
-    bgTint: '#f2e8dd',
+    bgTint: '#f6ede5',
     eatVerb: 'bite',
     eatActionLabel: 'Take a bite',
     totalBites: 5,
@@ -112,7 +112,7 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
     description: 'Simmer ripe tomatoes, radish, okra & kangkong in comforting sampalok broth.',
     categoryLabel: 'Sabaw Weather',
     accentColor: '#c4833e',
-    bgTint: '#f4ede2',
+    bgTint: '#edf2f5',
     eatVerb: 'spoonful',
     eatActionLabel: 'Take a spoonful',
     totalBites: 5,
@@ -216,7 +216,7 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
     description: 'Whisk golden yolks, pour amber caramel into the tin llanera, steam & flip.',
     categoryLabel: 'Merienda & Handa',
     accentColor: '#c97e29',
-    bgTint: '#f7efe0',
+    bgTint: '#faf0e4',
     eatVerb: 'bite',
     eatActionLabel: 'Take a bite',
     totalBites: 5,
@@ -255,7 +255,7 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
         id: 'whisk-custard',
         number: '01',
         title: 'Whisk yolks & milk',
-        instruction: 'Swirl the whisk in circles until silky smooth.',
+        instruction: 'Drag the whisk in circles inside the bowl until silky.',
         action: 'whisk',
         color: '#f2c14e',
         badge: 'Egg yolks & condensed milk',
@@ -279,7 +279,7 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
         id: 'steam-flan',
         number: '03',
         title: 'Steam gently',
-        instruction: 'Turn the blue dial up to steam until softly set.',
+        instruction: 'Drag the blue dial right to steam until softly set.',
         action: 'heat',
         color: '#f4c556',
         badge: 'Warm steamer',
@@ -315,12 +315,12 @@ export const DISHES: Record<DishDef['id'], DishDef> = {
 export const DISH_LIST: DishDef[] = [DISHES.adobo, DISHES.sinigang, DISHES['leche-flan']]
 
 export const STAMPS: StampDef[] = [
-  { id: 'sampaguita', label: 'Sampaguita', color: '#c8dfe7', accent: '#ffffff', motif: 'sampaguita' },
-  { id: 'sun', label: 'PH Sun', color: '#f5dca0', accent: '#cf8c2d', motif: 'sun' },
-  { id: 'calamansi', label: 'Calamansi', color: '#dce8bf', accent: '#6d9140', motif: 'calamansi' },
-  { id: 'ube', label: 'Ube Post', color: '#dfd0ec', accent: '#7c569e', motif: 'ube' },
-  { id: 'heart', label: 'Warm Heart', color: '#f5d2d2', accent: '#c95e5e', motif: 'heart' },
-  { id: 'jeep', label: 'Kanto Post', color: '#f2dfd0', accent: '#c46c49', motif: 'jeep' },
+  { id: 'sampaguita', label: 'Sampaguita', color: '#e9f0f4', accent: '#3c6178', motif: 'sampaguita' },
+  { id: 'sun', label: 'Pilipinas Sun', color: '#f8ece0', accent: '#b36630', motif: 'sun' },
+  { id: 'calamansi', label: 'Calamansi', color: '#edf2ea', accent: '#4e6f52', motif: 'calamansi' },
+  { id: 'ube', label: 'Mayon Post', color: '#efecf4', accent: '#5e5678', motif: 'ube' },
+  { id: 'heart', label: 'Sulat Air', color: '#f7eae7', accent: '#a45448', motif: 'heart' },
+  { id: 'jeep', label: 'Jeepney', color: '#f6ede2', accent: '#3c6178', motif: 'jeep' },
 ]
 
 export const DEFAULT_MAGNETS: FridgeMagnet[] = [

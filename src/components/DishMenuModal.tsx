@@ -3,17 +3,12 @@ import { X, Sparkles } from 'lucide-react'
 import { DISH_LIST } from '../data/recipes'
 import type { DishDef, DishId } from '../types'
 import { sfx } from '../audio/soundEngine'
+import { DishIcon } from './ToppingIcon'
 
 interface DishMenuModalProps {
   initialDishId?: DishId | null
   onClose: () => void
   onStartDish: (dishId: DishId, variantId: string) => void
-}
-
-const DISH_EMOJI: Record<DishId, string> = {
-  adobo: '🍗',
-  sinigang: '🥘',
-  'leche-flan': '🍮',
 }
 
 export const DishMenuModal: React.FC<DishMenuModalProps> = ({
@@ -49,7 +44,7 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
           <>
             <div className="menu-header">
               <span className="menu-kicker">
-                <Sparkles size={13} /> Kusina Menu
+                <Sparkles size={13} /> Lutong Bahay Menu
               </span>
               <h2 className="menu-title">What are we cooking?</h2>
               <p className="menu-sub">Three Filipino classics, made warm to send.</p>
@@ -62,7 +57,9 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
                   style={{ '--card-tint': dish.bgTint } as React.CSSProperties}
                   onClick={() => handlePickDish(dish)}
                 >
-                  <div className="dish-sticker">{DISH_EMOJI[dish.id]}</div>
+                  <div className="dish-sticker">
+                    <DishIcon id={dish.id} size={38} />
+                  </div>
                   <div className="dish-info">
                     <span className="dish-cat">{dish.categoryLabel}</span>
                     <strong className="dish-name">{dish.name}</strong>
@@ -85,7 +82,9 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
               ← All dishes
             </button>
             <div className="menu-header">
-              <div className="dish-sticker lg">{DISH_EMOJI[selectedDish.id]}</div>
+              <div className="dish-sticker lg">
+                <DishIcon id={selectedDish.id} size={50} />
+              </div>
               <h2 className="menu-title">Make {selectedDish.name}</h2>
               <p className="menu-sub">Pick a style to start cooking.</p>
             </div>

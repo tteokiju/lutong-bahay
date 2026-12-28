@@ -6,49 +6,45 @@ interface BrandLogoProps {
 }
 
 /**
- * Hand-drawn distressed rubber-stamp logo honoring Loaf Letters'
- * arched wordmark + smiling bread-in-envelope mascot — reimagined
- * as a steaming little Filipino rice bowl peeking out of a letter!
+ * Hand-drawn distressed rubber-stamp logo for "lutong bahay" —
+ * featuring a smiling, steaming Filipino clay palayok pot
+ * peeking out of a tilted stamped envelope in muted blue, orange & slate.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, showTagline = true }) => {
   if (compact) {
     return (
       <div className="brand-compact">
         <svg viewBox="0 0 80 80" width="38" height="38" aria-hidden="true">
-          <rect width="80" height="80" rx="20" fill="#fffefd" stroke="#eae3d9" strokeWidth="2" />
-          <g
-            transform="translate(40 43) rotate(-6)"
-            fill="none"
-            stroke="#4a3327"
-            strokeWidth="3.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M-16 -4 C-18 -18, 18 -18, 16 -4" fill="#fffefd" />
-            <circle cx="-5.5" cy="-10" r="1.9" fill="#4a3327" stroke="none" />
-            <circle cx="5.5" cy="-10" r="1.9" fill="#4a3327" stroke="none" />
-            <path d="M-3 -6.8 Q0 -4.2 3 -6.8" strokeWidth="2.4" />
-            <rect x="-22" y="-4" width="44" height="29" rx="7" fill="#fffefd" />
-            <path d="M-20 -1 L0 13 L20 -1" />
+          <rect width="80" height="80" rx="20" fill="#ffffff" stroke="#e2e8ec" strokeWidth="2" />
+          <g transform="translate(40 44) rotate(-6)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M-7 -22 C-9 -27, -5 -30, -7 -33" stroke="#6f93a8" strokeWidth="2.4" opacity="0.8" />
+            <path d="M4 -24 C2 -29, 6 -32, 4 -35" stroke="#6f93a8" strokeWidth="2.4" opacity="0.8" />
+            <path d="M-16 -8 C-20 -8, -21 -15, -15 -16" stroke="#c87743" strokeWidth="3" />
+            <path d="M16 -8 C20 -8, 21 -15, 15 -16" stroke="#c87743" strokeWidth="3" />
+            <path d="M-16 -4 C-18 -17, -12 -21, 0 -21 C12 -21, 18 -17, 16 -4 Z" fill="#f3dfc9" stroke="#36414b" strokeWidth="3.2" />
+            <circle cx="-5.5" cy="-10" r="1.8" fill="#36414b" />
+            <circle cx="5.5" cy="-10" r="1.8" fill="#36414b" />
+            <path d="M-3 -6.5 Q0 -4 3 -6.5" stroke="#36414b" strokeWidth="2.2" />
+            <rect x="-22" y="-4" width="44" height="29" rx="7" fill="#ffffff" stroke="#36414b" strokeWidth="3.4" />
+            <path d="M-20 -1 L0 13 L20 -1" stroke="#6f93a8" strokeWidth="3" />
           </g>
         </svg>
-        <span className="brand-compact-text">kusina letters</span>
+        <span className="brand-compact-text">lutong bahay</span>
       </div>
     )
   }
 
   return (
-    <div className="brand-hero" aria-label="kusina letters">
-      <svg viewBox="0 0 260 154" width="236" height="140" className="brand-hero-svg">
+    <div className="brand-hero" aria-label="lutong bahay">
+      <svg viewBox="0 0 280 162" width="256" height="148" className="brand-hero-svg">
         <defs>
-          <path id="kusina-arc" d="M 38 78 A 94 74 0 0 1 222 78" />
-          {/* Subtle rubber-stamp distress filter */}
+          <path id="lutong-arc" d="M 38 82 A 104 78 0 0 1 242 82" />
           <filter id="stamp-ink" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise" />
+            <feTurbulence type="fractalNoise" baseFrequency="0.88" numOctaves="2" seed="11" result="noise" />
             <feColorMatrix
               in="noise"
               type="matrix"
-              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.25 0.78"
+              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.2 0.84"
               result="mask"
             />
             <feComposite in="SourceGraphic" in2="mask" operator="in" />
@@ -56,35 +52,49 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, showTagli
         </defs>
 
         <text className="brand-arc-text" textAnchor="middle">
-          <textPath href="#kusina-arc" startOffset="50%">
-            kusina letters
+          <textPath href="#lutong-arc" startOffset="50%">
+            lutong bahay
           </textPath>
         </text>
 
         <g
           filter="url(#stamp-ink)"
-          transform="translate(130 98) rotate(-6)"
+          transform="translate(140 103) rotate(-5)"
           fill="none"
-          stroke="#4a3327"
-          strokeWidth="4.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          {/* Steam curls */}
-          <path d="M-11 -35 C-14 -42, -9 -47, -11 -52" strokeWidth="2.8" opacity="0.7" />
-          <path d="M1 -38 C-2 -45, 3 -50, 1 -55" strokeWidth="2.8" opacity="0.7" />
-          <path d="M13 -34 C10 -41, 15 -45, 13 -50" strokeWidth="2.8" opacity="0.7" />
+          {/* Rising muted-blue steam curls */}
+          <path d="M-12 -39 C-15 -46, -10 -51, -12 -56" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
+          <path d="M1 -42 C-2 -49, 3 -54, 1 -59" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
+          <path d="M14 -38 C11 -45, 16 -50, 14 -55" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
 
-          {/* Plump rice bowl dome peeking out */}
-          <path d="M-27 -7 C-29 -32, 29 -32, 27 -7" fill="#fffdf9" />
-          {/* Cute dot eyes & smile */}
-          <circle cx="-9" cy="-18" r="2.7" fill="#4a3327" stroke="none" />
-          <circle cx="9" cy="-18" r="2.7" fill="#4a3327" stroke="none" />
-          <path d="M-5 -12.5 Q0 -7.5 5 -12.5" strokeWidth="3" />
+          {/* Two cute palayok lug-ear handles */}
+          <path d="M-29 -13 C-36 -13, -38 -25, -27 -27" stroke="#c87743" strokeWidth="4.6" />
+          <path d="M29 -13 C36 -13, 38 -25, 27 -27" stroke="#c87743" strokeWidth="4.6" />
 
-          {/* Stamped tilted envelope */}
-          <rect x="-38" y="-7" width="76" height="48" rx="11" fill="#fffdf9" />
-          <path d="M-36 -3 L0 21 L36 -3" />
+          {/* Warm terracotta-glazed clay palayok pot peeking out */}
+          <path
+            d="M-28 -6 C-33 -28, -22 -36, 0 -36 C22 -36, 33 -28, 28 -6 Z"
+            fill="#f2dbc4"
+            stroke="#34404a"
+            strokeWidth="4.6"
+          />
+          {/* Subtle terracotta belly blush & rim */}
+          <path d="M-25 -29 Q0 -25 25 -29" stroke="#c87743" strokeWidth="3.6" />
+          <ellipse cx="-16" cy="-14" rx="4.2" ry="2.2" fill="#e59f72" opacity="0.65" />
+          <ellipse cx="16" cy="-14" rx="4.2" ry="2.2" fill="#e59f72" opacity="0.65" />
+
+          {/* Happy dot eyes & smile */}
+          <circle cx="-9" cy="-18" r="2.8" fill="#34404a" />
+          <circle cx="9" cy="-18" r="2.8" fill="#34404a" />
+          <path d="M-5 -12.5 Q0 -7.5 5 -12.5" stroke="#34404a" strokeWidth="3" />
+
+          {/* Crisp tilted white envelope with muted blue fold */}
+          <rect x="-40" y="-6" width="80" height="48" rx="11" fill="#ffffff" stroke="#34404a" strokeWidth="4.6" />
+          <path d="M-38 -2 L0 21 L38 -2" stroke="#6f93a8" strokeWidth="4.2" />
+          {/* Tiny muted-orange wax seal dot */}
+          <circle cx="0" cy="20" r="5.5" fill="#d48d5d" stroke="#34404a" strokeWidth="2.4" />
         </g>
       </svg>
       {showTagline && <p className="brand-tagline">Chop, simmer, &amp; write a note.</p>}

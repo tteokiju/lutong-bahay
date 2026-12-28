@@ -1,16 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <rect width="120" height="120" rx="28" fill="#f7f4ef"/>
-  <g transform="translate(60 64) rotate(-6)" fill="none" stroke="#4a3327" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Steaming cute rice bowl peeking out -->
-    <path d="M-24 -6 C-26 -24, 26 -24, 24 -6" fill="#fffdf9"/>
-    <path d="M-8 -30 C-10 -36, -6 -40, -8 -44" stroke-width="3.4" opacity="0.65"/>
-    <path d="M6 -31 C4 -37, 8 -41, 6 -45" stroke-width="3.4" opacity="0.65"/>
+  <rect width="120" height="120" rx="28" fill="#faf9f7"/>
+  <g transform="translate(60 66) rotate(-6)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Soft steam wisps -->
+    <path d="M-10 -33 C-12 -39, -8 -43, -10 -47" stroke="#6f93a8" stroke-width="3.2" opacity="0.75"/>
+    <path d="M2 -36 C0 -42, 4 -46, 2 -50" stroke="#6f93a8" stroke-width="3.2" opacity="0.75"/>
+    <path d="M13 -32 C11 -38, 15 -42, 13 -46" stroke="#6f93a8" stroke-width="3.2" opacity="0.75"/>
+    <!-- Cute steaming palayok clay pot peeking out -->
+    <path d="M-24 -12 C-29 -12, -31 -21, -23 -22" stroke="#c87743" stroke-width="4.4"/>
+    <path d="M24 -12 C29 -12, 31 -21, 23 -22" stroke="#c87743" stroke-width="4.4"/>
+    <path d="M-24 -6 C-26 -24, -18 -30, 0 -30 C18 -30, 26 -24, 24 -6 Z" fill="#f3dfc9" stroke="#36414b" stroke-width="4.6"/>
+    <!-- Rolled clay rim -->
+    <path d="M-23 -24 Q0 -21 23 -24" stroke="#c87743" stroke-width="3.2"/>
     <!-- Cute face -->
-    <circle cx="-8" cy="-14" r="2.6" fill="#4a3327" stroke="none"/>
-    <circle cx="8" cy="-14" r="2.6" fill="#4a3327" stroke="none"/>
-    <path d="M-4.5 -10 Q0 -6 4.5 -10" stroke-width="3.2"/>
-    <!-- Envelope -->
-    <rect x="-34" y="-6" width="68" height="44" rx="10" fill="#f7f4ef"/>
-    <path d="M-32 -2 L0 19 L32 -2" />
+    <circle cx="-8" cy="-14" r="2.6" fill="#36414b"/>
+    <circle cx="8" cy="-14" r="2.6" fill="#36414b"/>
+    <path d="M-4.5 -9.5 Q0 -6 4.5 -9.5" stroke="#36414b" stroke-width="3"/>
+    <!-- Tilted white envelope -->
+    <rect x="-34" y="-6" width="68" height="44" rx="10" fill="#ffffff" stroke="#36414b" stroke-width="4.8"/>
+    <path d="M-32 -2 L0 19 L32 -2" stroke="#6f93a8" stroke-width="4.4"/>
   </g>
 </svg>

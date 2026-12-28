@@ -48,8 +48,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         </label>
 
         <p className="settings-note">
-          Inspired by <em>Loaf Letters</em>. All dishes, letters, and fridge keepsakes stay local or
-          travel right inside your shareable link — no accounts, no ads.
+          Inspired by <em>Loaf Letters</em>. All dishes, letters, and fridge keepsakes in{' '}
+          <strong>lutong bahay</strong> stay local or travel right inside your shareable link — no
+          accounts, no ads.
         </p>
       </div>
     </div>

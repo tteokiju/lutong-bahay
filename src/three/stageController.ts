@@ -5,6 +5,7 @@ import {
   buildCeramicBowl,
   buildCuttingBoard,
   buildFinishedDish,
+  buildGarlicClove,
   buildGarnishMesh,
   buildKitchenHub,
   buildKnife,
@@ -16,6 +17,7 @@ import {
   buildWoodenSpoon,
   clayMat,
   glossyMat,
+  type BuiltBottle,
   type BuiltDish,
 } from './models'
 import { createShadowCircleTexture, createSteamSpriteTexture } from './textures'
@@ -68,28 +70,23 @@ export class StageController {
   private clock = new THREE.Clock()
   private disposed = false
 
-  // Signature cool-lilac shadow receiver floor
   private shadowPlane: THREE.Mesh
   private softBlob: THREE.Mesh
 
-  // Root groups for clean scene swaps
   private hubGroup: THREE.Group | null = null
   private kettleSpoutPos = new THREE.Vector3(0, 2, -2)
   private activeGroup = new THREE.Group()
 
-  // Camera easing target
-  private camPosTarget = new THREE.Vector3(0, 2.8, 7.6)
-  private camLookTarget = new THREE.Vector3(0, 0.7, 0)
-  private camLookCurrent = new THREE.Vector3(0, 0.7, 0)
+  private camPosTarget = new THREE.Vector3(0, 2.55, 8.6)
+  private camLookTarget = new THREE.Vector3(0, 1.05, -0.4)
+  private camLookCurrent = new THREE.Vector3(0, 1.05, -0.4)
 
-  // Effects
   private particles: Particle[] = []
   private steam: SteamWisp[] = []
   private steamActive = false
   private steamOrigin = new THREE.Vector3(0, 1.35, 0)
   private steamTex = createSteamSpriteTexture()
 
-  // Current state
   private mode: StageViewMode = 'hub'
   private dishId: DishId = 'adobo'
   private variantId = 'chicken'
@@ -97,42 +94,63 @@ export class StageController {
   private stepProgress = 0
   private stepCompleted = false
 
-  // Interactive step handles
   private raycaster = new THREE.Raycaster()
   private pointer = new THREE.Vector2()
   private dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6)
   private isDragging = false
   private dragTarget: THREE.Object3D | null = null
-  private lastPointerAngle = 0
-  private swirlAccum = 0
+  private lastHitPoint = new THREE.Vector3()
+  private lastDragXZ = new THREE.Vector2()
+  private dragTravelAccum = 0
+
+  // Pouring physics handles — stream anchored to exact bottle.mouth world position!
+  private builtBottle: BuiltBottle | null = null
   private pourStream: THREE.Mesh | null = null
-  private pourBottle: THREE.Group | null = null
+  private pourRipple: THREE.Mesh | null = null
   private pourLiquidFill: THREE.Mesh | null = null
+  private pourSurfaceBaseY = 0.24
+  private pourSurfaceMaxRaise = 0.28
   private pourProgress = 0
+  private pourMouthWorld = new THREE.Vector3()
+  private pourPotCenter = new THREE.Vector2(0, 0.28)
+  private pourSfxTimer = 0
+  private splashTimer = 0
+
+  // Chopping
   private knifeObj: THREE.Group | null = null
   private chopTargets: THREE.Object3D[] = []
   private knifeSwing = 0
+
+  // Dropping
   private dropPieces: DraggablePiece[] = []
   private dropPotPos = new THREE.Vector3(0, 0.9, 0)
+
+  // Stirring / Whisking — strictly follows user mouse/touch!
   private stirTool: THREE.Group | null = null
   private stirBowlContent: THREE.Group | null = null
+  private stirTiltX = 0
+  private stirTiltZ = 0
+  private stirSwirlVel = 0
+
+  // Heat dial & flip
   private stoveDial: THREE.Object3D | null = null
   private stoveRing: THREE.Mesh | null = null
   private heatProgress = 0
+  private heatDragStartX = 0
+  private heatBaseProgress = 0
   private flipGroup: THREE.Group | null = null
   private flipProgress = 0
   private flipAnimating = false
   private wobbleTime = 0
   private simmerBubbleTimer = 0
-  private pourSfxTimer = 0
 
-  // Finished dish + plating / eat mode
+  // Finished dish, plating & bite-mark eating!
   private builtDish: BuiltDish | null = null
   private garnishMeshes = new Map<string, THREE.Group>()
+  private garnishBiteState = new Map<string, number>() // 0 fresh, 1 nibbled/bitten, 2 eaten
   private selectedGarnishUid: string | null = null
   private bitesTaken = 0
   private biteBounce = 0
-  private lastHitPoint = new THREE.Vector3()
   private dishSpinTarget = 0
 
   constructor(container: HTMLElement, callbacks: StageCallbacks) {
@@ -140,7 +158,7 @@ export class StageController {
     this.callbacks = callbacks
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color('#f6f4f0')
+    this.scene.background = new THREE.Color('#f8f7f5')
 
     const w = Math.max(container.clientWidth, 1)
     const h = Math.max(container.clientHeight, 1)
@@ -151,45 +169,43 @@ export class StageController {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      preserveDrawingBuffer: true, // Needed for fridge polaroid thumbnail capture
+      preserveDrawingBuffer: true,
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.setSize(w, h)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.06
+    this.renderer.toneMappingExposure = 1.08
 
     container.appendChild(this.renderer.domElement)
 
-    // Lighting setup mimicking Loaf Letters' soft bright studio + cool lilac shadow!
-    const hemi = new THREE.HemisphereLight('#fffdf8', '#c6bcd0', 1.08)
+    // Balanced studio daylight + cool muted-blue shadow bounce
+    const hemi = new THREE.HemisphereLight('#ffffff', '#b8c8d4', 1.12)
     this.scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fff8ec', 1.38)
-    key.position.set(-4.8, 7.6, 4.4)
+    const key = new THREE.DirectionalLight('#fffaf2', 1.48)
+    key.position.set(-4.8, 8.2, 4.6)
     key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
+    key.shadow.mapSize.set(2048, 2048)
     key.shadow.camera.near = 1
-    key.shadow.camera.far = 22
-    const d = 5.2
+    key.shadow.camera.far = 24
+    const d = 5.4
     key.shadow.camera.left = -d
     key.shadow.camera.right = d
     key.shadow.camera.top = d
     key.shadow.camera.bottom = -d
-    key.shadow.bias = -0.0005
-    key.shadow.normalBias = 0.03
+    key.shadow.bias = -0.0004
+    key.shadow.normalBias = 0.025
     this.scene.add(key)
 
-    // Gentle cool rim fill so clay silhouettes pop cleanly
-    const rim = new THREE.DirectionalLight('#dce6f2', 0.48)
-    rim.position.set(5.5, 4.2, -3.5)
+    const rim = new THREE.DirectionalLight('#cfe1ed', 0.58)
+    rim.position.set(5.8, 4.4, -3.8)
     this.scene.add(rim)
 
-    // Signature cool-lilac (#cfc7d2) transparent shadow plane!
     this.shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
-      new THREE.ShadowMaterial({ color: '#8d7f9e', opacity: 0.24 }),
+      new THREE.ShadowMaterial({ color: '#587182', opacity: 0.24 }),
     )
     this.shadowPlane.rotation.x = -Math.PI / 2
     this.shadowPlane.position.y = -0.005
@@ -206,12 +222,11 @@ export class StageController {
       }),
     )
     this.softBlob.rotation.x = -Math.PI / 2
-    this.softBlob.position.set(0.35, -0.004, 0.25)
+    this.softBlob.position.set(0.32, -0.004, 0.24)
     this.scene.add(this.softBlob)
 
     this.scene.add(this.activeGroup)
 
-    // Pre-allocate steam wisps
     for (let i = 0; i < 8; i++) {
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -227,11 +242,10 @@ export class StageController {
         origin: new THREE.Vector3(),
         age: Math.random() * 2.4,
         life: 2.2 + Math.random() * 1.1,
-        drift: (Math.random() - 0.5) * 0.4,
+        drift: (Math.random() - 0.5) * 0.36,
       })
     }
 
-    // Event bindings
     this.bindEvents()
     this.showHub()
     this.loop()
@@ -266,9 +280,11 @@ export class StageController {
       this.activeGroup.remove(this.activeGroup.children[0])
     }
     this.garnishMeshes.clear()
+    this.garnishBiteState.clear()
     this.builtDish = null
+    this.builtBottle = null
     this.pourStream = null
-    this.pourBottle = null
+    this.pourRipple = null
     this.pourLiquidFill = null
     this.knifeObj = null
     this.chopTargets = []
@@ -287,7 +303,7 @@ export class StageController {
     this.mode = 'hub'
     this.currentStep = null
     this.clearActiveGroup()
-    this.scene.background = new THREE.Color('#f8f6f2')
+    this.scene.background = new THREE.Color('#faf9f7')
     this.softBlob.visible = false
 
     if (!this.hubGroup) {
@@ -299,7 +315,6 @@ export class StageController {
     this.steamActive = true
     this.steamOrigin.copy(this.kettleSpoutPos)
 
-    // Cozy front framing matching Loaf Letters home screen
     const aspect = this.camera.aspect
     const zoomBack = aspect < 0.75 ? 10.6 : aspect < 1.1 ? 9.0 : 8.1
     this.camPosTarget.set(0, 2.55, zoomBack)
@@ -314,14 +329,18 @@ export class StageController {
     this.stepProgress = 0
     this.stepCompleted = false
     this.pourProgress = 0
-    this.swirlAccum = 0
+    this.dragTravelAccum = 0
     this.heatProgress = 0
+    this.heatBaseProgress = 0
     this.flipProgress = 0
     this.flipAnimating = false
     this.wobbleTime = 0
+    this.stirTiltX = 0
+    this.stirTiltZ = 0
+    this.stirSwirlVel = 0
 
     this.clearActiveGroup()
-    this.scene.background = new THREE.Color('#f6f4f0')
+    this.scene.background = new THREE.Color('#f8f7f5')
     this.softBlob.visible = true
     this.softBlob.scale.setScalar(1.05)
 
@@ -343,88 +362,104 @@ export class StageController {
     board.position.set(0, 0, 0)
     this.activeGroup.add(board)
 
-    const col = step.color || '#f2e4cb'
+    const col = step.color || '#f4ead6'
     const col2 = step.secondaryColor || col
 
     for (let i = 0; i < 5; i++) {
-      const piece = new THREE.Group()
-      const mat = i % 2 === 0 ? clayMat(col, 0.55) : clayMat(col2, 0.42)
-      const body =
-        this.dishId === 'adobo'
-          ? new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 12), mat)
-          : new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.24, 20), mat)
-      body.scale.set(1.05, 0.78, 1.0)
-      body.castShadow = true
-      piece.add(body)
-      piece.position.set(-1.0 + i * 0.5, 0.42, (i % 2 === 0 ? -0.18 : 0.16))
+      let piece: THREE.Group
+      if (this.dishId === 'adobo') {
+        piece = buildGarlicClove()
+        piece.scale.setScalar(1.12)
+        piece.rotation.y = i * 0.8
+      } else {
+        piece = new THREE.Group()
+        const mat = i % 2 === 0 ? clayMat(col, 0.44) : clayMat(col2, 0.48)
+        const cyl = new THREE.Mesh(
+          i % 2 === 0 ? new THREE.SphereGeometry(0.26, 22, 16) : new THREE.CylinderGeometry(0.28, 0.3, 0.24, 24),
+          mat,
+        )
+        cyl.scale.set(1.05, 0.84, 1.0)
+        cyl.castShadow = true
+        piece.add(cyl)
+      }
+      piece.position.set(-1.0 + i * 0.5, 0.28, i % 2 === 0 ? -0.18 : 0.16)
       piece.userData.chopped = false
       this.activeGroup.add(piece)
       this.chopTargets.push(piece)
     }
 
     const knife = buildKnife()
-    knife.position.set(0.35, 1.15, -0.35)
-    knife.rotation.set(0.15, -0.25, -0.12)
+    knife.position.set(0.25, 1.05, -0.35)
+    knife.rotation.set(0.14, -0.25, -0.08)
     this.activeGroup.add(knife)
     this.knifeObj = knife
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.9, 0))
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.65, 0))
   }
 
   private buildPourScene(step: CookingStepDef) {
     const isFlan = this.dishId === 'leche-flan'
-    let vessel: THREE.Group
+    this.pourPotCenter.set(0, 0.28)
     if (isFlan) {
-      vessel = buildLlaneraTin(1.12)
+      const vessel = buildLlaneraTin(1.12)
       vessel.position.set(0, 0.02, 0.28)
       this.activeGroup.add(vessel)
       const fill = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.92, 0.88, 0.26, 30),
-        glossyMat(step.color || '#a35116', 0.12),
+        new THREE.CylinderGeometry(0.92, 0.88, 0.24, 36),
+        glossyMat(step.color || '#a35116', 0.1),
       )
       fill.scale.set(1.22, 0.08, 0.82)
       fill.position.set(0, 0.12, 0.28)
       this.activeGroup.add(fill)
       this.pourLiquidFill = fill
+      this.pourSurfaceBaseY = 0.14
+      this.pourSurfaceMaxRaise = 0.26
     } else {
-      vessel = buildPalayokPot(0.92)
+      const vessel = buildPalayokPot(0.92)
       vessel.position.set(0, 0, 0.28)
       this.activeGroup.add(vessel)
       const fill = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.06, 1.0, 0.3, 30),
-        glossyMat(step.color || '#512814', 0.16),
+        new THREE.CylinderGeometry(1.06, 1.0, 0.28, 36),
+        glossyMat(step.color || '#512814', 0.14),
       )
       fill.scale.set(1, 0.08, 1)
-      fill.position.set(0, 0.24, 0.28)
+      fill.position.set(0, 0.26, 0.28)
       this.activeGroup.add(fill)
       this.pourLiquidFill = fill
+      this.pourSurfaceBaseY = 0.28
+      this.pourSurfaceMaxRaise = 0.3
     }
 
-    const label =
-      this.dishId === 'adobo' ? 'TOYO' : this.dishId === 'sinigang' ? 'ASIM' : 'CARAMEL'
+    const label = this.dishId === 'adobo' ? 'TOYO' : this.dishId === 'sinigang' ? 'ASIM' : 'CARAMEL'
     const bottle = buildPourBottle(label, step.color || '#512814')
-    bottle.position.set(-1.38, 0.24, 0.35)
-    bottle.userData.draggable = true
-    this.activeGroup.add(bottle)
-    this.pourBottle = bottle
+    bottle.group.position.set(-1.38, 0.22, 0.35)
+    this.activeGroup.add(bottle.group)
+    this.builtBottle = bottle
 
-    // Add a companion vinegar bottle on Adobo step to match "Pour toyo & suka"
     if (this.dishId === 'adobo') {
-      const suka = buildPourBottle('SUKA', '#ebe0be', '#f9f5eb', '#6e5847')
-      suka.scale.setScalar(0.86)
-      suka.position.set(1.52, 0.18, 0.42)
-      this.activeGroup.add(suka)
+      const suka = buildPourBottle('SUKA', '#ebe0be', '#fbf8f2', '#52616e')
+      suka.group.scale.setScalar(0.86)
+      suka.group.position.set(1.52, 0.18, 0.42)
+      this.activeGroup.add(suka.group)
     }
 
-    // Translucent pouring stream cylinder
-    const stream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.085, 1.85, 12),
-      glossyMat(step.color || '#512814', 0.12),
-    )
+    // Stream cylinder (unit height 1 so we scale Y accurately from mouth to liquid!)
+    const streamGeo = new THREE.CylinderGeometry(0.036, 0.056, 1, 14)
+    const stream = new THREE.Mesh(streamGeo, glossyMat(step.color || '#512814', 0.1))
     stream.visible = false
     this.activeGroup.add(stream)
     this.pourStream = stream
 
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1.1, 0))
+    // Splash ripple ring right where the stream strikes the liquid surface
+    const ripple = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.018, 8, 28),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 }),
+    )
+    ripple.rotation.x = Math.PI / 2
+    ripple.visible = false
+    this.activeGroup.add(ripple)
+    this.pourRipple = ripple
+
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1.35, 0))
   }
 
   private buildDropScene(step: CookingStepDef) {
@@ -434,8 +469,8 @@ export class StageController {
     this.dropPotPos.set(0, 0.85, -0.2)
 
     const broth = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.06, 0.94, 0.16, 32),
-      glossyMat(this.dishId === 'adobo' ? '#582c17' : '#d59a4f', 0.18),
+      new THREE.CylinderGeometry(1.06, 0.94, 0.16, 36),
+      glossyMat(this.dishId === 'adobo' ? '#582c17' : '#d59a4f', 0.14),
     )
     broth.position.set(0, 0.56, -0.2)
     this.activeGroup.add(broth)
@@ -448,47 +483,47 @@ export class StageController {
     const startXs = [-1.32, -0.66, 0, 0.66, 1.32]
     items.forEach((gid, idx) => {
       const m = buildGarnishMesh(gid)
-      // Make adobo cuts plump for visual clarity
       if (this.dishId === 'adobo' && idx < 2) {
+        m.clear()
         const meat = new THREE.Mesh(
-          new THREE.SphereGeometry(0.32, 20, 14),
+          new THREE.SphereGeometry(0.32, 22, 16),
           glossyMat(this.variantId === 'pork' ? '#7a3e21' : '#a46134', 0.28),
         )
-        meat.scale.set(1.22, 0.72, 0.85)
+        meat.scale.set(1.25, 0.72, 0.85)
         meat.position.y = 0.18
-        m.clear()
         m.add(meat)
+        const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.34, 12), clayMat('#f2ebdd', 0.8))
+        bone.rotation.z = Math.PI / 2
+        bone.position.set(0.38, 0.18, 0)
+        m.add(bone)
       }
-      m.scale.setScalar(step.action === 'drop' ? 1.05 : 1)
+      m.scale.setScalar(step.action === 'drop' ? 1.04 : 1)
       const home = new THREE.Vector3(startXs[idx], 0.14, 1.24)
       m.position.copy(home)
       m.userData.dropIndex = idx
       this.activeGroup.add(m)
       this.dropPieces.push({ obj: m, home, dropped: false, animT: 0 })
     })
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.3, 0))
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.45, 0))
   }
 
   private buildStirScene(step: CookingStepDef) {
     const isWhisk = step.action === 'whisk'
     if (isWhisk) {
-      const bowl = buildCeramicBowl(1.42, 0.98, '#faf8f3', '#a6c4d1')
-      this.activeGroup.add(bowl)
+      this.activeGroup.add(buildCeramicBowl(1.42, 0.98, '#ffffff', '#8aa8ba'))
     } else {
-      const pot = buildPalayokPot(0.98)
-      this.activeGroup.add(pot)
+      this.activeGroup.add(buildPalayokPot(0.98))
     }
 
     const content = new THREE.Group()
     const col = step.color || '#f2c14e'
     const surface = new THREE.Mesh(
-      new THREE.CylinderGeometry(isWhisk ? 1.24 : 1.08, 0.95, 0.16, 36),
-      glossyMat(col, isWhisk ? 0.24 : 0.16),
+      new THREE.CylinderGeometry(isWhisk ? 1.24 : 1.08, 0.95, 0.16, 40),
+      glossyMat(col, isWhisk ? 0.22 : 0.14),
     )
     surface.position.y = isWhisk ? 0.68 : 0.66
     content.add(surface)
 
-    // Floating swirling bits for obvious visual motion!
     const bitIds = isWhisk
       ? ['gold-sprinkle', 'gold-sprinkle', 'gold-sprinkle']
       : this.dishId === 'adobo'
@@ -506,13 +541,13 @@ export class StageController {
     this.stirBowlContent = content
 
     const tool = isWhisk ? buildWhisk() : buildWoodenSpoon()
-    tool.position.set(0.5, 0.75, 0)
+    tool.position.set(0.32, 0.72, 0.12)
     this.activeGroup.add(tool)
     this.stirTool = tool
 
     this.steamActive = !isWhisk
     this.steamOrigin.set(0, 1.35, 0)
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.9, 0))
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.74, 0))
   }
 
   private buildHeatScene() {
@@ -526,8 +561,8 @@ export class StageController {
     this.activeGroup.add(llanera)
 
     const custard = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.92, 0.86, 0.4, 30),
-      glossyMat(this.variantId === 'ube' ? '#9e75c2' : '#f2c14e', 0.24),
+      new THREE.CylinderGeometry(0.92, 0.86, 0.4, 34),
+      glossyMat(this.variantId === 'ube' ? '#9e75c2' : '#f2c14e', 0.22),
     )
     custard.scale.set(1.22, 1, 0.82)
     custard.position.set(0, 0.78, -0.05)
@@ -545,7 +580,6 @@ export class StageController {
     built.group.position.y = 0
     fg.add(built.group)
 
-    // Full-height inverted tin llanera cap that cleanly hides the flan until tapped!
     const tin = buildLlaneraTin(1.22)
     tin.scale.set(1.22, 1.68, 1.22)
     tin.rotation.x = Math.PI
@@ -565,7 +599,7 @@ export class StageController {
     this.variantId = variantId
     this.currentStep = null
     this.clearActiveGroup()
-    this.scene.background = new THREE.Color('#f6f4f0')
+    this.scene.background = new THREE.Color('#f8f7f5')
     this.softBlob.visible = true
     this.softBlob.scale.setScalar(1.12)
 
@@ -583,7 +617,6 @@ export class StageController {
       new THREE.Vector3(0, this.builtDish.surfaceY, 0),
     )
 
-    // Pull camera back and look slightly forward so the dish floats cleanly ABOVE the garnish tray!
     this.camPosTarget.set(0, 4.9, 5.75)
     this.camLookTarget.set(0, 0.2, 0.58)
   }
@@ -600,7 +633,7 @@ export class StageController {
     this.currentStep = null
     this.bitesTaken = initialBites
     this.clearActiveGroup()
-    this.scene.background = new THREE.Color('#f6f4f0')
+    this.scene.background = new THREE.Color('#f8f7f5')
     this.softBlob.visible = true
     this.softBlob.scale.setScalar(1.12)
 
@@ -608,7 +641,6 @@ export class StageController {
     this.activeGroup.add(this.builtDish.group)
     this.syncGarnishes(garnishes)
 
-    // Hide already-eaten bites
     this.builtDish.biteParts.forEach((p, idx) => {
       if (idx < this.bitesTaken) p.visible = false
     })
@@ -635,39 +667,49 @@ export class StageController {
   public syncGarnishes(garnishes: PlacedGarnish[]) {
     if (!this.builtDish) return
     const alive = new Set(garnishes.map((g) => g.uid))
-    // Remove deleted
     for (const [uid, mesh] of this.garnishMeshes.entries()) {
       if (!alive.has(uid)) {
         this.activeGroup.remove(mesh)
         this.garnishMeshes.delete(uid)
+        this.garnishBiteState.delete(uid)
       }
     }
-    // Add or update
     for (const item of garnishes) {
       let mesh = this.garnishMeshes.get(item.uid)
       if (!mesh) {
         mesh = buildGarnishMesh(item.garnishId)
         mesh.userData.garnishUid = item.uid
+        mesh.userData.baseScale = item.scale
         this.activeGroup.add(mesh)
         this.garnishMeshes.set(item.uid, mesh)
-        // Little pop-in bounce
-        this.spawnBurst(new THREE.Vector3(item.x, this.builtDish.surfaceY + 0.12, item.z), '#fffdf8', 5)
+        this.garnishBiteState.set(item.uid, 0)
+        this.spawnBurst(new THREE.Vector3(item.x, this.builtDish.surfaceY + 0.12, item.z), '#ffffff', 5)
+      }
+      const bState = this.garnishBiteState.get(item.uid) || 0
+      if (bState >= 2) {
+        mesh.visible = false
+        continue
       }
       mesh.position.set(item.x, this.builtDish.surfaceY + 0.02, item.z)
       mesh.rotation.y = item.rotY
-      mesh.scale.setScalar(item.scale * (item.uid === this.selectedGarnishUid ? 1.12 : 1))
+      const nibble = bState === 1 ? 0.62 : 1
+      mesh.scale.setScalar(item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.12 : 1))
     }
   }
 
   public setSelectedGarnish(uid: string | null) {
     this.selectedGarnishUid = uid
     for (const [id, mesh] of this.garnishMeshes.entries()) {
-      const target = id === uid ? 1.12 : 1
-      mesh.scale.setScalar(target)
+      const base = (mesh.userData.baseScale as number) || 1
+      mesh.scale.setScalar(base * (id === uid ? 1.12 : 1))
     }
   }
 
-  /** Trigger a bite/spoonful from either clicking the 3D dish or the CTA pill */
+  /**
+   * Take a bite! Removes the food portion, leaves realistic crumbs + a soft
+   * bite-mark remnant on the plate, AND visibly nibbles/eats nearby toppings
+   * so toppings always follow along and vanish cleanly by the last bite.
+   */
   public takeBite() {
     if (!this.builtDish) return
     const total = this.builtDish.biteParts.length
@@ -680,20 +722,64 @@ export class StageController {
     this.bitesTaken++
     this.biteBounce = 1.0
 
-    // Sinigang broth lowers softly with each spoonful
+    // Leave tiny crumbs & subtle bite-mark smudge right where the piece sat!
+    const crumbColor =
+      this.dishId === 'adobo' ? '#8c4b23' : this.dishId === 'sinigang' ? '#d9a157' : '#e5aa3b'
+    const crumbGeo = new THREE.SphereGeometry(0.048, 8, 8)
+    const crumbMat = clayMat(crumbColor, 0.72)
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Mesh(crumbGeo, crumbMat)
+      c.position.set(
+        worldPos.x + (Math.random() - 0.5) * 0.42,
+        this.builtDish.surfaceY - 0.04,
+        worldPos.z + (Math.random() - 0.5) * 0.42,
+      )
+      c.scale.set(1.2, 0.55, 0.9)
+      this.activeGroup.add(c)
+    }
+
+    // Eat nearby toppings with a visible 2-stage nibble / bite mark!
+    const isFinalBite = this.bitesTaken >= total
+    for (const [uid, gMesh] of this.garnishMeshes.entries()) {
+      const state = this.garnishBiteState.get(uid) || 0
+      if (state >= 2) continue
+      const dist = Math.hypot(gMesh.position.x - worldPos.x, gMesh.position.z - worldPos.z)
+      if (isFinalBite || dist < 1.08) {
+        if (isFinalBite || state === 1) {
+          // Fully eaten — disappear with matching crumbs!
+          this.garnishBiteState.set(uid, 2)
+          gMesh.visible = false
+          this.spawnBurst(gMesh.position.clone(), '#efe4cf', 6)
+        } else {
+          // First bite mark: shrink asymmetrically & add colored bite crumbs + soft shadow notch
+          this.garnishBiteState.set(uid, 1)
+          const base = (gMesh.userData.baseScale as number) || 1
+          gMesh.scale.set(base * 0.62, base * 0.78, base * 0.54)
+          gMesh.rotation.y += 0.42
+          const notchCol =
+            this.dishId === 'adobo'
+              ? '#5a2b14'
+              : this.dishId === 'sinigang'
+                ? '#c88e46'
+                : '#a85216'
+          const biteNotch = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12),
+            clayMat(notchCol, 0.6),
+          )
+          biteNotch.position.set(0.13, 0.08, 0.09)
+          gMesh.add(biteNotch)
+          this.spawnBurst(gMesh.position.clone(), crumbColor, 5)
+        }
+      }
+    }
+
     if (this.builtDish.liquidMesh) {
       this.builtDish.liquidMesh.position.y = Math.max(0.28, 0.78 - this.bitesTaken * 0.095)
     }
 
-    const burstColor =
-      this.dishId === 'adobo'
-        ? '#c78c57'
-        : this.dishId === 'sinigang'
-          ? '#ebb86b'
-          : '#f4c556'
-    this.spawnBurst(worldPos, burstColor, 9)
+    this.spawnBurst(worldPos, crumbColor, 9)
     sfx.playBite(this.dishId !== 'adobo')
-    if (this.bitesTaken >= total) {
+    if (isFinalBite) {
       this.steamActive = false
       sfx.playChime(true)
     }
@@ -743,8 +829,9 @@ export class StageController {
     if (this.stepCompleted) return
     this.stepCompleted = true
     if (this.pourStream) this.pourStream.visible = false
+    if (this.pourRipple) this.pourRipple.visible = false
     sfx.playChime(false)
-    this.spawnBurst(new THREE.Vector3(0, 1.0, 0), '#f6d05b', 12)
+    this.spawnBurst(new THREE.Vector3(0, 1.0, 0), '#d48d5d', 12)
     this.callbacks.onStepProgress?.(this.currentStep?.target || 1, this.currentStep?.target || 1)
     setTimeout(() => {
       if (!this.disposed) this.callbacks.onStepComplete?.()
@@ -757,15 +844,14 @@ export class StageController {
     this.knifeSwing = 1.0
     sfx.playChop()
 
-    // Split visually into tiny cute diced pieces!
     const pos = piece.position.clone()
     piece.scale.set(0.46, 0.46, 0.46)
     piece.position.x -= 0.14
     const clone = piece.clone()
-    clone.position.set(pos.x + 0.18, pos.y + 0.08, pos.z + 0.08)
+    clone.position.set(pos.x + 0.18, pos.y + 0.06, pos.z + 0.08)
     this.activeGroup.add(clone)
 
-    this.spawnBurst(pos, this.currentStep?.color || '#f4ead7', 6)
+    this.spawnBurst(pos, this.currentStep?.color || '#f4ead6', 6)
     this.stepProgress++
     this.callbacks.onStepProgress?.(this.stepProgress, this.currentStep?.target || 5)
     if (this.stepProgress >= (this.currentStep?.target || 5)) {
@@ -781,19 +867,19 @@ export class StageController {
   }
 
   private spawnBurst(origin: THREE.Vector3, colorHex: string, count: number) {
-    const geo = new THREE.SphereGeometry(0.065, 8, 8)
-    const mat = clayMat(colorHex, 0.45)
+    const geo = new THREE.SphereGeometry(0.06, 8, 8)
+    const mat = clayMat(colorHex, 0.42)
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mat)
       m.position.copy(origin)
       const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5
-      const speed = 1.0 + Math.random() * 1.4
+      const speed = 0.9 + Math.random() * 1.35
       this.activeGroup.add(m)
       this.particles.push({
         mesh: m,
-        vel: new THREE.Vector3(Math.cos(angle) * speed, 1.8 + Math.random() * 1.4, Math.sin(angle) * speed),
+        vel: new THREE.Vector3(Math.cos(angle) * speed, 1.65 + Math.random() * 1.35, Math.sin(angle) * speed),
         life: 0,
-        maxLife: 0.55 + Math.random() * 0.25,
+        maxLife: 0.5 + Math.random() * 0.25,
         gravity: 5.5,
         scale0: 0.7 + Math.random() * 0.6,
         fadeOut: true,
@@ -805,6 +891,7 @@ export class StageController {
     sfx.unlock()
     this.updatePointer(ev)
     this.raycaster.setFromCamera(this.pointer, this.camera)
+    this.raycaster.ray.intersectPlane(this.dragPlane, this.lastHitPoint)
 
     if (this.mode === 'hub' && this.hubGroup) {
       const hits = this.raycaster.intersectObjects(this.hubGroup.children, true)
@@ -824,15 +911,12 @@ export class StageController {
 
     if (this.mode === 'eat' && this.builtDish) {
       const hits = this.raycaster.intersectObject(this.builtDish.group, true)
-      if (hits.length > 0) {
-        this.takeBite()
-      }
+      if (hits.length > 0) this.takeBite()
       return
     }
 
     if (this.mode === 'plate') {
-      // Hit check garnish meshes for smooth dragging
-      const list = Array.from(this.garnishMeshes.values())
+      const list = Array.from(this.garnishMeshes.values()).filter((m) => m.visible)
       const hits = this.raycaster.intersectObjects(list, true)
       if (hits.length > 0) {
         let obj: THREE.Object3D | null = hits[0].object
@@ -855,11 +939,27 @@ export class StageController {
     if (this.mode === 'cook' && this.currentStep && !this.stepCompleted) {
       const action = this.currentStep.action
       if (action === 'chop') {
-        const next = this.chopTargets.find((c) => !c.userData.chopped)
-        if (next) this.chopPiece(next)
-      } else if (action === 'pour' && this.pourBottle) {
+        // Chop nearest unchopped clove to cursor & move knife right above it!
+        let best: THREE.Object3D | null = null
+        let bestD = Infinity
+        for (const c of this.chopTargets) {
+          if (c.userData.chopped) continue
+          const d = Math.hypot(c.position.x - this.lastHitPoint.x, c.position.z - this.lastHitPoint.z)
+          if (d < bestD) {
+            bestD = d
+            best = c
+          }
+        }
+        if (best) {
+          if (this.knifeObj) {
+            this.knifeObj.position.x = best.position.x + 0.42
+            this.knifeObj.position.z = best.position.z
+          }
+          this.chopPiece(best)
+        }
+      } else if (action === 'pour' && this.builtBottle) {
         this.isDragging = true
-        this.dragTarget = this.pourBottle
+        this.dragTarget = this.builtBottle.group
       } else if (action === 'drop') {
         const activeMeshes = this.dropPieces.filter((p) => !p.dropped).map((p) => p.obj)
         const hits = this.raycaster.intersectObjects(activeMeshes, true)
@@ -872,11 +972,15 @@ export class StageController {
             sfx.playPop()
           }
         }
-      } else if (action === 'stir' || action === 'whisk') {
+      } else if ((action === 'stir' || action === 'whisk') && this.stirTool) {
         this.isDragging = true
-        this.lastPointerAngle = Math.atan2(this.pointer.y, this.pointer.x)
+        this.lastDragXZ.set(this.lastHitPoint.x, this.lastHitPoint.z)
+        // Immediately snap tool toward touch point smoothly
+        this.moveStirToolTo(this.lastHitPoint.x, this.lastHitPoint.z)
       } else if (action === 'heat') {
         this.isDragging = true
+        this.heatDragStartX = ev.clientX
+        this.heatBaseProgress = this.heatProgress
         sfx.playPop()
       } else if (action === 'flip') {
         this.triggerFlip()
@@ -884,12 +988,41 @@ export class StageController {
     }
   }
 
+  private moveStirToolTo(wx: number, wz: number) {
+    if (!this.stirTool) return
+    const maxR = this.currentStep?.action === 'whisk' ? 0.92 : 0.78
+    let tx = wx
+    let tz = wz
+    const dist = Math.hypot(tx, tz)
+    if (dist > maxR) {
+      tx = (tx / dist) * maxR
+      tz = (tz / dist) * maxR
+    }
+    const dx = tx - this.stirTool.position.x
+    const dz = tz - this.stirTool.position.z
+    this.stirTool.position.x = tx
+    this.stirTool.position.z = tz
+    // Natural physical lean following drag velocity
+    this.stirTiltZ = THREE.MathUtils.clamp(-dx * 0.45, -0.32, 0.32)
+    this.stirTiltX = THREE.MathUtils.clamp(dz * 0.45, -0.32, 0.32)
+    this.stirSwirlVel = Math.min(3.5, Math.hypot(dx, dz) * 14)
+  }
+
   private onPointerMove = (ev: PointerEvent) => {
     this.updatePointer(ev)
-    if (!this.isDragging) return
-
     this.raycaster.setFromCamera(this.pointer, this.camera)
     this.raycaster.ray.intersectPlane(this.dragPlane, this.lastHitPoint)
+
+    // Knife gently hovers & follows the cursor even before clicking during chop step!
+    if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.knifeObj && !this.stepCompleted) {
+      const tx = THREE.MathUtils.clamp(this.lastHitPoint.x + 0.42, -1.2, 1.8)
+      const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.9, 0.9)
+      this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, tx, 0.35)
+      this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, tz, 0.35)
+      return
+    }
+
+    if (!this.isDragging) return
 
     if (this.mode === 'plate' && this.dragTarget && this.builtDish) {
       const r = this.builtDish.maxRadius
@@ -909,42 +1042,52 @@ export class StageController {
     if (this.mode !== 'cook' || !this.currentStep || this.stepCompleted) return
     const action = this.currentStep.action
 
-    if (action === 'pour' && this.pourBottle) {
-      const x = THREE.MathUtils.clamp(this.lastHitPoint.x, -2.2, 1.4)
-      const z = THREE.MathUtils.clamp(this.lastHitPoint.z, -1.0, 1.0)
-      this.pourBottle.position.set(x, 1.25, z)
-      const overPot = Math.hypot(x, z - 0.28) < 1.2
-      this.pourBottle.rotation.z = THREE.MathUtils.lerp(
-        this.pourBottle.rotation.z,
-        overPot ? -1.42 : 0,
-        0.22,
-      )
-      if (this.pourStream) {
-        this.pourStream.visible = overPot
-        this.pourStream.position.set(x + 0.72, 0.78, z)
-      }
+    if (action === 'pour' && this.builtBottle) {
+      const b = this.builtBottle.group
+      const x = THREE.MathUtils.clamp(this.lastHitPoint.x, -2.0, 1.2)
+      const z = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.9, 1.1)
+      b.position.x = THREE.MathUtils.lerp(b.position.x, x, 0.45)
+      b.position.z = THREE.MathUtils.lerp(b.position.z, z, 0.45)
+      b.position.y = THREE.MathUtils.lerp(b.position.y, 1.25, 0.25)
     } else if (action === 'drop' && this.dragTarget) {
       this.dragTarget.position.set(
-        THREE.MathUtils.clamp(this.lastHitPoint.x, -2.2, 2.2),
+        THREE.MathUtils.clamp(this.lastHitPoint.x, -2.0, 2.0),
         0.95,
-        THREE.MathUtils.clamp(this.lastHitPoint.z, -1.2, 2.0),
+        THREE.MathUtils.clamp(this.lastHitPoint.z, -1.1, 1.8),
       )
-    } else if (action === 'stir' || action === 'whisk') {
-      const ang = Math.atan2(this.pointer.y, this.pointer.x)
-      let delta = ang - this.lastPointerAngle
-      if (delta > Math.PI) delta -= Math.PI * 2
-      if (delta < -Math.PI) delta += Math.PI * 2
-      this.lastPointerAngle = ang
-      this.swirlAccum += Math.abs(delta)
-      const nextStepProg = Math.min(this.currentStep.target, Math.floor(this.swirlAccum / 3.8))
-      if (nextStepProg > this.stepProgress) {
-        this.stepProgress = nextStepProg
-        sfx.playSwirl()
-        this.callbacks.onStepProgress?.(this.stepProgress, this.currentStep.target)
-        if (this.stepProgress >= this.currentStep.target) {
-          this.completeStep()
+    } else if ((action === 'stir' || action === 'whisk') && this.stirTool) {
+      const moved = Math.hypot(this.lastHitPoint.x - this.lastDragXZ.x, this.lastHitPoint.z - this.lastDragXZ.y)
+      this.lastDragXZ.set(this.lastHitPoint.x, this.lastHitPoint.z)
+      this.moveStirToolTo(this.lastHitPoint.x, this.lastHitPoint.z)
+      // Only progress when the user actually MOVES the tool across the bowl/pot!
+      if (moved > 0.005) {
+        this.dragTravelAccum += Math.min(moved, 0.35)
+        const nextStepProg = Math.min(this.currentStep.target, Math.floor(this.dragTravelAccum / 1.85))
+        if (nextStepProg > this.stepProgress) {
+          this.stepProgress = nextStepProg
+          sfx.playSwirl()
+          this.callbacks.onStepProgress?.(this.stepProgress, this.currentStep.target)
+          if (this.stepProgress >= this.currentStep.target) {
+            this.completeStep()
+          }
         }
       }
+    } else if (action === 'heat') {
+      // Dial tracks horizontal drag distance smoothly (long-press alone won't run away)
+      const dx = ev.clientX - this.heatDragStartX
+      const nextP = THREE.MathUtils.clamp(this.heatBaseProgress + dx / 180, 0, 1)
+      this.heatProgress = nextP
+      this.steamActive = this.heatProgress > 0.2
+      const prog = Math.min(
+        this.currentStep.target,
+        Math.floor(this.heatProgress * (this.currentStep.target + 0.01)),
+      )
+      if (prog !== this.stepProgress) {
+        this.stepProgress = prog
+        sfx.playBubble()
+        this.callbacks.onStepProgress?.(prog, this.currentStep.target)
+      }
+      if (this.heatProgress >= 0.98) this.completeStep()
     }
   }
 
@@ -968,11 +1111,8 @@ export class StageController {
           this.spawnBurst(this.dropPotPos, this.dishId === 'adobo' ? '#7a3f22' : '#e0a960', 6)
           this.stepProgress++
           this.callbacks.onStepProgress?.(this.stepProgress, this.currentStep.target)
-          if (this.stepProgress >= this.currentStep.target) {
-            this.completeStep()
-          }
+          if (this.stepProgress >= this.currentStep.target) this.completeStep()
         } else {
-          // Spring back home
           dp.animatingTo = dp.home.clone()
           dp.animT = 0
         }
@@ -981,6 +1121,7 @@ export class StageController {
     this.isDragging = false
     this.dragTarget = null
     if (this.pourStream) this.pourStream.visible = false
+    if (this.pourRipple) this.pourRipple.visible = false
   }
 
   public captureThumbnail(): string | undefined {
@@ -998,12 +1139,10 @@ export class StageController {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.elapsedTime
 
-    // Smooth camera lerp
     this.camera.position.lerp(this.camPosTarget, Math.min(1, dt * 4.5))
     this.camLookCurrent.lerp(this.camLookTarget, Math.min(1, dt * 4.5))
     this.camera.lookAt(this.camLookCurrent)
 
-    // Gentle idle presentation in serve/eat modes
     if (this.mode === 'serve' && this.builtDish) {
       this.dishSpinTarget += dt * 0.25
       this.builtDish.group.rotation.y = Math.sin(this.dishSpinTarget) * 0.22
@@ -1014,31 +1153,70 @@ export class StageController {
       this.builtDish.group.scale.set(s, 1 / Math.sqrt(s), s)
     }
 
-    // Knife chop swing spring
     if (this.knifeObj) {
       if (this.knifeSwing > 0) this.knifeSwing = Math.max(0, this.knifeSwing - dt * 5.2)
       const down = Math.sin(this.knifeSwing * Math.PI)
-      this.knifeObj.position.y = 1.15 - down * 0.65
-      this.knifeObj.rotation.z = -0.12 - down * 0.28
+      this.knifeObj.position.y = 1.05 - down * 0.62
+      this.knifeObj.rotation.z = -0.08 - down * 0.28
     }
 
-    // Pour bottle filling progress
-    if (this.currentStep?.action === 'pour' && this.pourStream?.visible && !this.stepCompleted) {
-      this.pourProgress = Math.min(1, this.pourProgress + dt * 0.55)
-      if (this.pourLiquidFill) {
-        this.pourLiquidFill.scale.y = 0.08 + this.pourProgress * 1.1
-      }
-      this.pourSfxTimer -= dt
-      if (this.pourSfxTimer <= 0) {
-        this.pourSfxTimer = 0.16
-        sfx.playPour(0.85 + this.pourProgress * 0.45)
-      }
-      if (this.pourProgress >= 1) {
-        this.completeStep()
+    // Accurate pouring physics: stream ALWAYS originates from the exact world-space mouth!
+    if (this.currentStep?.action === 'pour' && this.builtBottle && this.pourStream && !this.stepCompleted) {
+      const b = this.builtBottle.group
+      const distToPot = Math.hypot(b.position.x - this.pourPotCenter.x, b.position.z - this.pourPotCenter.y)
+      const shouldPour = this.isDragging && distToPot < 1.35
+
+      b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, shouldPour ? -1.48 : 0, 0.18)
+      b.updateMatrixWorld(true)
+
+      if (shouldPour && b.rotation.z < -0.95) {
+        this.builtBottle.mouth.getWorldPosition(this.pourMouthWorld)
+        const liquidY = this.pourSurfaceBaseY + this.pourProgress * this.pourSurfaceMaxRaise
+        const streamLen = Math.max(0.1, this.pourMouthWorld.y - liquidY)
+
+        this.pourStream.visible = true
+        this.pourStream.position.set(
+          this.pourMouthWorld.x,
+          liquidY + streamLen * 0.5,
+          this.pourMouthWorld.z,
+        )
+        this.pourStream.scale.set(1, streamLen, 1)
+
+        if (this.pourRipple) {
+          this.pourRipple.visible = true
+          this.pourRipple.position.set(this.pourMouthWorld.x, liquidY + 0.02, this.pourMouthWorld.z)
+          const rp = 0.7 + ((t * 3.6) % 1.4)
+          this.pourRipple.scale.setScalar(rp)
+        }
+
+        // Drain liquid inside bottle & fill vessel proportionally
+        this.pourProgress = Math.min(1, this.pourProgress + dt * 0.52)
+        this.builtBottle.liquid.scale.y = Math.max(0.08, 1 - this.pourProgress * 0.85)
+        if (this.pourLiquidFill) {
+          this.pourLiquidFill.scale.y = 0.08 + this.pourProgress * 1.15
+        }
+
+        this.pourSfxTimer -= dt
+        if (this.pourSfxTimer <= 0) {
+          this.pourSfxTimer = 0.15
+          sfx.playPour(0.85 + this.pourProgress * 0.45)
+        }
+        this.splashTimer -= dt
+        if (this.splashTimer <= 0) {
+          this.splashTimer = 0.16
+          this.spawnBurst(
+            new THREE.Vector3(this.pourMouthWorld.x, liquidY + 0.03, this.pourMouthWorld.z),
+            this.currentStep.color || '#6a361a',
+            2,
+          )
+        }
+        if (this.pourProgress >= 1) this.completeStep()
+      } else {
+        this.pourStream.visible = false
+        if (this.pourRipple) this.pourRipple.visible = false
       }
     }
 
-    // Drop piece settle arcs
     for (const dp of this.dropPieces) {
       if (dp.animatingTo) {
         dp.animT = Math.min(1, dp.animT + dt * 3.8)
@@ -1047,46 +1225,39 @@ export class StageController {
       }
     }
 
-    // Stir/Whisk visual animation
+    // Stir/Whisk stays right where the user puts it — NO runaway auto-orbit!
     if (this.stirTool && (this.currentStep?.action === 'stir' || this.currentStep?.action === 'whisk')) {
-      const rate = this.isDragging ? 6.5 : 1.1
-      this.stirTool.position.x = Math.cos(t * rate) * 0.52
-      this.stirTool.position.z = Math.sin(t * rate) * 0.52
-      this.stirTool.rotation.y = -t * rate
-      if (this.stirBowlContent) {
-        this.stirBowlContent.rotation.y += dt * (this.isDragging ? 2.6 : 0.35)
+      this.stirTiltX = THREE.MathUtils.lerp(this.stirTiltX, 0, dt * 7)
+      this.stirTiltZ = THREE.MathUtils.lerp(this.stirTiltZ, 0, dt * 7)
+      this.stirTool.rotation.x = this.stirTiltX
+      this.stirTool.rotation.z = this.stirTiltZ
+      this.stirSwirlVel = Math.max(0, this.stirSwirlVel - dt * 2.2)
+      if (this.stirBowlContent && this.stirSwirlVel > 0.01) {
+        this.stirBowlContent.rotation.y += dt * this.stirSwirlVel
       }
     }
 
-    // Heat dial progression (Leche flan steaming!)
+    // Burner dial visual rotation
     if (this.currentStep?.action === 'heat' && this.stoveDial && this.stoveRing) {
-      if (this.isDragging && !this.stepCompleted) {
-        this.heatProgress = Math.min(1, this.heatProgress + dt * 0.42)
-        this.steamActive = this.heatProgress > 0.22
+      this.stoveDial.rotation.z = -this.heatProgress * Math.PI * 1.4
+      const ringMat = this.stoveRing.material as THREE.MeshStandardMaterial
+      ringMat.emissiveIntensity = this.heatProgress * 1.3
+      if (this.heatProgress > 0.45) {
         this.simmerBubbleTimer -= dt
         if (this.simmerBubbleTimer <= 0) {
-          this.simmerBubbleTimer = 0.35
+          this.simmerBubbleTimer = 0.5
           sfx.playBubble()
         }
-        const prog = Math.min(this.currentStep.target, Math.floor(this.heatProgress * (this.currentStep.target + 0.01)))
-        if (prog !== this.stepProgress) {
-          this.stepProgress = prog
-          this.callbacks.onStepProgress?.(prog, this.currentStep.target)
-        }
-        if (this.heatProgress >= 1) this.completeStep()
       }
-      this.stoveDial.rotation.z = -this.heatProgress * Math.PI * 1.35
-      const ringMat = this.stoveRing.material as THREE.MeshStandardMaterial
-      ringMat.emissiveIntensity = this.heatProgress * 1.2
     }
 
-    // Leche flan tin lift + jiggly custard wobble!
+    // Leche flan unmold & soft wobble
     if (this.flipGroup) {
       const cap = this.flipGroup.getObjectByName('llaneraCap')
       if (this.flipAnimating) {
         this.flipProgress = Math.min(1, this.flipProgress + dt * 1.35)
         if (cap) {
-          cap.position.y = 0.88 + Math.pow(this.flipProgress, 0.7) * 2.35
+          cap.position.y = 0.94 + Math.pow(this.flipProgress, 0.7) * 2.4
           cap.rotation.z = this.flipProgress * 0.35
           if (this.flipProgress >= 0.99) {
             cap.visible = false
@@ -1105,7 +1276,6 @@ export class StageController {
       }
     }
 
-    // Update burst particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
       p.life += dt
@@ -1122,7 +1292,6 @@ export class StageController {
       }
     }
 
-    // Update soft steam wisps
     for (const wisp of this.steam) {
       if (!this.steamActive) {
         wisp.sprite.material.opacity = THREE.MathUtils.lerp(wisp.sprite.material.opacity, 0, dt * 3)
@@ -1132,17 +1301,17 @@ export class StageController {
       if (wisp.age >= wisp.life) {
         wisp.age = 0
         wisp.origin.copy(this.steamOrigin)
-        wisp.origin.x += (Math.random() - 0.5) * 0.55
-        wisp.origin.z += (Math.random() - 0.5) * 0.45
+        wisp.origin.x += (Math.random() - 0.5) * 0.48
+        wisp.origin.z += (Math.random() - 0.5) * 0.38
       }
       const p = wisp.age / wisp.life
       const isHub = this.mode === 'hub'
       wisp.sprite.position.set(
-        wisp.origin.x + wisp.drift * p * (isHub ? 0.5 : 1.1) + Math.sin(t * 2 + wisp.drift * 10) * 0.04,
-        wisp.origin.y + p * (isHub ? 0.72 : 1.2),
+        wisp.origin.x + wisp.drift * p * (isHub ? 0.45 : 1.0) + Math.sin(t * 2 + wisp.drift * 10) * 0.04,
+        wisp.origin.y + p * (isHub ? 0.72 : 1.15),
         wisp.origin.z,
       )
-      const s = (isHub ? 0.18 : 0.34) + p * (isHub ? 0.28 : 0.62)
+      const s = (isHub ? 0.17 : 0.32) + p * (isHub ? 0.28 : 0.58)
       wisp.sprite.scale.set(s, s, 1)
       wisp.sprite.material.opacity = Math.sin(p * Math.PI) * (isHub ? 0.34 : 0.46)
     }
