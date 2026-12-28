@@ -7,7 +7,7 @@ interface BrandLogoProps {
 
 /**
  * Hand-drawn distressed rubber-stamp logo for "lutong bahay" —
- * featuring a smiling, steaming Filipino clay palayok pot
+ * featuring a cute smiling Filipino Leche Flan with dripping caramel
  * peeking out of a tilted stamped envelope in muted blue, orange & slate.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, showTagline = true }) => {
@@ -17,14 +17,23 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, showTagli
         <svg viewBox="0 0 80 80" width="38" height="38" aria-hidden="true">
           <rect width="80" height="80" rx="20" fill="#ffffff" stroke="#e2e8ec" strokeWidth="2" />
           <g transform="translate(40 44) rotate(-6)" fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M-7 -22 C-9 -27, -5 -30, -7 -33" stroke="#6f93a8" strokeWidth="2.4" opacity="0.8" />
-            <path d="M4 -24 C2 -29, 6 -32, 4 -35" stroke="#6f93a8" strokeWidth="2.4" opacity="0.8" />
-            <path d="M-16 -8 C-20 -8, -21 -15, -15 -16" stroke="#c87743" strokeWidth="3" />
-            <path d="M16 -8 C20 -8, 21 -15, 15 -16" stroke="#c87743" strokeWidth="3" />
-            <path d="M-16 -4 C-18 -17, -12 -21, 0 -21 C12 -21, 18 -17, 16 -4 Z" fill="#f3dfc9" stroke="#36414b" strokeWidth="3.2" />
+            {/* Cute Leche Flan peeking out */}
+            <path
+              d="M-17 -4 L-12 -22 Q0 -25 12 -22 L17 -4 Z"
+              fill="#f8db8c"
+              stroke="#36414b"
+              strokeWidth="3.2"
+            />
+            <path
+              d="M-12 -22 Q0 -25 12 -22 L13 -16 C9 -14, 7 -18, 4 -15 C1 -12, -2 -17, -6 -14 C-9 -12, -11 -16, -13 -16 Z"
+              fill="#c8723a"
+              stroke="#36414b"
+              strokeWidth="2.4"
+            />
             <circle cx="-5.5" cy="-10" r="1.8" fill="#36414b" />
             <circle cx="5.5" cy="-10" r="1.8" fill="#36414b" />
-            <path d="M-3 -6.5 Q0 -4 3 -6.5" stroke="#36414b" strokeWidth="2.2" />
+            <path d="M-3 -6.8 Q0 -4.2 3 -6.8" stroke="#36414b" strokeWidth="2.1" />
+            {/* Tilted white envelope */}
             <rect x="-22" y="-4" width="44" height="29" rx="7" fill="#ffffff" stroke="#36414b" strokeWidth="3.4" />
             <path d="M-20 -1 L0 13 L20 -1" stroke="#6f93a8" strokeWidth="3" />
           </g>
@@ -59,36 +68,42 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, showTagli
 
         <g
           filter="url(#stamp-ink)"
-          transform="translate(140 103) rotate(-5)"
+          transform="translate(140 105) rotate(-5)"
           fill="none"
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          {/* Rising muted-blue steam curls */}
-          <path d="M-12 -39 C-15 -46, -10 -51, -12 -56" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
-          <path d="M1 -42 C-2 -49, 3 -54, 1 -59" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
-          <path d="M14 -38 C11 -45, 16 -50, 14 -55" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
+          {/* Little muted-blue sparkle ticks above the flan */}
+          <path d="M-19 -43 L-23 -49" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
+          <path d="M0 -47 L0 -54" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
+          <path d="M19 -43 L23 -49" stroke="#6f93a8" strokeWidth="3" opacity="0.85" />
 
-          {/* Two cute palayok lug-ear handles */}
-          <path d="M-29 -13 C-36 -13, -38 -25, -27 -27" stroke="#c87743" strokeWidth="4.6" />
-          <path d="M29 -13 C36 -13, 38 -25, 27 -27" stroke="#c87743" strokeWidth="4.6" />
-
-          {/* Warm terracotta-glazed clay palayok pot peeking out */}
+          {/* Plump golden Leche Flan custard body peeking out of the envelope */}
           <path
-            d="M-28 -6 C-33 -28, -22 -36, 0 -36 C22 -36, 33 -28, 28 -6 Z"
-            fill="#f2dbc4"
+            d="M-31 -6 L-22 -37 Q0 -42 22 -37 L31 -6 Z"
+            fill="#f7da8a"
             stroke="#34404a"
             strokeWidth="4.6"
           />
-          {/* Subtle terracotta belly blush & rim */}
-          <path d="M-25 -29 Q0 -25 25 -29" stroke="#c87743" strokeWidth="3.6" />
-          <ellipse cx="-16" cy="-14" rx="4.2" ry="2.2" fill="#e59f72" opacity="0.65" />
-          <ellipse cx="16" cy="-14" rx="4.2" ry="2.2" fill="#e59f72" opacity="0.65" />
 
-          {/* Happy dot eyes & smile */}
-          <circle cx="-9" cy="-18" r="2.8" fill="#34404a" />
-          <circle cx="9" cy="-18" r="2.8" fill="#34404a" />
-          <path d="M-5 -12.5 Q0 -7.5 5 -12.5" stroke="#34404a" strokeWidth="3" />
+          {/* Glossy caramel cap with cute scalloped drips */}
+          <path
+            d="M-22 -37 Q0 -42 22 -37 L24.5 -27 C20 -24, 17 -29, 13 -24 C9 -18, 5 -26, 0 -23 C-5 -20, -9 -28, -14 -24 C-18 -21, -21 -26, -24.5 -27 Z"
+            fill="#c9713b"
+            stroke="#34404a"
+            strokeWidth="4"
+          />
+          {/* Subtle caramel shine highlight */}
+          <path d="M-13 -35 Q-5 -37 5 -36" stroke="#f5cfb0" strokeWidth="2.8" opacity="0.85" />
+
+          {/* Soft blush cheeks */}
+          <ellipse cx="-16" cy="-14" rx="4.2" ry="2.2" fill="#e5976a" opacity="0.65" />
+          <ellipse cx="16" cy="-14" rx="4.2" ry="2.2" fill="#e5976a" opacity="0.65" />
+
+          {/* Happy dot eyes & tiny smile */}
+          <circle cx="-9" cy="-17.5" r="2.8" fill="#34404a" />
+          <circle cx="9" cy="-17.5" r="2.8" fill="#34404a" />
+          <path d="M-4.5 -12 Q0 -7.5 4.5 -12" stroke="#34404a" strokeWidth="3" />
 
           {/* Crisp tilted white envelope with muted blue fold */}
           <rect x="-40" y="-6" width="80" height="48" rx="11" fill="#ffffff" stroke="#34404a" strokeWidth="4.6" />

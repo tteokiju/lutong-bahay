@@ -46,18 +46,15 @@ export const CorkboardModal: React.FC<CorkboardModalProps> = ({
 }) => {
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="cork-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="fridge-head">
-          <h2>Corkboard</h2>
-          <button className="modal-close inline" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
+      <div className="cork-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Pinned notes">
+        <button className="cork-close-fab" onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </button>
 
         <div className="cork-surface">
           {!user ? (
             <div className="cork-empty">
-              <p>Sign in to view and pin notes on your corkboard.</p>
+              <p>Sign in to view and pin notes here.</p>
               <button
                 className="cta-blue"
                 onClick={() => {
@@ -94,12 +91,9 @@ export const CorkboardModal: React.FC<CorkboardModalProps> = ({
                     <p className="cork-body">{n.letterText}</p>
                     {n.doodle.length > 0 && <MiniDoodle strokes={n.doodle} />}
                     <div className="cork-foot">
-                      <div>
-                        <span className="cork-from">From {n.senderName}</span>
-                        <time className="cork-time">{formatNoteTimestamp(n.createdAt)}</time>
-                      </div>
+                      <span className="cork-from">From {n.senderName}</span>
                       <button
-                        className="fridge-del-btn"
+                        className="cork-del-btn"
                         onClick={() => {
                           sfx.tap()
                           onDelete(n.id)
@@ -109,6 +103,7 @@ export const CorkboardModal: React.FC<CorkboardModalProps> = ({
                         <Trash2 size={13} />
                       </button>
                     </div>
+                    <time className="cork-time-bottom">{formatNoteTimestamp(n.createdAt)}</time>
                   </article>
                 )
               })}

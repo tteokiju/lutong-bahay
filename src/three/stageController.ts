@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { sfx } from '../audio/soundEngine'
-import { DISHES, resolveIngredient } from '../data/recipes'
-import type { CookingStepDef, DishId, PlacedGarnish } from '../types'
-import { buildFinishedDish, buildKitchenHub, type BuiltDish } from './dishes'
+import { DISHES, FLOATING_INGREDIENTS, resolveIngredient } from '../data/recipes'
+import type { CookingStepDef, DishId, IngredientId, PlacedGarnish, PlateStyleId } from '../types'
+import { buildFinishedDish, buildKitchenHub, populateCounterDishes, type BuiltDish } from './dishes'
 import {
   buildCuttingBoard,
   buildIceShaver,
@@ -56,10 +56,26 @@ interface SteamWisp {
 
 interface DraggablePiece {
   obj: THREE.Object3D
+  ingId: IngredientId
   home: THREE.Vector3
   dropped: boolean
+  falling: boolean
+  landed: boolean
+  floats: boolean
+  splashed: boolean
+  vel: THREE.Vector3
+  bobPhase: number
+  restY: number
   animatingTo?: THREE.Vector3
   animT: number
+}
+
+interface SpringState {
+  y: number
+  v: number
+  k: number
+  d: number
+  baseScale: number
 }
 
 interface FryPiece {
@@ -83,8 +99,17 @@ export class StageController {
   private shadowPlane: THREE.Mesh
   private softBlob: THREE.Mesh
   private hubGroup: THREE.Group | null = null
+  private hubCounterGroup: THREE.Group | null = null
   private kettleSpoutPos = new THREE.Vector3(0, 2, -2)
   private activeGroup = new THREE.Group()
+  private physicsAccum = 0
+  private springs = new Map<THREE.Object3D, SpringState>()
+  private dragPrevPos = new THREE.Vector3()
+  private dragVel = new THREE.Vector3()
+  private hoveredChopTarget: THREE.Object3D | null = null
+  private pourLockedActive = false
+  private packetLockedActive = false
+  private plateStyle: PlateStyleId = 'speckled-blue'
 
   private camPosTarget = new THREE.Vector3(0, 2.55, 8.6)
   private camLookTarget = new THREE.Vector3(0, 1.05, -0.4)
@@ -323,6 +348,10 @@ export class StageController {
       this.activeGroup.remove(this.activeGroup.children[0])
     }
     this.particles = []
+    this.springs.clear()
+    this.hoveredChopTarget = null
+    this.pourLockedActive = false
+    this.packetLockedActive = false
     this.garnishMeshes.clear()
     this.garnishBiteState.clear()
     this.builtDish = null
@@ -364,6 +393,7 @@ export class StageController {
     if (!this.hubGroup) {
       const refs = buildKitchenHub()
       this.hubGroup = refs.group
+      this.hubCounterGroup = refs.counterDishesGroup
       this.kettleSpoutPos = refs.kettleSpoutPos
     }
     this.activeGroup.add(this.hubGroup)
@@ -374,6 +404,35 @@ export class StageController {
     const zoomBack = aspect < 0.75 ? 10.6 : aspect < 1.1 ? 9.0 : 8.1
     this.camPosTarget.set(0, 2.55, zoomBack)
     this.camLookTarget.set(0, 1.05, -0.4)
+  }
+
+  /** Shuffle/cycle random Filipino dishes onto the kitchen countertop with a juicy bounce! */
+  public refreshCounterDishes(dishIds: DishId[]) {
+    if (!this.hubCounterGroup) return
+    populateCounterDishes(this.hubCounterGroup, dishIds)
+    this.hubCounterGroup.children.forEach((child, i) => {
+      const base = child.scale.x || 0.37
+      this.impulseSpring(child, -3.2 - i * 0.4, 210, 11, base)
+    })
+  }
+
+  /** Trigger a volume-preserving squash-and-stretch jiggle spring on any 3D object. */
+  private impulseSpring(obj: THREE.Object3D, impulseVel: number, k = 190, d = 10, baseScale?: number) {
+    if (this.reducedMotion) return
+    const existing = this.springs.get(obj)
+    if (existing) {
+      existing.v += impulseVel
+      existing.k = k
+      existing.d = d
+    } else {
+      this.springs.set(obj, {
+        y: 0,
+        v: impulseVel,
+        k,
+        d,
+        baseScale: baseScale ?? (obj.scale.x || 1),
+      })
+    }
   }
 
   public showCookingStep(dishId: DishId, variantId: string, step: CookingStepDef) {
@@ -630,9 +689,22 @@ export class StageController {
       m.position.copy(home)
       m.userData.dropIndex = idx
       this.activeGroup.add(m)
-      this.dropPieces.push({ obj: m, home, dropped: false, animT: 0 })
+      this.dropPieces.push({
+        obj: m,
+        ingId: id,
+        home,
+        dropped: false,
+        falling: false,
+        landed: false,
+        floats: FLOATING_INGREDIENTS.has(id),
+        splashed: false,
+        vel: new THREE.Vector3(),
+        bobPhase: idx * 1.3 + Math.random() * Math.PI,
+        restY: v.baseY + 0.05,
+        animT: 0,
+      })
     })
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, isGlass ? 1.5 : 0.65, 0))
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, isGlass ? 2.25 : 1.35, 0))
   }
 
   private buildStirScene(step: CookingStepDef) {
@@ -703,26 +775,32 @@ export class StageController {
 
   private buildSkimScene(step: CookingStepDef) {
     const { v } = this.setupVessel(step, new THREE.Vector3(0, 0, 0))
-    const count = step.config.count || 5
+    const count = step.config.count || 12
     this.stepTarget = count
-    const foamMat = toy('#f5f1e6', { rough: 0.72, clear: 0.1, opacity: 0.92 })
+    const foamMat = toy('#f7f3ea', { rough: 0.72, clear: 0.12, opacity: 0.94 })
+    const foamY = v.baseY + (v.topY - v.baseY) * 0.67
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + 0.3
-      const r = 0.25 + (i % 2) * 0.42
-      const puff = mesh(new THREE.SphereGeometry(0.18 + (i % 2) * 0.04, 16, 12), foamMat)
-      puff.scale.set(1.2, 0.35, 1.05)
-      puff.position.set(Math.cos(a) * r, v.baseY + (v.topY - v.baseY) * 0.68, Math.sin(a) * r)
+      // Spread foam clusters realistically across outer rim + inner broth so user clears the whole pot!
+      const ring = i < 4 ? 0.26 : i < 9 ? 0.58 : 0.86
+      const ringCount = i < 4 ? 4 : i < 9 ? 5 : Math.max(1, count - 9)
+      const idxInRing = i < 4 ? i : i < 9 ? i - 4 : i - 9
+      const a = (idxInRing / ringCount) * Math.PI * 2 + ring * 1.4
+      const puff = mesh(new THREE.SphereGeometry(0.14 + (i % 3) * 0.032, 16, 12), foamMat)
+      puff.scale.set(1.22, 0.34, 1.04)
+      puff.position.set(Math.cos(a) * ring, foamY, Math.sin(a) * ring)
       puff.userData.skimmed = false
+      puff.userData.baseY = foamY
+      puff.userData.phase = i * 0.9
       this.activeGroup.add(puff)
       this.skimFoams.push(puff)
     }
     const ladle = buildWoodenSpoon(true)
-    ladle.position.set(0.45, v.topY * 0.8, 0.2)
+    ladle.position.set(0.55, v.topY * 0.82, 0.25)
     this.activeGroup.add(ladle)
     this.stirTool = ladle
     this.steamActive = true
     this.steamOrigin.set(0, v.topY + 0.2, 0)
-    sfx.loop('bubbles').level(0.3)
+    sfx.loop('bubbles').level(0.32)
     this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, v.topY * 0.78, 0))
   }
 
@@ -793,17 +871,23 @@ export class StageController {
     sfx.loop('sizzle').level(0.36)
   }
 
-  public showPlateMode(dishId: DishId, variantId: string, garnishes: PlacedGarnish[]) {
+  public showPlateMode(
+    dishId: DishId,
+    variantId: string,
+    garnishes: PlacedGarnish[],
+    plateStyle?: PlateStyleId,
+  ) {
     this.mode = 'plate'
     this.dishId = dishId
     this.variantId = variantId
+    if (plateStyle) this.plateStyle = plateStyle
     this.currentStep = null
     this.clearActiveGroup()
     this.scene.background = new THREE.Color('#f8f7f5')
     this.softBlob.visible = true
-    this.softBlob.scale.setScalar(1.12)
+    this.softBlob.scale.setScalar(1.25)
 
-    this.builtDish = buildFinishedDish(dishId, variantId, 1.0)
+    this.builtDish = buildFinishedDish(dishId, variantId, 1.0, this.plateStyle)
     this.activeGroup.add(this.builtDish.group)
 
     if (dishId === 'sinigang' || dishId === 'bulalo' || dishId === 'sisig') {
@@ -817,27 +901,45 @@ export class StageController {
       new THREE.Vector3(0, this.builtDish.surfaceY, 0),
     )
 
+    // Frame slightly right/zoomed-out so the left-side Pinterest plating menu + table drinks/accessories fit nicely!
     if (dishId === 'halo-halo') {
-      this.camPosTarget.set(0, 4.9, 7.8)
-      this.camLookTarget.set(0, 1.05, 0.45)
+      this.camPosTarget.set(-0.45, 5.2, 8.6)
+      this.camLookTarget.set(-0.45, 1.0, 0.25)
     } else {
-      this.camPosTarget.set(0, 5.5, 6.8)
-      this.camLookTarget.set(0, 0.25, 0.58)
+      this.camPosTarget.set(-0.45, 5.8, 7.6)
+      this.camLookTarget.set(-0.45, 0.25, 0.3)
     }
   }
 
-  public showEatMode(dishId: DishId, variantId: string, garnishes: PlacedGarnish[], initialBites = 0) {
+  public updatePlateStyle(plateStyle: PlateStyleId, garnishes: PlacedGarnish[]) {
+    this.plateStyle = plateStyle
+    if (!this.builtDish) return
+    this.activeGroup.remove(this.builtDish.group)
+    this.builtDish = buildFinishedDish(this.dishId, this.variantId, 1.0, plateStyle)
+    this.activeGroup.add(this.builtDish.group)
+    this.impulseSpring(this.builtDish.group, -2.6, 210, 12, 1.0)
+    this.syncGarnishes(garnishes)
+  }
+
+  public showEatMode(
+    dishId: DishId,
+    variantId: string,
+    garnishes: PlacedGarnish[],
+    initialBites = 0,
+    plateStyle?: PlateStyleId,
+  ) {
     this.mode = 'eat'
     this.dishId = dishId
     this.variantId = variantId
+    if (plateStyle) this.plateStyle = plateStyle
     this.currentStep = null
     this.bitesTaken = initialBites
     this.clearActiveGroup()
     this.scene.background = new THREE.Color('#f8f7f5')
     this.softBlob.visible = true
-    this.softBlob.scale.setScalar(1.12)
+    this.softBlob.scale.setScalar(1.22)
 
-    this.builtDish = buildFinishedDish(dishId, variantId, 1.0)
+    this.builtDish = buildFinishedDish(dishId, variantId, 1.0, plateStyle)
     this.activeGroup.add(this.builtDish.group)
     this.syncGarnishes(garnishes)
 
@@ -849,20 +951,28 @@ export class StageController {
     }
 
     if (dishId === 'halo-halo') {
-      this.camPosTarget.set(0, 4.7, 7.8)
-      this.camLookTarget.set(0, 1.05, 0.55)
+      this.camPosTarget.set(0, 4.9, 8.2)
+      this.camLookTarget.set(0, 1.05, 0.45)
     } else {
-      this.camPosTarget.set(0, 5.05, 6.9)
-      this.camLookTarget.set(0, 0.28, 0.72)
+      this.camPosTarget.set(0, 5.2, 7.3)
+      this.camLookTarget.set(0, 0.28, 0.62)
     }
   }
 
-  public showServePreview(dishId: DishId, variantId: string, garnishes: PlacedGarnish[]) {
-    this.showPlateMode(dishId, variantId, garnishes)
+  public showServePreview(
+    dishId: DishId,
+    variantId: string,
+    garnishes: PlacedGarnish[],
+    plateStyle?: PlateStyleId,
+  ) {
+    this.showPlateMode(dishId, variantId, garnishes, plateStyle)
     this.mode = 'serve'
     if (dishId !== 'halo-halo') {
-      this.camPosTarget.set(0, 4.95, 7.0)
-      this.camLookTarget.set(0, 0.28, 0.8)
+      this.camPosTarget.set(0, 5.1, 7.4)
+      this.camLookTarget.set(0, 0.28, 0.65)
+    } else {
+      this.camPosTarget.set(0, 4.9, 8.2)
+      this.camLookTarget.set(0, 1.05, 0.45)
     }
   }
 
@@ -918,24 +1028,31 @@ export class StageController {
     }
     for (const item of garnishes) {
       let m = this.garnishMeshes.get(item.uid)
+      const isTable = item.placement === 'table'
+      const targetY = isTable ? 0.01 : this.builtDish.surfaceY + 0.02
       if (!m) {
         m = buildIngredient(item.garnishId)
         m.userData.garnishUid = item.uid
         m.userData.baseScale = item.scale
+        m.userData.placement = item.placement || 'dish'
         this.activeGroup.add(m)
         this.garnishMeshes.set(item.uid, m)
         this.garnishBiteState.set(item.uid, 0)
-        this.spawnBurst(new THREE.Vector3(item.x, this.builtDish.surfaceY + 0.12, item.z), '#ffffff', 4)
+        this.spawnBurst(new THREE.Vector3(item.x, targetY + 0.14, item.z), '#ffffff', 5)
+        this.impulseSpring(m, -4.6, 220, 11, item.scale)
       }
       const bState = this.garnishBiteState.get(item.uid) || 0
       if (bState >= 2) {
         m.visible = false
         continue
       }
-      m.position.set(item.x, this.builtDish.surfaceY + 0.02, item.z)
+      m.position.set(item.x, targetY, item.z)
       m.rotation.y = item.rotY
       const nibble = bState === 1 ? 0.62 : 1
-      m.scale.setScalar(item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.12 : 1))
+      const targetSc = item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.1 : 1)
+      const sp = this.springs.get(m)
+      if (sp) sp.baseScale = targetSc
+      else m.scale.setScalar(targetSc)
     }
   }
 
@@ -983,9 +1100,10 @@ export class StageController {
       this.activeGroup.add(c)
     }
 
-    // Nearby garnishes get visibly bitten then disappear cleanly!
+    // Nearby dish toppings get visibly bitten then disappear cleanly (table drinks/accessories stay!)
     const isFinal = this.bitesTaken >= total
     for (const [uid, gMesh] of this.garnishMeshes.entries()) {
+      if (gMesh.userData.placement === 'table') continue
       const state = this.garnishBiteState.get(uid) || 0
       if (state >= 2) continue
       const dist = Math.hypot(gMesh.position.x - worldPos.x, gMesh.position.z - worldPos.z)
@@ -1005,6 +1123,7 @@ export class StageController {
         }
       }
     }
+    this.impulseSpring(this.builtDish.group, -3.4, 210, 10, 1.0)
 
     if (this.builtDish.liquidMesh) {
       this.builtDish.liquidMesh.position.y -= 0.08
@@ -1061,11 +1180,13 @@ export class StageController {
     sfx.chop(id.includes('pork') ? 'meat' : id === 'garlic' ? 'garlic' : 'veg')
 
     const pos = piece.position.clone()
-    piece.scale.set(0.48, 0.48, 0.48)
-    piece.position.x -= 0.14
+    piece.scale.set(0.52, 0.52, 0.52)
+    piece.position.x -= 0.17
     const clone = piece.clone()
-    clone.position.set(pos.x + 0.18, pos.y + 0.05, pos.z + 0.08)
+    clone.position.set(pos.x + 0.19, pos.y + 0.05, pos.z + 0.08)
     this.activeGroup.add(clone)
+    this.impulseSpring(piece, -4.2, 230, 11, 0.52)
+    this.impulseSpring(clone, -4.6, 230, 11, 0.52)
 
     this.spawnBurst(pos, '#f4ead6', 5)
     this.addTrauma(0.14)
@@ -1179,22 +1300,25 @@ export class StageController {
     const action = this.currentStep.action
 
     if (action === 'chop') {
+      // Hover-to-chop: NEVER snap knife to an ingredient — only chop the piece directly under the knife blade!
+      const bladeX = this.knifeObj ? this.knifeObj.position.x - 0.36 : this.lastHitPoint.x
+      const bladeZ = this.knifeObj ? this.knifeObj.position.z : this.lastHitPoint.z
       let best: THREE.Object3D | null = null
       let bestD = Infinity
       for (const c of this.chopTargets) {
         if (c.userData.chopped) continue
-        const d = Math.hypot(c.position.x - this.lastHitPoint.x, c.position.z - this.lastHitPoint.z)
-        if (d < bestD) {
+        const d = Math.hypot(c.position.x - bladeX, c.position.z - bladeZ)
+        if (d < 0.72 && d < bestD) {
           bestD = d
           best = c
         }
       }
       if (best) {
-        if (this.knifeObj) {
-          this.knifeObj.position.x = best.position.x + 0.4
-          this.knifeObj.position.z = best.position.z
-        }
         this.chopPiece(best)
+      } else {
+        // Swing on empty cutting board without teleporting
+        this.knifeSwing = 0.75
+        sfx.chop('veg')
       }
     } else if (action === 'fry') {
       // Tap a piece to flip & sear it!
@@ -1236,6 +1360,8 @@ export class StageController {
         if (obj) {
           this.isDragging = true
           this.dragTarget = obj
+          this.dragPrevPos.copy(obj.position)
+          this.dragVel.set(0, 0, 0)
           sfx.tap()
         }
       }
@@ -1327,30 +1453,60 @@ export class StageController {
     this.raycaster.ray.intersectPlane(this.dragPlane, this.lastHitPoint)
 
     if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.knifeObj && !this.stepCompleted) {
-      const tx = THREE.MathUtils.clamp(this.lastHitPoint.x + 0.4, -1.3, 1.8)
-      const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.9, 0.9)
-      this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, tx, 0.38)
-      this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, tz, 0.38)
+      const tx = THREE.MathUtils.clamp(this.lastHitPoint.x + 0.36, -1.5, 1.9)
+      const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.95, 0.95)
+      this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, tx, 0.5)
+      this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, tz, 0.5)
+      // Highlight the unchopped ingredient currently directly under the knife blade
+      const bladeX = this.knifeObj.position.x - 0.36
+      const bladeZ = this.knifeObj.position.z
+      let nearest: THREE.Object3D | null = null
+      let bestD = 0.72
+      for (const c of this.chopTargets) {
+        if (c.userData.chopped) continue
+        const d = Math.hypot(c.position.x - bladeX, c.position.z - bladeZ)
+        if (d < bestD) {
+          bestD = d
+          nearest = c
+        }
+      }
+      if (this.hoveredChopTarget && this.hoveredChopTarget !== nearest && !this.hoveredChopTarget.userData.chopped) {
+        this.hoveredChopTarget.scale.setScalar(1)
+        this.hoveredChopTarget.position.y = 0.25
+      }
+      this.hoveredChopTarget = nearest
+      if (nearest) {
+        nearest.scale.setScalar(1.09)
+        nearest.position.y = 0.3
+      }
       return
     }
 
     if (!this.isDragging) return
 
     if (this.mode === 'plate' && this.dragTarget && this.builtDish) {
-      const r = this.builtDish.maxRadius
+      const isTable = this.dragTarget.userData.placement === 'table'
+      const maxR = isTable ? 2.95 : this.builtDish.maxRadius
+      const minTableR = 1.65
       let x = this.lastHitPoint.x
       let z = this.lastHitPoint.z
       const dist = Math.hypot(x, z)
-      if (dist > r) {
-        x = (x / dist) * r
-        z = (z / dist) * r
+      if (dist > maxR) {
+        x = (x / dist) * maxR
+        z = (z / dist) * maxR
+      } else if (isTable && dist < minTableR) {
+        const ang = dist > 0.001 ? Math.atan2(z, x) : 0.4
+        x = Math.cos(ang) * minTableR
+        z = Math.sin(ang) * minTableR
       }
-      this.dragTarget.position.set(x, this.builtDish.surfaceY + 0.08, z)
-      // Prevent dragged garnish from merging into other plated garnishes
+      const targetY = isTable ? 0.06 : this.builtDish.surfaceY + 0.08
+      this.dragTarget.position.set(x, targetY, z)
+      // Prevent dragged item from merging into same-layer plated items
       const dragUid = this.dragTarget.userData.garnishUid as string
-      const minSep = 0.42
+      const minSep = isTable ? 0.68 : 0.42
       for (const [uid, other] of this.garnishMeshes.entries()) {
         if (uid === dragUid || !other.visible) continue
+        if ((other.userData.placement === 'table') !== isTable) continue
         const dx = this.dragTarget.position.x - other.position.x
         const dz = this.dragTarget.position.z - other.position.z
         const d = Math.hypot(dx, dz)
@@ -1362,9 +1518,9 @@ export class StageController {
         }
       }
       const clampedDist = Math.hypot(this.dragTarget.position.x, this.dragTarget.position.z)
-      if (clampedDist > r) {
-        this.dragTarget.position.x = (this.dragTarget.position.x / clampedDist) * r
-        this.dragTarget.position.z = (this.dragTarget.position.z / clampedDist) * r
+      if (clampedDist > maxR) {
+        this.dragTarget.position.x = (this.dragTarget.position.x / clampedDist) * maxR
+        this.dragTarget.position.z = (this.dragTarget.position.z / clampedDist) * maxR
       }
       this.callbacks.onGarnishMove?.(dragUid, this.dragTarget.position.x, this.dragTarget.position.z)
       return
@@ -1393,11 +1549,16 @@ export class StageController {
       }
     } else if (action === 'drop' && this.dragTarget) {
       const isGlass = this.currentStep.config.vessel === 'glass'
-      this.dragTarget.position.set(
-        THREE.MathUtils.clamp(this.lastHitPoint.x, -2.3, 2.3),
-        isGlass ? 2.35 : 1.35,
-        THREE.MathUtils.clamp(this.lastHitPoint.z, -1.2, 2.0),
+      const nextX = THREE.MathUtils.clamp(this.lastHitPoint.x, -2.3, 2.3)
+      const nextY = isGlass ? 2.35 : 1.48
+      const nextZ = THREE.MathUtils.clamp(this.lastHitPoint.z, -1.2, 2.0)
+      this.dragVel.set(
+        THREE.MathUtils.clamp((nextX - this.dragPrevPos.x) * 26, -4.5, 4.5),
+        0,
+        THREE.MathUtils.clamp((nextZ - this.dragPrevPos.z) * 26, -4.5, 4.5),
       )
+      this.dragPrevPos.set(nextX, nextY, nextZ)
+      this.dragTarget.position.set(nextX, nextY, nextZ)
     } else if ((action === 'stir' || action === 'whisk' || action === 'skim') && this.stirTool) {
       this.moveStirToolTo(this.lastHitPoint.x, this.lastHitPoint.z)
       if (action !== 'skim') {
@@ -1518,30 +1679,41 @@ export class StageController {
     sfx.loop('whisk').level(0)
     sfx.loop('scrape').level(0)
 
-    if (this.mode === 'cook' && this.currentStep?.action === 'drop' && this.dragTarget) {
+    if (this.mode === 'plate' && this.dragTarget) {
+      this.impulseSpring(this.dragTarget, -3.5, 220, 12, (this.dragTarget.userData.baseScale as number) || 1)
+    }
+
+    if (this.mode === 'cook' && this.currentStep?.action === 'drop' && this.dragTarget && this.vessel) {
       const idx = this.dragTarget.userData.dropIndex as number
       const dp = this.dropPieces[idx]
       if (dp && !dp.dropped) {
-        const dist = Math.hypot(
-          this.dragTarget.position.x - this.dropTargetPos.x,
-          this.dragTarget.position.z - this.dropTargetPos.z,
-        )
-        if (dist < 1.35) {
+        const vx = this.vessel.group.position.x
+        const vz = this.vessel.group.position.z
+        const dist = Math.hypot(this.dragTarget.position.x - vx, this.dragTarget.position.z - vz)
+        const catchR = this.vessel.innerRadius + 0.68
+        if (dist < catchR) {
           dp.dropped = true
-          // Space landed ingredients cleanly around pot/glass without overlapping
-          const droppedCount = this.dropPieces.filter((p) => p.dropped).length - 1
-          const ang = droppedCount * 1.9 + 0.4
-          const rad = droppedCount === 0 ? 0.12 : 0.48
-          dp.animatingTo = this.dropTargetPos
-            .clone()
-            .add(new THREE.Vector3(Math.cos(ang) * rad, 0, Math.sin(ang) * rad))
-          dp.animT = 0
-          if (this.currentStep.config.liquid) sfx.splash(0.9)
-          else sfx.thud(0.85)
-          this.spawnBurst(this.dropTargetPos, this.currentStep.config.liquid || '#f4ece0', 5)
+          dp.falling = true
+          dp.landed = false
+          dp.splashed = false
+          // Inherit player's drag direction — NEVER snap to a predetermined spot!
+          dp.vel.set(this.dragVel.x * 0.36, -0.6, this.dragVel.z * 0.36)
+          // For dry glass (e.g. Halo-Halo step 1), stack neatly from the very bottom upward
+          const landedCount = this.dropPieces.filter((p) => p.dropped && p !== dp).length
+          if (this.currentStep.config.onTop) {
+            dp.restY = this.vessel.topY + 0.06
+          } else if (!this.currentStep.config.liquid) {
+            dp.restY = this.vessel.baseY + 0.04 + landedCount * 0.13
+          } else {
+            dp.restY = this.vessel.baseY + 0.06
+          }
           this.stepProgress++
           this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
-          if (this.stepProgress >= this.stepTarget) this.completeStep()
+          if (this.stepProgress >= this.stepTarget) {
+            setTimeout(() => {
+              if (!this.disposed) this.completeStep()
+            }, 340)
+          }
         } else {
           dp.animatingTo = dp.home.clone()
           dp.animT = 0
@@ -1550,6 +1722,8 @@ export class StageController {
     }
     this.isDragging = false
     this.dragTarget = null
+    this.pourLockedActive = false
+    this.packetLockedActive = false
     if (this.pourStream) this.pourStream.visible = false
     if (this.pourRipple) this.pourRipple.visible = false
   }
@@ -1617,20 +1791,27 @@ export class StageController {
       }
     }
 
-    // Accurate pouring from bottle/can/jar/bowl `mouth`!
+    // Forgiving, consistent pouring from bottle/can/jar/bowl `mouth` with hysteresis!
     if (this.currentStep?.action === 'pour' && this.pourStream && !this.stepCompleted) {
       const active = this.pourContainers[this.activePourIdx]
       if (active) {
         const b = active.group
-        const potX = 0
-        const potZ = 0.2
+        const potX = this.vessel ? this.vessel.group.position.x : 0
+        const potZ = this.vessel ? this.vessel.group.position.z : 0.2
+        const innerR = this.vessel ? this.vessel.innerRadius : 1.05
         const dist = Math.hypot(b.position.x - potX, b.position.z - potZ)
-        const shouldPour = this.isDragging && this.dragTarget === b && dist < 1.35
-        const tiltDir = b.position.x > 0.2 ? 1.48 : -1.48
-        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, shouldPour ? tiltDir : 0, 0.18)
+        if (this.isDragging && this.dragTarget === b) {
+          if (!this.pourLockedActive && dist < innerR + 1.18) this.pourLockedActive = true
+          else if (this.pourLockedActive && dist > innerR + 1.65) this.pourLockedActive = false
+        } else {
+          this.pourLockedActive = false
+        }
+        const shouldPour = this.pourLockedActive
+        const tiltDir = b.position.x >= potX ? 1.42 : -1.42
+        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, shouldPour ? tiltDir : 0, 0.22)
         b.updateMatrixWorld(true)
 
-        if (shouldPour && Math.abs(b.rotation.z) > 0.92) {
+        if (shouldPour && Math.abs(b.rotation.z) > 0.58) {
           active.mouth.getWorldPosition(this.pourMouthWorld)
           const totalDone = (this.activePourIdx + this.pourProgress) / this.pourContainers.length
           const liquidY =
@@ -1708,10 +1889,16 @@ export class StageController {
         }
       } else if (this.packetTorn) {
         const dist = Math.hypot(p.position.x, p.position.z - 0.22)
-        const shouldPour = this.isDragging && dist < 1.35
-        p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, shouldPour ? -1.9 : 0, 0.16)
+        if (this.isDragging) {
+          if (!this.packetLockedActive && dist < 1.95) this.packetLockedActive = true
+          else if (this.packetLockedActive && dist > 2.45) this.packetLockedActive = false
+        } else {
+          this.packetLockedActive = false
+        }
+        const shouldPour = this.packetLockedActive
+        p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, shouldPour ? -1.85 : 0, 0.2)
         p.updateMatrixWorld(true)
-        if (shouldPour && p.rotation.z < -1.15) {
+        if (shouldPour && p.rotation.z < -0.78) {
           this.builtPacket.mouth.getWorldPosition(this.packetMouthWorld)
           sfx.loop('powder').level(0.58)
           this.powderTimer -= dt
@@ -1750,22 +1937,20 @@ export class StageController {
       }
     }
 
-    for (const dp of this.dropPieces) {
-      if (dp.animatingTo) {
-        dp.animT = Math.min(1, dp.animT + dt * 3.8)
-        dp.obj.position.lerp(dp.animatingTo, 0.22)
-        if (dp.animT >= 1) dp.animatingTo = undefined
-      }
+    // Fixed-timestep (60 Hz) physics: directional gravity drops, sink/float buoyancy, wall bounce, & jiggle springs!
+    const FIXED_DT = 1 / 60
+    this.physicsAccum = Math.min(0.1, this.physicsAccum + dt)
+    while (this.physicsAccum >= FIXED_DT) {
+      this.physicsAccum -= FIXED_DT
+      this.stepFixedPhysics(FIXED_DT, t)
     }
-    const settledDrops = this.dropPieces.filter((p) => p.dropped && !p.animatingTo)
-    if (settledDrops.length > 1 && this.vessel) {
-      this.resolveXZCollisions(
-        settledDrops.map((p) => ({ obj: p.obj, r: 0.28 })),
-        Math.max(0.45, this.vessel.innerRadius * 0.72),
-        this.dropTargetPos.x,
-        this.dropTargetPos.z,
-        2,
-      )
+
+    // Gentle bobbing for unskimmed Bulalo foam puffs
+    for (const puff of this.skimFoams) {
+      if (puff.userData.skimmed) continue
+      const baseY = (puff.userData.baseY as number) || 0.85
+      const ph = (puff.userData.phase as number) || 0
+      puff.position.y = baseY + Math.sin(t * 2.8 + ph) * 0.018
     }
 
     if (this.stirTool && (this.currentStep?.action === 'stir' || this.currentStep?.action === 'whisk' || this.currentStep?.action === 'skim')) {
@@ -1800,17 +1985,14 @@ export class StageController {
           if (this.flipProgress >= 0.99) {
             cap.visible = false
             this.flipAnimating = false
-            this.wobbleTime = 1.4
+            this.wobbleTime = 2.2
+            this.impulseSpring(this.flipGroup, -5.2, 115, 5.2, 1.0)
             this.completeStep()
           }
         }
       }
       if (this.wobbleTime > 0) {
         this.wobbleTime = Math.max(0, this.wobbleTime - dt)
-        const w = Math.sin(this.wobbleTime * 16) * 0.08 * (this.wobbleTime / 1.4)
-        this.flipGroup.scale.set(1 + w, 1 - w * 1.2, 1 + w)
-      } else {
-        this.flipGroup.scale.set(1, 1, 1)
       }
     }
 
@@ -1852,6 +2034,135 @@ export class StageController {
     }
 
     this.renderer.render(this.scene, this.camera)
+  }
+
+  /** Fixed 60 Hz physics integrator: directional gravity, wall collisions, sink vs. float buoyancy, & squash-stretch springs. */
+  private stepFixedPhysics(dt: number, elapsed: number) {
+    // 1. Damped harmonic jiggle/bounce springs (volume-preserving squash & stretch)
+    for (const [obj, sp] of this.springs.entries()) {
+      const accel = -sp.k * sp.y - sp.d * sp.v
+      sp.v += accel * dt
+      sp.y += sp.v * dt
+      const sy = THREE.MathUtils.clamp(1 + sp.y, 0.72, 1.34)
+      const sxz = 1 / Math.sqrt(sy)
+      obj.scale.set(sp.baseScale * sxz, sp.baseScale * sy, sp.baseScale * sxz)
+      if (Math.abs(sp.y) < 0.0015 && Math.abs(sp.v) < 0.008) {
+        obj.scale.setScalar(sp.baseScale)
+        this.springs.delete(obj)
+      }
+    }
+
+    // 2. Dropped ingredient gravity, directional trajectory, vessel wall reflection, & sink/float buoyancy!
+    if (this.vessel && this.dropPieces.length > 0) {
+      const vx = this.vessel.group.position.x
+      const vz = this.vessel.group.position.z
+      const hasLiquid = Boolean(this.currentStep?.config.liquid)
+      const isOnTop = Boolean(this.currentStep?.config.onTop)
+      const liquidLevel = this.currentStep?.config.level ?? 0.55
+      const liquidY = this.vessel.baseY + (this.vessel.topY - this.vessel.baseY) * liquidLevel
+      const wallR = Math.max(0.32, this.vessel.innerRadius - 0.2)
+
+      for (const dp of this.dropPieces) {
+        if (dp.animatingTo) {
+          dp.animT = Math.min(1, dp.animT + dt * 5.2)
+          dp.obj.position.lerp(dp.animatingTo, 0.25)
+          if (dp.animT >= 1) dp.animatingTo = undefined
+          continue
+        }
+        if (!dp.dropped) continue
+
+        if (dp.falling || (hasLiquid && !isOnTop)) {
+          const inLiquid = hasLiquid && !isOnTop && dp.obj.position.y <= liquidY + 0.04
+
+          if (inLiquid && !dp.splashed) {
+            dp.splashed = true
+            sfx.splash(0.92)
+            this.spawnBurst(
+              new THREE.Vector3(dp.obj.position.x, liquidY + 0.02, dp.obj.position.z),
+              this.currentStep?.config.liquid || '#f4ece0',
+              6,
+            )
+            dp.vel.multiplyScalar(0.38)
+            this.impulseSpring(dp.obj, -3.4, 180, 9.5)
+          }
+
+          if (inLiquid) {
+            if (dp.floats) {
+              // Buoyant ingredient (leaves, chili, bay leaf, okra, etc.): floats & bobs at liquid surface!
+              const targetY = liquidY - 0.025 + Math.sin(elapsed * 2.7 + dp.bobPhase) * 0.024
+              const buoyancyForce = (targetY - dp.obj.position.y) * 28
+              dp.vel.y += buoyancyForce * dt
+              dp.vel.y *= 0.86
+              dp.vel.x *= 0.9
+              dp.vel.z *= 0.9
+              dp.obj.rotation.z = Math.sin(elapsed * 2.1 + dp.bobPhase) * 0.08
+              dp.landed = true
+              dp.falling = false
+            } else {
+              // Dense ingredient (meat, bone, tomato, radish, corn, egg, etc.): sinks smoothly to pot floor!
+              dp.vel.y -= 5.4 * dt
+              dp.vel.multiplyScalar(0.93)
+            }
+          } else {
+            // Free fall in air along player's release direction
+            dp.vel.y -= 15.5 * dt
+            dp.vel.x *= 0.985
+            dp.vel.z *= 0.985
+          }
+
+          dp.obj.position.addScaledVector(dp.vel, dt)
+
+          // Keep smoothly inside the vessel's inner cylindrical wall with gentle bounce
+          const rx = dp.obj.position.x - vx
+          const rz = dp.obj.position.z - vz
+          const rDist = Math.hypot(rx, rz)
+          if (rDist > wallR && rDist > 0.001) {
+            const nx = rx / rDist
+            const nz = rz / rDist
+            dp.obj.position.x = vx + nx * wallR
+            dp.obj.position.z = vz + nz * wallR
+            const dot = dp.vel.x * nx + dp.vel.z * nz
+            if (dot > 0) {
+              dp.vel.x -= 1.35 * dot * nx
+              dp.vel.z -= 1.35 * dot * nz
+            }
+          }
+
+          // Floor / bottom impact (dry Halo-Halo glass falls all the way to the bottom!)
+          if (dp.obj.position.y <= dp.restY) {
+            dp.obj.position.y = dp.restY
+            if (!dp.landed) {
+              dp.landed = true
+              if (!hasLiquid || isOnTop) {
+                sfx.thud(0.85)
+                this.spawnBurst(dp.obj.position.clone(), '#f6efe4', 4)
+              }
+              this.impulseSpring(dp.obj, -4.4, 210, 10)
+            }
+            if (Math.abs(dp.vel.y) > 0.75) {
+              dp.vel.y = -dp.vel.y * 0.26
+            } else {
+              dp.vel.y = 0
+              dp.falling = false
+            }
+            dp.vel.x *= 0.72
+            dp.vel.z *= 0.72
+          }
+        }
+      }
+
+      // Separate dropped pieces cleanly on XZ so no two 3D models ever merge!
+      const activeDrops = this.dropPieces.filter((p) => p.dropped && !p.animatingTo)
+      if (activeDrops.length > 1) {
+        this.resolveXZCollisions(
+          activeDrops.map((p) => ({ obj: p.obj, r: 0.25 })),
+          wallR,
+          vx,
+          vz,
+          2,
+        )
+      }
+    }
   }
 
   public dispose() {

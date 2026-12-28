@@ -261,6 +261,108 @@ export const ToppingIcon: React.FC<{ id: IngredientId | string; size?: number }>
           <ellipse cx="18.5" cy="26" rx="3.4" ry="2.2" transform="rotate(-24 18.5 26)" fill="#f39aa0" opacity="0.8" />
         </svg>
       )
+    // ── Drinks ──
+    case 'iced-kape':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M27 8 L24 22" stroke="#d48d5d" strokeWidth="3" strokeLinecap="round" />
+          <path d="M14 16 L17 41 L31 41 L34 16 Z" fill="#f7efe3" stroke="#9ab5c5" strokeWidth="1.8" />
+          <path d="M15.5 23 L17.3 40 L30.7 40 L32.5 23 Z" fill="#9a623c" />
+          <rect x="18" y="18" width="5" height="5" rx="1.2" fill="#e5f2f9" />
+          <rect x="25" y="19" width="5" height="5" rx="1.2" fill="#e5f2f9" />
+        </svg>
+      )
+    case 'calamansi-juice':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M20 9 L23 22" stroke="#7ba3b8" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M15 17 L18 41 L30 41 L33 17 Z" fill="#fffdf6" stroke="#9ab5c5" strokeWidth="1.8" />
+          <path d="M16 21 L18.2 40 L29.8 40 L32 21 Z" fill="#efd756" />
+          <circle cx="33" cy="18" r="5" fill="#6ca13c" />
+          <circle cx="33" cy="18" r="3" fill="#f4df68" />
+        </svg>
+      )
+    case 'sago-gulaman':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M26 8 L24 20" stroke="#e8dfd2" strokeWidth="3.6" strokeLinecap="round" />
+          <path d="M14 16 L17 41 L31 41 L34 16 Z" fill="#965025" opacity="0.88" stroke="#9ab5c5" strokeWidth="1.8" />
+          <circle cx="20" cy="36" r="2.6" fill="#3a1c0e" />
+          <circle cx="26" cy="37" r="2.6" fill="#3a1c0e" />
+          <circle cx="23" cy="32" r="2.4" fill="#3a1c0e" />
+          <circle cx="28" cy="32" r="2.4" fill="#3a1c0e" />
+        </svg>
+      )
+    case 'tsokolate':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M34 22 C40 22, 40 34, 34 34" fill="none" stroke="#f2e3c8" strokeWidth="4" strokeLinecap="round" />
+          <rect x="11" y="18" width="24" height="22" rx="6" fill="#f7ecd6" stroke="#d9c6a8" strokeWidth="1.6" />
+          <ellipse cx="23" cy="19" rx="11" ry="4" fill="#5b321d" />
+          <ellipse cx="23" cy="18" rx="6.5" ry="2.6" fill="#f6e7d4" />
+        </svg>
+      )
+    case 'buko-juice':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M26 7 L24 19" stroke="#d8a666" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="24" cy="29" r="13.5" fill="#72a84b" />
+          <ellipse cx="24" cy="18" rx="9" ry="4" fill="#faf6ed" />
+          <ellipse cx="24" cy="18" rx="4.5" ry="2" fill="#e2eef4" />
+        </svg>
+      )
+    // ── Cozy Table Accessories ──
+    case 'potted-plant':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M16 26 L19 41 L29 41 L32 26 Z" fill="#cf7c4e" />
+          <rect x="14" y="23" width="20" height="4.5" rx="2" fill="#dc8c5e" />
+          <ellipse cx="18" cy="17" rx="5.5" ry="9" transform="rotate(-25 18 17)" fill="#5b9a54" />
+          <ellipse cx="30" cy="17" rx="5.5" ry="9" transform="rotate(25 30 17)" fill="#6cb064" />
+          <ellipse cx="24" cy="14" rx="5" ry="9" fill="#4f8c49" />
+        </svg>
+      )
+    case 'scented-candle':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M24 8 C28 14, 28 18, 24 20 C20 18, 20 14, 24 8 Z" fill="#ffb84d" />
+          <rect x="14" y="22" width="20" height="19" rx="5" fill="#f6eee3" stroke="#d8cab8" strokeWidth="1.6" />
+          <ellipse cx="24" cy="23" rx="9" ry="3" fill="#fffaf0" />
+        </svg>
+      )
+    case 'mini-vase':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <path d="M24 24 L25 14" stroke="#568e4c" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="25" cy="12" r="5" fill="#ffffff" stroke="#e2e8ec" strokeWidth="1.2" />
+          <circle cx="25" cy="12" r="2.2" fill="#f4c44e" />
+          <path d="M20 22 L28 22 L31 32 C32 37, 29 41, 24 41 C19 41, 16 37, 17 32 Z" fill="#9ab5c5" />
+        </svg>
+      )
+    case 'cutlery-set':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="10" y="31" width="28" height="5" rx="2.5" fill="#8ba8ba" />
+          <ellipse cx="18" cy="14" rx="4.5" ry="6.5" fill="#cfd6dc" />
+          <rect x="16.5" y="20" width="3" height="20" rx="1.5" fill="#cfd6dc" />
+          <rect x="28.5" y="18" width="3" height="22" rx="1.5" fill="#cfd6dc" />
+          <path d="M26 10 V19 M30 10 V19 M34 10 V19 M26 18 H34" stroke="#cfd6dc" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      )
+    case 'linen-napkin':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <rect x="12" y="10" width="24" height="28" rx="4" fill="#f8f2e7" stroke="#dfd3c3" strokeWidth="1.6" />
+          <rect x="11" y="21" width="26" height="6" rx="2" fill="#d48d5d" />
+        </svg>
+      )
+    case 'ceramic-coaster':
+      return (
+        <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+          <circle cx="24" cy="24" r="15" fill="#e4ccb0" stroke="#c9a882" strokeWidth="1.8" />
+          <circle cx="24" cy="24" r="10.5" fill="none" stroke="#8ba8ba" strokeWidth="2.2" />
+        </svg>
+      )
     default:
       return (
         <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">

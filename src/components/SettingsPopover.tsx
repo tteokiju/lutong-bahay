@@ -1,12 +1,14 @@
-import React from 'react'
-import { Volume2, VolumeX, Sparkles, X, LogIn, LogOut, User } from 'lucide-react'
+import React, { useState } from 'react'
+import { Volume2, VolumeX, Sparkles, X, LogIn, LogOut, User, Check } from 'lucide-react'
 import type { AppSettings, UserAccount } from '../types'
-import { backend } from '../lib/backend'
+import { backend, sanitizeUsername } from '../lib/backend'
+import { sfx } from '../audio/soundEngine'
 
 interface SettingsPopoverProps {
   settings: AppSettings
   user: UserAccount | null
   onChange: (next: AppSettings) => void
+  onUpdateUser: (next: UserAccount) => void
   onSignIn: () => void
   onSignOut: () => void
   onClose: () => void
@@ -16,10 +18,34 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   settings,
   user,
   onChange,
+  onUpdateUser,
   onSignIn,
   onSignOut,
   onClose,
 }) => {
+  const [editingUsername, setEditingUsername] = useState(false)
+  const [draftUsername, setDraftUsername] = useState(user?.username || '')
+  const [savingUser, setSavingUser] = useState(false)
+  const [userErr, setUserErr] = useState('')
+
+  const saveUsername = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!user) return
+    setUserErr('')
+    setSavingUser(true)
+    const res = await backend.updateUsername(user, draftUsername)
+    setSavingUser(false)
+    if (res.error) {
+      setUserErr(res.error)
+      return
+    }
+    if (res.user) {
+      sfx.tok()
+      onUpdateUser(res.user)
+      setEditingUsername(false)
+    }
+  }
+
   return (
     <div className="settings-backdrop" onClick={onClose}>
       <div className="settings-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -30,22 +56,57 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           </button>
         </div>
 
-        <div className="settings-account">
-          <div className="settings-account-info">
-            <User size={16} />
-            <div>
-              <strong>{user ? user.name : 'Guest'}</strong>
-              <span>{user ? user.email : 'Playing freely'}</span>
+        <div className="settings-account-wrap">
+          <div className="settings-account">
+            <div className="settings-account-info">
+              <User size={16} />
+              <div>
+                <strong>{user ? `@${user.username}` : 'Guest'}</strong>
+                <span>{user ? user.email : 'Playing freely'}</span>
+              </div>
             </div>
+            {user ? (
+              <button className="soft-pill-btn compact" onClick={onSignOut}>
+                <LogOut size={14} /> Sign out
+              </button>
+            ) : (
+              <button className="soft-pill-btn compact" onClick={onSignIn}>
+                <LogIn size={14} /> Sign in
+              </button>
+            )}
           </div>
-          {user ? (
-            <button className="soft-pill-btn compact" onClick={onSignOut}>
-              <LogOut size={14} /> Sign out
+
+          {user && !editingUsername && (
+            <button
+              type="button"
+              className="username-edit-link"
+              onClick={() => {
+                sfx.tap()
+                setDraftUsername(user.username)
+                setUserErr('')
+                setEditingUsername(true)
+              }}
+            >
+              Change username
             </button>
-          ) : (
-            <button className="soft-pill-btn compact" onClick={onSignIn}>
-              <LogIn size={14} /> Sign in
-            </button>
+          )}
+
+          {user && editingUsername && (
+            <form className="username-edit-form" onSubmit={saveUsername}>
+              <input
+                type="text"
+                value={draftUsername}
+                onChange={(e) => setDraftUsername(sanitizeUsername(e.target.value))}
+                placeholder="new_username"
+                minLength={2}
+                maxLength={24}
+                required
+              />
+              <button type="submit" className="soft-pill-btn compact" disabled={savingUser}>
+                <Check size={14} /> Save
+              </button>
+              {userErr && <p className="auth-error">{userErr}</p>}
+            </form>
           )}
         </div>
 

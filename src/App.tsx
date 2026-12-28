@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Music, VolumeX } from 'lucide-react'
+import { Music, RefreshCw, VolumeX } from 'lucide-react'
 import { sfx } from './audio/soundEngine'
 import { AuthModal } from './components/AuthModal'
 import { BrandLogo } from './components/BrandLogo'
@@ -13,8 +13,8 @@ import { ReceiptHeader } from './components/ReceiptHeader'
 import { RecipientView } from './components/RecipientView'
 import { SettingsPopover } from './components/SettingsPopover'
 import { ShareModal } from './components/ShareModal'
-import { DEFAULT_LETTER_SUGGESTIONS, DISHES } from './data/recipes'
-import { backend } from './lib/backend'
+import { DEFAULT_LETTER_SUGGESTIONS, DISHES, DISH_LIST } from './data/recipes'
+import { backend, getClientId } from './lib/backend'
 import { StageController } from './three/stageController'
 import type {
   AppMode,
@@ -24,9 +24,10 @@ import type {
   DoodleStroke,
   FridgeEntry,
   FridgeMagnet,
+  GarnishDef,
   GiftPayload,
-  IngredientId,
   PlacedGarnish,
+  PlateStyleId,
   UserAccount,
 } from './types'
 import { clearGiftHash, decodeGiftFromHash, encodeGiftLink } from './utils/share'
@@ -38,6 +39,15 @@ import {
   saveMagnets,
   saveSettings,
 } from './utils/storage'
+
+function pickRandomFourDishes(prev: DishId[]): DishId[] {
+  const all = DISH_LIST.map((d) => d.id)
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const shuffled = [...all].sort(() => Math.random() - 0.5).slice(0, 4)
+    if (shuffled.some((id) => !prev.includes(id))) return shuffled
+  }
+  return all.slice(0, 4)
+}
 
 export default function App() {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -52,6 +62,7 @@ export default function App() {
   const [corkboardNotes, setCorkboardNotes] = useState<CorkboardNote[]>([])
   const [magnets, setMagnets] = useState<FridgeMagnet[]>(() => loadMagnets())
   const [chalk, setChalk] = useState<DoodleStroke[]>(() => loadFridgeChalk())
+  const [counterDishes, setCounterDishes] = useState<DishId[]>(['adobo', 'bulalo', 'leche-flan', 'halo-halo'])
 
   const [mode, setMode] = useState<AppMode>('hub')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -62,6 +73,7 @@ export default function App() {
 
   const [dishId, setDishId] = useState<DishId>('adobo')
   const [variantId, setVariantId] = useState<string>('classic')
+  const [plateStyle, setPlateStyle] = useState<PlateStyleId>('speckled-blue')
   const [stepIndex, setStepIndex] = useState(0)
   const [stepProgress, setStepProgress] = useState(0)
   const [stepTarget, setStepTarget] = useState(1)
@@ -81,6 +93,9 @@ export default function App() {
   const [pinnedCurrentNote, setPinnedCurrentNote] = useState(false)
 
   const [activeGift, setActiveGift] = useState<GiftPayload | null>(null)
+  const [isRecipientPreview, setIsRecipientPreview] = useState(false)
+  const [isFromOwnFridge, setIsFromOwnFridge] = useState(false)
+  const [giftBlockedReason, setGiftBlockedReason] = useState<'eaten' | 'self' | null>(null)
   const [envelopeOpened, setEnvelopeOpened] = useState(false)
   const [bitesTaken, setBitesTaken] = useState(0)
 
@@ -91,12 +106,50 @@ export default function App() {
   dishIdRef.current = dishId
   const variantIdRef = useRef(variantId)
   variantIdRef.current = variantId
+  const plateStyleRef = useRef(plateStyle)
+  plateStyleRef.current = plateStyle
   const stepIndexRef = useRef(stepIndex)
   stepIndexRef.current = stepIndex
+  const activeGiftRef = useRef(activeGift)
+  activeGiftRef.current = activeGift
+  const isPreviewRef = useRef(isRecipientPreview)
+  isPreviewRef.current = isRecipientPreview
+  const isFromOwnFridgeRef = useRef(isFromOwnFridge)
+  isFromOwnFridgeRef.current = isFromOwnFridge
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg)
     setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2600)
+  }, [])
+
+  // Validate a live #gift= link against Supabase (finished check + creator-lock check)
+  const validateIncomingGift = useCallback(async (gift: GiftPayload, currentUser: UserAccount | null) => {
+    const myClientId = getClientId()
+    const payloadCreatorUserId = gift.creatorUserId || null
+    const payloadCreatorClientId = gift.creatorClientId || ''
+
+    let status: { eaten: boolean; creatorUserId: string | null; creatorClientId: string } | null = null
+    if (gift.shareId) {
+      status = await backend.getSharedDishStatus(gift.shareId)
+    }
+
+    if (status?.eaten) {
+      setGiftBlockedReason('eaten')
+      return
+    }
+
+    const creatorUid = status?.creatorUserId || payloadCreatorUserId
+    const creatorCid = status?.creatorClientId || payloadCreatorClientId
+    const isSameRegisteredUser = Boolean(creatorUid && currentUser?.id && currentUser.id === creatorUid)
+    const isSameGuestBrowser = Boolean(!currentUser && creatorCid && creatorCid === myClientId)
+    const isCreatorOnSameBrowser = Boolean(creatorUid && !currentUser && creatorCid && creatorCid === myClientId)
+
+    if (isSameRegisteredUser || isSameGuestBrowser || isCreatorOnSameBrowser) {
+      setGiftBlockedReason('self')
+      return
+    }
+
+    setGiftBlockedReason(null)
   }, [])
 
   // Load persistent session & sync user's Fridge + Corkboard
@@ -113,10 +166,14 @@ export default function App() {
         if (!active) return
         setFridgeEntries(f)
         setCorkboardNotes(c)
-        setSenderName((prev) => prev || u.name)
+        setSenderName((prev) => prev || u.username || u.name)
       } else {
         setFridgeEntries([])
         setCorkboardNotes([])
+      }
+      // Re-validate active link if opened via URL hash (not preview or fridge)
+      if (activeGiftRef.current && !isPreviewRef.current && !isFromOwnFridgeRef.current) {
+        void validateIncomingGift(activeGiftRef.current, u)
       }
     }
     backend.getCurrentUser().then(syncUser)
@@ -125,7 +182,7 @@ export default function App() {
       active = false
       unsub()
     }
-  }, [])
+  }, [validateIncomingGift])
 
   const requireAuth = useCallback(
     (reason: string, action: (u: UserAccount) => Promise<void> | void) => {
@@ -155,9 +212,11 @@ export default function App() {
       setStepProgress(0)
       stageRef.current?.showCookingStep(dishIdRef.current, variantIdRef.current, nextStep)
     } else {
+      const defaultPlate: PlateStyleId = dishIdRef.current === 'leche-flan' ? 'midnight-slate' : 'speckled-blue'
+      setPlateStyle(defaultPlate)
       setMode('plate')
       setSelectedGarnishUid(null)
-      stageRef.current?.showPlateMode(dishIdRef.current, variantIdRef.current, [])
+      stageRef.current?.showPlateMode(dishIdRef.current, variantIdRef.current, [], defaultPlate)
     }
   }, [])
 
@@ -165,6 +224,7 @@ export default function App() {
     setMenuOpen(false)
     setDishId(dId)
     setVariantId(vId)
+    setPlateStyle(dId === 'leche-flan' ? 'midnight-slate' : 'speckled-blue')
     setStepIndex(0)
     setGarnishes([])
     setSelectedGarnishUid(null)
@@ -174,6 +234,9 @@ export default function App() {
     setSavedCurrentToFridge(false)
     setPinnedCurrentNote(false)
     setActiveGift(null)
+    setIsRecipientPreview(false)
+    setIsFromOwnFridge(false)
+    setGiftBlockedReason(null)
     clearGiftHash()
 
     const firstStep = DISHES[dId].steps[0]
@@ -197,26 +260,36 @@ export default function App() {
       onGarnishMove: (uid, x, z) => {
         setGarnishes((prev) => prev.map((g) => (g.uid === uid ? { ...g, x, z } : g)))
       },
-      onEatBite: (taken) => setBitesTaken(taken),
+      onEatBite: (taken, total) => {
+        setBitesTaken(taken)
+        // Mark single-use eating link as permanently finished once the final bite is eaten!
+        const gift = activeGiftRef.current
+        if (taken >= total && gift?.shareId && !isPreviewRef.current && !isFromOwnFridgeRef.current) {
+          void backend.markSharedDishEaten(gift.shareId)
+        }
+      },
     })
     stageRef.current = controller
 
     const gift = decodeGiftFromHash()
     if (gift) {
       setActiveGift(gift)
+      setIsRecipientPreview(false)
+      setIsFromOwnFridge(false)
       setMode('recipient')
       setEnvelopeOpened(false)
       setBitesTaken(0)
       setSavedCurrentToFridge(false)
       setPinnedCurrentNote(false)
-      controller.showEatMode(gift.dishId, gift.variantId, gift.garnishes, 0)
+      controller.showEatMode(gift.dishId, gift.variantId, gift.garnishes, 0, gift.plateStyle)
+      backend.getCurrentUser().then((u) => validateIncomingGift(gift, u))
     }
 
     return () => {
       controller.dispose()
       stageRef.current = null
     }
-  }, [advanceStep, startDish])
+  }, [advanceStep, startDish, validateIncomingGift])
 
   useEffect(() => {
     if (mode === 'plate') stageRef.current?.syncGarnishes(garnishes)
@@ -234,7 +307,7 @@ export default function App() {
     })
   }, [selectedGarnishUid])
 
-  // Keyboard 'R' shortcut to rotate selected garnish during plating stage
+  // Keyboard 'R' shortcut to rotate selected garnish/drink/accessory during plating stage
   useEffect(() => {
     if (mode !== 'plate') return
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -249,6 +322,13 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mode, handleRotateSelected])
+
+  const handleRefreshCounter = () => {
+    sfx.clink()
+    const next = pickRandomFourDishes(counterDishes)
+    setCounterDishes(next)
+    stageRef.current?.refreshCounterDishes(next)
+  }
 
   const goBack = () => {
     sfx.tap()
@@ -270,32 +350,64 @@ export default function App() {
       stageRef.current?.showCookingStep(dishId, variantId, DISHES[dishId].steps[lastIdx])
     } else if (mode === 'letter') {
       setMode('plate')
-      stageRef.current?.showPlateMode(dishId, variantId, garnishes)
+      stageRef.current?.showPlateMode(dishId, variantId, garnishes, plateStyle)
+    } else if (mode === 'recipient' && isRecipientPreview && sharePayload) {
+      setIsRecipientPreview(false)
+      setActiveGift(null)
+      setMode('share')
+      stageRef.current?.showServePreview(sharePayload.dishId, sharePayload.variantId, sharePayload.garnishes, sharePayload.plateStyle)
     } else if (mode === 'share' || mode === 'recipient') {
       clearGiftHash()
       setActiveGift(null)
+      setIsRecipientPreview(false)
+      setIsFromOwnFridge(false)
+      setGiftBlockedReason(null)
       setMode('hub')
       stageRef.current?.showHub()
     }
   }
 
-  const handleAddGarnish = (garnishId: IngredientId) => {
-    const def = currentDish.garnishes.find((g) => g.id === garnishId)
-    if (!def) return
+  const handleAddGarnish = (def: GarnishDef) => {
     const uid = `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    const count = garnishes.length
-    const angle = count * 1.45 + 0.55
-    const rad = currentDish.id === 'halo-halo' ? 0.36 : currentDish.id === 'adobo' ? 0.92 : 0.64
+    const isTable = def.placement === 'table'
+    const sameLayerCount = garnishes.filter((g) => (g.placement === 'table') === isTable).length
+    let x = 0
+    let z = 0
+    if (isTable) {
+      // Place aesthetic drinks & cozy accessories naturally on the table around the right/back/side of the plate!
+      const tableSpots: Array<[number, number]> = [
+        [2.05, -0.75],
+        [2.15, 0.55],
+        [-1.85, -1.05],
+        [1.55, 1.35],
+        [0.4, -1.95],
+        [-1.9, 0.85],
+      ]
+      const spot = tableSpots[sameLayerCount % tableSpots.length]
+      x = spot[0]
+      z = spot[1]
+    } else {
+      const angle = sameLayerCount * 1.45 + 0.55
+      const rad = currentDish.id === 'halo-halo' ? 0.36 : currentDish.id === 'adobo' ? 0.92 : 0.64
+      x = Math.cos(angle) * rad
+      z = Math.sin(angle) * rad
+    }
     const next: PlacedGarnish = {
       uid,
-      garnishId,
-      x: Math.cos(angle) * rad,
-      z: Math.sin(angle) * rad,
-      rotY: Math.random() * Math.PI * 2,
+      garnishId: def.id,
+      x,
+      z,
+      rotY: isTable ? 0 : Math.random() * Math.PI * 2,
       scale: def.scale,
+      placement: def.placement || 'dish',
     }
     setGarnishes((prev) => [...prev, next])
     setSelectedGarnishUid(uid)
+  }
+
+  const handleChangePlateStyle = (style: PlateStyleId) => {
+    setPlateStyle(style)
+    stageRef.current?.updatePlateStyle(style, garnishes)
   }
 
   const handleRemoveSelected = () => {
@@ -312,8 +424,9 @@ export default function App() {
         v: 1,
         dishId,
         variantId,
+        plateStyle,
         garnishes,
-        senderName: senderName.trim() || u.name,
+        senderName: senderName.trim() || u.username || u.name,
         recipientName: '',
         letterText: DEFAULT_LETTER_SUGGESTIONS[dishId],
         doodle: [],
@@ -337,26 +450,32 @@ export default function App() {
   }
 
   const handleSealAndSend = () => {
+    const shareId = `lb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const clientId = getClientId()
     const payload: GiftPayload = {
       v: 1,
+      shareId,
+      creatorUserId: user?.id,
+      creatorClientId: clientId,
       dishId,
       variantId,
+      plateStyle,
       garnishes,
-      senderName: senderName.trim() || user?.name || 'A friend',
+      senderName: senderName.trim() || user?.username || user?.name || 'A friend',
       recipientName: recipientName.trim() || 'You',
       letterText: letterText.trim() || DEFAULT_LETTER_SUGGESTIONS[dishId],
       doodle,
       stampId,
       sentAt: new Date().toISOString(),
     }
+    void backend.registerSharedDish(shareId, user?.id || null, clientId)
     const url = encodeGiftLink(payload)
     setSharePayload(payload)
     setShareUrl(url)
     setSavedCurrentToFridge(false)
     setMode('share')
-    stageRef.current?.showServePreview(dishId, variantId, garnishes)
+    stageRef.current?.showServePreview(dishId, variantId, garnishes, plateStyle)
 
-    // If this dish was sent from the fridge's saved queue, remove the old draft entry
     if (activeSavedEntryId && user) {
       backend.deleteFridgeDish(user.id, activeSavedEntryId).then(setFridgeEntries)
       setActiveSavedEntryId(null)
@@ -386,12 +505,12 @@ export default function App() {
   }
 
   const handlePinNoteToCorkboard = (payload: GiftPayload) => {
-    requireAuth('Sign in to pin this note onto your kitchen corkboard.', async (u) => {
+    requireAuth('Sign in to pin this note onto your kitchen wall.', async (u) => {
       const note: CorkboardNote = {
         id: `note-${payload.sentAt}-${payload.dishId}`,
         dishId: payload.dishId,
         senderName: payload.senderName || 'A friend',
-        recipientName: payload.recipientName || u.name,
+        recipientName: payload.recipientName || u.username || u.name,
         letterText: payload.letterText,
         doodle: payload.doodle,
         stampId: payload.stampId,
@@ -400,35 +519,47 @@ export default function App() {
       const next = await backend.saveCorkboardNote(u.id, note)
       setCorkboardNotes(next)
       setPinnedCurrentNote(true)
-      showToast('Note pinned to corkboard')
+      showToast('Note pinned!')
     })
   }
 
   const handleOpenFridgeEntry = (entry: FridgeEntry) => {
     setFridgeOpen(false)
     setActiveGift(entry.payload)
+    setIsRecipientPreview(false)
+    setIsFromOwnFridge(true)
+    setGiftBlockedReason(null)
     setDishId(entry.payload.dishId)
     setVariantId(entry.payload.variantId)
+    if (entry.payload.plateStyle) setPlateStyle(entry.payload.plateStyle)
     setMode('recipient')
     setEnvelopeOpened(true)
     const startBites = entry.bitesTaken || 0
     setBitesTaken(startBites)
     setSavedCurrentToFridge(true)
     setPinnedCurrentNote(false)
-    stageRef.current?.showEatMode(entry.payload.dishId, entry.payload.variantId, entry.payload.garnishes, startBites)
+    stageRef.current?.showEatMode(
+      entry.payload.dishId,
+      entry.payload.variantId,
+      entry.payload.garnishes,
+      startBites,
+      entry.payload.plateStyle,
+    )
   }
 
   const handleSendSavedEntry = (entry: FridgeEntry) => {
     setFridgeOpen(false)
     setDishId(entry.payload.dishId)
     setVariantId(entry.payload.variantId)
+    const style = entry.payload.plateStyle || 'speckled-blue'
+    setPlateStyle(style)
     setGarnishes(entry.payload.garnishes)
     setLetterText(entry.payload.letterText || DEFAULT_LETTER_SUGGESTIONS[entry.payload.dishId])
     setStampId(entry.payload.stampId || 'sampaguita')
     setDoodle(entry.payload.doodle || [])
     setActiveSavedEntryId(entry.id)
     setMode('letter')
-    stageRef.current?.showServePreview(entry.payload.dishId, entry.payload.variantId, entry.payload.garnishes)
+    stageRef.current?.showServePreview(entry.payload.dishId, entry.payload.variantId, entry.payload.garnishes, style)
   }
 
   const handleSignOut = async () => {
@@ -480,9 +611,18 @@ export default function App() {
           </header>
 
           <footer className="hub-bottom">
-            <div className="hub-actions">
+            <div className="hub-actions-row">
               <button
-                className="cta-blue full"
+                className="soft-pill-btn refresh-counter-btn"
+                onClick={handleRefreshCounter}
+                title="Shuffle dishes on counter"
+                aria-label="Refresh counter dishes"
+              >
+                <RefreshCw size={16} />
+              </button>
+              <button
+                className="cta-blue"
+                style={{ flex: 1 }}
                 onClick={() => {
                   sfx.tap()
                   setMenuOpen(true)
@@ -523,20 +663,22 @@ export default function App() {
       {mode === 'plate' && (
         <>
           <div className="receipt-wrap">
-            <ReceiptHeader title={`Plate ${currentDish.name}`} instruction="Tap to add · Drag to move · R to rotate" />
+            <ReceiptHeader title={`Plate ${currentDish.name}`} instruction="Drag to arrange · R to rotate" />
           </div>
 
           <PlatingTray
             dish={currentDish}
             garnishes={garnishes}
+            plateStyle={plateStyle}
             selectedUid={selectedGarnishUid}
             onAddGarnish={handleAddGarnish}
+            onChangePlateStyle={handleChangePlateStyle}
             onRotateSelected={handleRotateSelected}
             onRemoveSelected={handleRemoveSelected}
             onSaveForLater={handleSavePlatedForLater}
             onDonePlating={() => {
               setMode('letter')
-              stageRef.current?.showServePreview(dishId, variantId, garnishes)
+              stageRef.current?.showServePreview(dishId, variantId, garnishes, plateStyle)
             }}
           />
         </>
@@ -573,12 +715,21 @@ export default function App() {
           savedToFridge={savedCurrentToFridge}
           onPreviewRecipient={() => {
             setActiveGift(sharePayload)
+            setIsRecipientPreview(true)
+            setIsFromOwnFridge(false)
+            setGiftBlockedReason(null)
             setEnvelopeOpened(false)
             setBitesTaken(0)
             setSavedCurrentToFridge(false)
             setPinnedCurrentNote(false)
             setMode('recipient')
-            stageRef.current?.showEatMode(sharePayload.dishId, sharePayload.variantId, sharePayload.garnishes, 0)
+            stageRef.current?.showEatMode(
+              sharePayload.dishId,
+              sharePayload.variantId,
+              sharePayload.garnishes,
+              0,
+              sharePayload.plateStyle,
+            )
           }}
           onSaveToFridge={() => handleSaveGiftToFridge(sharePayload, 'sent', 0)}
           onCookAnother={() => {
@@ -592,7 +743,7 @@ export default function App() {
 
       {mode === 'recipient' && activeGift && (
         <>
-          {envelopeOpened && (
+          {envelopeOpened && !giftBlockedReason && (
             <div className="receipt-wrap">
               <ReceiptHeader
                 title={bitesTaken >= currentDish.totalBites ? 'Ubos na.' : currentDish.name}
@@ -610,6 +761,8 @@ export default function App() {
             payload={activeGift}
             bitesTaken={bitesTaken}
             opened={envelopeOpened}
+            isPreview={isRecipientPreview}
+            blockedReason={giftBlockedReason}
             savedToFridge={savedCurrentToFridge}
             pinnedNote={pinnedCurrentNote}
             onOpenEnvelope={() => setEnvelopeOpened(true)}
@@ -617,8 +770,23 @@ export default function App() {
             onSaveToFridge={() => handleSaveGiftToFridge(activeGift, 'received', bitesTaken)}
             onPinNote={() => handlePinNoteToCorkboard(activeGift)}
             onBackToKitchen={() => {
+              if (isRecipientPreview && sharePayload) {
+                setIsRecipientPreview(false)
+                setActiveGift(null)
+                setMode('share')
+                stageRef.current?.showServePreview(
+                  sharePayload.dishId,
+                  sharePayload.variantId,
+                  sharePayload.garnishes,
+                  sharePayload.plateStyle,
+                )
+                return
+              }
               clearGiftHash()
               setActiveGift(null)
+              setIsRecipientPreview(false)
+              setIsFromOwnFridge(false)
+              setGiftBlockedReason(null)
               setMode('hub')
               stageRef.current?.showHub()
             }}
@@ -664,7 +832,7 @@ export default function App() {
           }}
           onRequestAuth={() => {
             setCorkboardOpen(false)
-            setAuthReason('Sign in to view and pin notes on your corkboard.')
+            setAuthReason('Sign in to view and pin notes here.')
           }}
           onClose={() => setCorkboardOpen(false)}
         />
@@ -675,9 +843,14 @@ export default function App() {
           settings={settings}
           user={user}
           onChange={setSettings}
+          onUpdateUser={(u) => {
+            setUser(u)
+            setSenderName(u.username)
+            showToast(`Username updated to @${u.username}`)
+          }}
           onSignIn={() => {
             setSettingsOpen(false)
-            setAuthReason('Sign in to save dishes in your ref and notes on your corkboard.')
+            setAuthReason('Sign in to save dishes in your ref and notes on your wall.')
           }}
           onSignOut={handleSignOut}
           onClose={() => setSettingsOpen(false)}
@@ -696,11 +869,11 @@ export default function App() {
             ])
             setFridgeEntries(f)
             setCorkboardNotes(c)
-            setSenderName((prev) => prev || u.name)
+            setSenderName((prev) => prev || u.username || u.name)
             const fn = pendingAuthActionRef.current
             pendingAuthActionRef.current = null
             if (fn) await fn(u)
-            else showToast(`Welcome, ${u.name}!`)
+            else showToast(`Welcome, @${u.username}!`)
           }}
           onClose={() => {
             setAuthReason(null)

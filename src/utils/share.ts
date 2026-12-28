@@ -24,9 +24,13 @@ export function decodeGiftFromHash(hash = window.location.hash): GiftPayload | n
     if (!parsed.dishId || !validDishIds.includes(parsed.dishId)) return null
     return {
       v: 1,
+      shareId: typeof parsed.shareId === 'string' ? parsed.shareId : undefined,
+      creatorUserId: typeof parsed.creatorUserId === 'string' ? parsed.creatorUserId : undefined,
+      creatorClientId: typeof parsed.creatorClientId === 'string' ? parsed.creatorClientId : undefined,
       dishId: parsed.dishId,
       variantId: parsed.variantId || DISHES[parsed.dishId].variants[0].id,
-      garnishes: Array.isArray(parsed.garnishes) ? parsed.garnishes.slice(0, 20) : [],
+      plateStyle: parsed.plateStyle,
+      garnishes: Array.isArray(parsed.garnishes) ? parsed.garnishes.slice(0, 24) : [],
       senderName: (parsed.senderName || 'A friend').slice(0, 32),
       recipientName: (parsed.recipientName || 'You').slice(0, 32),
       letterText: (parsed.letterText || '').slice(0, 500),

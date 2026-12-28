@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
-import { X } from 'lucide-react'
-import { backend } from '../lib/backend'
+import { MailCheck, X } from 'lucide-react'
+import { backend, sanitizeUsername } from '../lib/backend'
 import type { UserAccount } from '../types'
 import { sfx } from '../audio/soundEngine'
 
@@ -12,23 +12,31 @@ interface AuthModalProps {
 
 export const AuthModal: React.FC<AuthModalProps> = ({ reason, onSuccess, onClose }) => {
   const [tab, setTab] = useState<'signin' | 'signup'>('signin')
-  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    setNotice('')
     setBusy(true)
     const res =
       tab === 'signup'
-        ? await backend.signUp(email, password, name)
+        ? await backend.signUp(email, password, username)
         : await backend.signIn(email, password)
     setBusy(false)
     if (res.error) {
       setError(res.error)
+      return
+    }
+    if ('notice' in res && typeof res.notice === 'string' && res.notice) {
+      sfx.tok()
+      setNotice(res.notice)
+      setTab('signin')
       return
     }
     if (res.user) {
@@ -44,13 +52,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ reason, onSuccess, onClose
           <X size={18} />
         </button>
 
-        <h2 className="menu-title">{tab === 'signin' ? 'Sign in' : 'Create account'}</h2>
+        <h2 className="auth-title">{tab === 'signin' ? 'Sign in' : 'Create account'}</h2>
         {reason && <p className="auth-reason">{reason}</p>}
 
         <div className="auth-tabs">
           <button
             type="button"
-            className={`auth-tab ${tab === 'signin' ? 'active' : ''}`}
+            className={tab === 'signin' ? 'active' : ''}
             onClick={() => {
               sfx.tap()
               setTab('signin')
@@ -61,49 +69,75 @@ export const AuthModal: React.FC<AuthModalProps> = ({ reason, onSuccess, onClose
           </button>
           <button
             type="button"
-            className={`auth-tab ${tab === 'signup' ? 'active' : ''}`}
+            className={tab === 'signup' ? 'active' : ''}
             onClick={() => {
               sfx.tap()
               setTab('signup')
               setError('')
+              setNotice('')
             }}
           >
             Sign up
           </button>
         </div>
 
+        {notice && (
+          <div className="auth-notice">
+            <MailCheck size={16} />
+            <span>{notice}</span>
+          </div>
+        )}
+
         <form onSubmit={submit} className="auth-form">
           {tab === 'signup' && (
-            <input
-              type="text"
-              placeholder="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={32}
-            />
+            <label>
+              <span>Username</span>
+              <input
+                type="text"
+                placeholder="ate_maria"
+                required
+                minLength={2}
+                maxLength={24}
+                value={username}
+                onChange={(e) => setUsername(sanitizeUsername(e.target.value))}
+                autoComplete="username"
+              />
+            </label>
           )}
-          <input
-            type="email"
-            placeholder="Email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-          <input
-            type="password"
-            placeholder="Password (6+ chars)"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
-          />
+          <label>
+            <span>Email</span>
+            <input
+              type="email"
+              placeholder="you@email.com"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+          </label>
+          <label>
+            <span>Password</span>
+            <input
+              type="password"
+              placeholder="6+ characters"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
+            />
+          </label>
           {error && <p className="auth-error">{error}</p>}
           <button type="submit" className="cta-blue full" disabled={busy}>
             {busy ? '...' : tab === 'signin' ? 'Sign in' : 'Create account'}
           </button>
         </form>
+
+        <p className="auth-footnote">
+          {tab === 'signup'
+            ? 'A confirmation link will be emailed to verify your account.'
+            : 'Stays signed in until you sign out or clear cache.'}
+        </p>
       </div>
     </div>
   )

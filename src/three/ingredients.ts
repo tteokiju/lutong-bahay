@@ -759,6 +759,248 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       g.add(mesh(new THREE.TubeGeometry(curve, 10, 0.015, 8, false), toy('#56853c')))
       break
     }
+
+    // ── Pinterest-inspired 3D Filipino Drinks ──
+
+    case 'iced-kape': {
+      // Aesthetic tall café glass with swirled iced coffee, milk cloud, ice cubes & pastel straw
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.92, 28, 1, true), glassMat('#ffffff', 0.34))
+      cup.position.y = 0.46
+      g.add(cup)
+      const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 24), glassMat('#ffffff', 0.42))
+      bottom.position.y = 0.03
+      g.add(bottom)
+      const coffee = mesh(new THREE.CylinderGeometry(0.29, 0.23, 0.62, 24), glossy('#9a623c', 0.16))
+      coffee.position.y = 0.36
+      g.add(coffee)
+      const cream = mesh(new THREE.CylinderGeometry(0.3, 0.29, 0.18, 24), glossy('#f6ead8', 0.18))
+      cream.position.y = 0.72
+      g.add(cream)
+      const iceMat = glassMat('#e6f4fb', 0.68)
+      for (const [ix, iz] of [[-0.08, 0.05], [0.09, -0.05]]) {
+        const cube = mesh(new RoundedBoxGeometry(0.12, 0.12, 0.12, 2, 0.025), iceMat)
+        cube.position.set(ix, 0.82, iz)
+        cube.rotation.set(0.2, 0.4, 0.15)
+        g.add(cube)
+      }
+      const straw = mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.15, 12), glossy('#d48d5d', 0.24))
+      straw.position.set(0.1, 0.64, 0)
+      straw.rotation.z = -0.18
+      g.add(straw)
+      break
+    }
+
+    case 'calamansi-juice': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.86, 28, 1, true), glassMat('#ffffff', 0.32))
+      cup.position.y = 0.43
+      g.add(cup)
+      const juice = mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.68, 24), glossy('#efd756', 0.12, { opacity: 0.92 }))
+      juice.position.y = 0.39
+      g.add(juice)
+      const slice = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 18), glossy('#6ca13c', 0.2))
+      slice.rotation.z = Math.PI / 2 - 0.3
+      slice.position.set(0.28, 0.84, 0)
+      g.add(slice)
+      const straw = mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.06, 12), glossy('#7ba3b8', 0.22))
+      straw.position.set(-0.08, 0.6, 0)
+      straw.rotation.z = 0.15
+      g.add(straw)
+      break
+    }
+
+    case 'sago-gulaman': {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.94, 28, 1, true), glassMat('#ffffff', 0.32))
+      cup.position.y = 0.47
+      g.add(cup)
+      const arnibal = mesh(new THREE.CylinderGeometry(0.29, 0.23, 0.74, 24), glossy('#8e481e', 0.12, { opacity: 0.84 }))
+      arnibal.position.y = 0.42
+      g.add(arnibal)
+      // Glossy dark tapioca sago pearls + amber gulaman cubes at base
+      const pearlMat = glossy('#3b1e10', 0.1)
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2
+        const p = mesh(new THREE.SphereGeometry(0.055, 10, 8), pearlMat)
+        p.position.set(Math.cos(a) * 0.14, 0.12 + (i % 2) * 0.07, Math.sin(a) * 0.14)
+        g.add(p)
+      }
+      const straw = mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.16, 12), glossy('#f4ede0', 0.24))
+      straw.position.set(0.08, 0.64, 0)
+      straw.rotation.z = -0.15
+      g.add(straw)
+      break
+    }
+
+    case 'tsokolate': {
+      // Cozy butter-cream ceramic mug with rich hot tablea cocoa & foam swirl (like Reference Image 3!)
+      const mug = mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.62, 28), ceramic('#f7ecd6'))
+      mug.position.y = 0.32
+      g.add(mug)
+      const handle = mesh(new THREE.TorusGeometry(0.15, 0.045, 10, 20, Math.PI), ceramic('#f7ecd6'))
+      handle.rotation.z = -Math.PI / 2
+      handle.position.set(0.34, 0.34, 0)
+      g.add(handle)
+      const cocoa = mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.08, 24), glossy('#5b321d', 0.12))
+      cocoa.position.y = 0.59
+      g.add(cocoa)
+      const foam = mesh(new THREE.SphereGeometry(0.18, 18, 12), toy('#f6e7d4', { rough: 0.36, clear: 0.42 }))
+      foam.scale.set(1, 0.42, 1)
+      foam.position.y = 0.64
+      g.add(foam)
+      break
+    }
+
+    case 'buko-juice': {
+      // Fresh young green coconut with white top & bamboo straw!
+      const nut = mesh(new THREE.SphereGeometry(0.38, 24, 18), glossy('#72a84b', 0.28))
+      nut.scale.set(1, 1.08, 1)
+      nut.position.y = 0.38
+      g.add(nut)
+      const top = mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 20), toy('#f9f6ee', { rough: 0.48 }))
+      top.position.y = 0.74
+      g.add(top)
+      const hole = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 18), glossy('#eef4f7', 0.12))
+      hole.position.y = 0.78
+      g.add(hole)
+      const straw = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.65, 12), glossy('#d8a666', 0.32))
+      straw.position.set(0.06, 0.92, 0)
+      straw.rotation.z = -0.22
+      g.add(straw)
+      break
+    }
+
+    // ── Pinterest-inspired Cute Cozy Table Accessories ──
+
+    case 'potted-plant': {
+      // Cute terracotta pot with plump glossy succulent / monstera leaves
+      const pot = mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.38, 24), toy('#cf7c4e', { rough: 0.54, clear: 0.22 }))
+      pot.position.y = 0.19
+      g.add(pot)
+      const rim = mesh(new THREE.TorusGeometry(0.3, 0.045, 10, 24), toy('#cf7c4e', { rough: 0.52 }))
+      rim.rotation.x = Math.PI / 2
+      rim.position.y = 0.38
+      g.add(rim)
+      const soil = mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.04, 18), matte('#4c392b'))
+      soil.position.y = 0.38
+      g.add(soil)
+      const leafMat = glossy('#5b9a54', 0.24)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        const leaf = mesh(new THREE.SphereGeometry(0.18, 16, 12), leafMat)
+        leaf.scale.set(0.68, 0.26, 1.35)
+        leaf.position.set(Math.cos(a) * 0.19, 0.5 + (i % 2) * 0.1, Math.sin(a) * 0.19)
+        leaf.rotation.set(0.35, -a + Math.PI / 2, 0.2)
+        g.add(leaf)
+      }
+      break
+    }
+
+    case 'scented-candle': {
+      // Aesthetic ribbed pastel cream candle in ceramic jar with warm glowing flame!
+      const jar = mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.42, 26), ceramic('#f6eee3'))
+      jar.position.y = 0.21
+      g.add(jar)
+      const wax = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20), glossy('#fffaf0', 0.26))
+      wax.position.y = 0.41
+      g.add(wax)
+      const wick = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 8), matte('#332c28'))
+      wick.position.y = 0.47
+      g.add(wick)
+      const flame = mesh(
+        new THREE.ConeGeometry(0.055, 0.16, 12),
+        new THREE.MeshBasicMaterial({ color: '#ffb84d' }),
+      )
+      flame.position.y = 0.56
+      g.add(flame)
+      const inner = mesh(
+        new THREE.SphereGeometry(0.036, 10, 8),
+        new THREE.MeshBasicMaterial({ color: '#fff5c8' }),
+      )
+      inner.position.y = 0.52
+      g.add(inner)
+      break
+    }
+
+    case 'mini-vase': {
+      // Minimalist muted-blue ceramic bud vase with sampaguita/daisy stem
+      const pts = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(0.18, 0),
+        new THREE.Vector2(0.26, 0.22),
+        new THREE.Vector2(0.18, 0.44),
+        new THREE.Vector2(0.1, 0.58),
+        new THREE.Vector2(0.13, 0.64),
+      ]
+      g.add(mesh(new THREE.LatheGeometry(pts, 28), ceramic('#9ab5c5')))
+      const stem = mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.46, 8), toy('#568e4c'))
+      stem.position.set(0.02, 0.78, 0)
+      stem.rotation.z = -0.14
+      g.add(stem)
+      const center = mesh(new THREE.SphereGeometry(0.065, 12, 10), glossy('#f4c44e', 0.22))
+      center.position.set(0.06, 0.99, 0)
+      g.add(center)
+      const petalMat = glossy('#ffffff', 0.22)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        const pet = mesh(new THREE.SphereGeometry(0.065, 10, 8), petalMat)
+        pet.scale.set(1.2, 0.45, 0.75)
+        pet.position.set(0.06 + Math.cos(a) * 0.1, 0.99, Math.sin(a) * 0.1)
+        pet.rotation.y = -a
+        g.add(pet)
+      }
+      break
+    }
+
+    case 'cutlery-set': {
+      // Classic Filipino spoon & fork resting neatly side by side on a ceramic rest!
+      const rest = mesh(new RoundedBoxGeometry(0.48, 0.06, 0.14, 2, 0.03), ceramic('#8ba8ba'))
+      rest.position.set(0, 0.03, 0.16)
+      g.add(rest)
+      const steel = metal('#e2e7ec', 0.2)
+      // Spoon
+      const sHandle = mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.85, 12), steel)
+      sHandle.rotation.x = Math.PI / 2
+      sHandle.position.set(-0.12, 0.08, 0.05)
+      g.add(sHandle)
+      const sBowl = mesh(new THREE.SphereGeometry(0.12, 16, 12), steel)
+      sBowl.scale.set(0.85, 0.28, 1.35)
+      sBowl.position.set(-0.12, 0.08, -0.45)
+      g.add(sBowl)
+      // Fork
+      const fHandle = mesh(new THREE.CylinderGeometry(0.026, 0.034, 0.82, 12), steel)
+      fHandle.rotation.x = Math.PI / 2
+      fHandle.position.set(0.12, 0.08, 0.07)
+      g.add(fHandle)
+      for (const dx of [-0.048, 0, 0.048]) {
+        const tine = mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.24, 8), steel)
+        tine.rotation.x = Math.PI / 2
+        tine.position.set(0.12 + dx, 0.08, -0.42)
+        g.add(tine)
+      }
+      break
+    }
+
+    case 'linen-napkin': {
+      // Folded gingham/cream linen napkin with muted-orange stitched band
+      const cloth = mesh(new RoundedBoxGeometry(0.68, 0.08, 0.86, 3, 0.035), matte('#f8f2e7', 0.8))
+      cloth.position.y = 0.04
+      g.add(cloth)
+      const band = mesh(new RoundedBoxGeometry(0.7, 0.09, 0.14, 2, 0.02), toy('#d48d5d', { rough: 0.65 }))
+      band.position.y = 0.045
+      g.add(band)
+      break
+    }
+
+    case 'ceramic-coaster': {
+      // Cute scalloped wooden/ceramic coaster
+      const base = mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.06, 28), toy('#e4ccb0', { map: getWood(), rough: 0.56 }))
+      base.position.y = 0.03
+      g.add(base)
+      const inlay = mesh(new THREE.TorusGeometry(0.32, 0.018, 8, 28), toy('#8ba8ba', { rough: 0.4 }))
+      inlay.rotation.x = Math.PI / 2
+      inlay.position.y = 0.062
+      g.add(inlay)
+      break
+    }
   }
   return shade(g)
 }

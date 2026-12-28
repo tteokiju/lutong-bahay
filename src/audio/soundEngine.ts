@@ -93,7 +93,7 @@ class SoundEngine {
       this.masterBus.gain.value = this._muted ? 0 : 0.9
 
       this.sfxBus = this.ctx.createGain()
-      this.sfxBus.gain.value = 0.85
+      this.sfxBus.gain.value = 1.05
 
       this.ambBus = this.ctx.createGain()
       this.ambBus.gain.value = 0.52
@@ -243,10 +243,16 @@ class SoundEngine {
   }
 
   chop(kind: 'veg' | 'meat' | 'garlic' = 'veg') {
-    const pitch = kind === 'meat' ? [0.82, 0.92] : kind === 'garlic' ? [1.05, 1.18] : [0.95, 1.08]
-    if (!this.playSample('chop', { gain: 0.85, dur: 0.32, offsetMax: 4.5, pitchMin: pitch[0], pitchMax: pitch[1] })) {
-      this.fallbackPop(240, 0.07, 0.18)
-    }
+    const pitch = kind === 'meat' ? [0.8, 0.92] : kind === 'garlic' ? [1.06, 1.2] : [0.94, 1.08]
+    const played = this.playSample('chop', {
+      gain: 1.35,
+      dur: 0.36,
+      offsetMax: 4.5,
+      pitchMin: pitch[0],
+      pitchMax: pitch[1],
+    })
+    // Layer a crisp wooden cutting-board knock so every chop hits loud and tactile
+    this.fallbackPop(kind === 'meat' ? 190 : 290, 0.055, played ? 0.16 : 0.34)
   }
 
   clink() {

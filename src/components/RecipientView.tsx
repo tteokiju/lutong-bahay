@@ -10,6 +10,8 @@ interface RecipientViewProps {
   payload: GiftPayload
   bitesTaken: number
   opened: boolean
+  isPreview?: boolean
+  blockedReason?: 'eaten' | 'self' | null
   savedToFridge: boolean
   pinnedNote: boolean
   onOpenEnvelope: () => void
@@ -24,6 +26,8 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
   payload,
   bitesTaken,
   opened,
+  isPreview = false,
+  blockedReason = null,
   savedToFridge,
   pinnedNote,
   onOpenEnvelope,
@@ -55,6 +59,35 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
     }
   }, [opened, showLetter, payload.doodle])
 
+  if (blockedReason) {
+    return (
+      <div className="sealed-overlay">
+        <div className="blocked-dish-card">
+          <div className="blocked-plate-art" aria-hidden="true">
+            <svg viewBox="0 0 80 56" width="84" height="58">
+              <ellipse cx="40" cy="34" rx="34" ry="18" fill="#ffffff" stroke="#8ba8ba" strokeWidth="2.4" />
+              <ellipse cx="40" cy="34" rx="23" ry="11" fill="none" stroke="#dbe4ea" strokeWidth="1.8" />
+              <circle cx="31" cy="33" r="1.8" fill="#c89262" />
+              <circle cx="48" cy="37" r="1.4" fill="#c89262" />
+              <circle cx="42" cy="30" r="1.5" fill="#c89262" />
+            </svg>
+          </div>
+          <h2 className="blocked-title">
+            {blockedReason === 'eaten' ? 'uh-oh!' : 'for your friend!'}
+          </h2>
+          <p className="blocked-msg">
+            {blockedReason === 'eaten'
+              ? 'Seems like someone already finished this dish.'
+              : 'You cooked this one — send the link to someone else so they can open & enjoy it!'}
+          </p>
+          <button className="cta-blue full" onClick={onBackToKitchen}>
+            Back to kitchen
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const hasLeftovers = bitesTaken < dish.totalBites
   const finished = !hasLeftovers
   const toast =
@@ -65,7 +98,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
     return (
       <div className="sealed-overlay">
         <div className="sealed-card">
-          <p className="sealed-kicker">{timestamp}</p>
+          <p className="sealed-kicker">{isPreview ? 'Preview' : timestamp}</p>
           <button
             className="sealed-envelope-btn"
             onClick={() => {
@@ -103,10 +136,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
       {showLetter && (
         <div className="received-letter-card">
           <div className="received-letter-head">
-            <div>
-              <span>Dear {payload.recipientName || 'friend'},</span>
-              <span className="note-timestamp block">{timestamp}</span>
-            </div>
+            <span>Dear {payload.recipientName || 'friend'},</span>
             <button
               className="letter-hide-btn"
               onClick={() => {
@@ -126,6 +156,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
               <canvas ref={doodleRef} width={240} height={92} className="received-doodle" />
             )}
           </div>
+          <time className="note-timestamp-faded">{timestamp}</time>
         </div>
       )}
 
@@ -148,33 +179,35 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
           </button>
         )}
 
-        <div className="recipient-keep-row">
-          {hasLeftovers && (
+        {!isPreview && (
+          <div className="recipient-keep-row">
+            {hasLeftovers && (
+              <button
+                className="soft-pill-btn"
+                onClick={() => {
+                  sfx.tap()
+                  onSaveToFridge()
+                }}
+                disabled={savedToFridge}
+              >
+                <Refrigerator size={15} /> {savedToFridge ? 'In ref' : 'Keep leftovers'}
+              </button>
+            )}
             <button
               className="soft-pill-btn"
               onClick={() => {
                 sfx.tap()
-                onSaveToFridge()
+                onPinNote()
               }}
-              disabled={savedToFridge}
+              disabled={pinnedNote}
             >
-              <Refrigerator size={15} /> {savedToFridge ? 'In ref' : 'Keep leftovers'}
+              <Pin size={15} /> {pinnedNote ? 'Pinned' : 'Keep note'}
             </button>
-          )}
-          <button
-            className="soft-pill-btn"
-            onClick={() => {
-              sfx.tap()
-              onPinNote()
-            }}
-            disabled={pinnedNote}
-          >
-            <Pin size={15} /> {pinnedNote ? 'Pinned' : 'Keep note'}
-          </button>
-        </div>
+          </div>
+        )}
 
         <button className="quiet-link" onClick={onBackToKitchen}>
-          Kitchen
+          {isPreview ? 'Back to share link' : 'Kitchen'}
         </button>
       </div>
     </div>

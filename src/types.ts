@@ -26,6 +26,29 @@ export type StepActionType =
   | 'roll'
   | 'squeeze'
 
+export type PlateStyleId =
+  | 'speckled-blue'
+  | 'warm-cream'
+  | 'terracotta'
+  | 'matcha-sage'
+  | 'midnight-slate'
+  | 'blush-ceramic'
+
+export type DrinkId =
+  | 'iced-kape'
+  | 'calamansi-juice'
+  | 'sago-gulaman'
+  | 'tsokolate'
+  | 'buko-juice'
+
+export type AccessoryId =
+  | 'potted-plant'
+  | 'scented-candle'
+  | 'mini-vase'
+  | 'cutlery-set'
+  | 'linen-napkin'
+  | 'ceramic-coaster'
+
 export type IngredientId =
   // sliceable / whole produce
   | 'garlic'
@@ -96,6 +119,9 @@ export type IngredientId =
   | 'macapuno'
   | 'cherry'
   | 'mint'
+  // Plating drinks & cozy table accessories
+  | DrinkId
+  | AccessoryId
 
 /** `$key` tokens resolve through the active variant's `swap` table. */
 export type IngredientRef = IngredientId | `$${string}`
@@ -121,15 +147,11 @@ export interface PourDef {
 
 export interface StepConfig {
   vessel?: VesselKind
-  /** Ingredients already sitting in the vessel when this step begins */
   contents?: IngredientRef[]
-  /** Liquid already in the vessel (null = dry) */
   liquid?: string | null
   liquidOpacity?: number
   level?: number
-  /** Interactive ingredients (chop, drop, fry) */
   items?: IngredientRef[]
-  /** Cuts per chop item */
   cuts?: number
   pours?: PourDef[]
   liquidTo?: string
@@ -140,9 +162,7 @@ export interface StepConfig {
   heatMode?: 'simmer' | 'boil' | 'caramelize' | 'steam'
   duration?: number
   count?: number
-  /** Halo-halo: ice is already shaved into the glass */
   iced?: boolean
-  /** Drop onto the top of the contents (halo-halo toppings) */
   onTop?: boolean
 }
 
@@ -165,6 +185,7 @@ export interface GarnishDef {
   label: string
   maxCount: number
   scale: number
+  placement?: 'dish' | 'table'
 }
 
 export interface PlacedGarnish {
@@ -174,6 +195,7 @@ export interface PlacedGarnish {
   z: number
   rotY: number
   scale: number
+  placement?: 'dish' | 'table'
 }
 
 export interface StampDef {
@@ -206,8 +228,12 @@ export interface DoodleStroke {
 
 export interface GiftPayload {
   v: 1
+  shareId?: string
+  creatorUserId?: string
+  creatorClientId?: string
   dishId: DishId
   variantId: string
+  plateStyle?: PlateStyleId
   garnishes: PlacedGarnish[]
   senderName: string
   recipientName: string
@@ -241,6 +267,7 @@ export interface UserAccount {
   id: string
   email: string
   name: string
+  username: string
 }
 
 export interface FridgeMagnet {

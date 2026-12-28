@@ -1,4 +1,13 @@
-import type { DishDef, DishId, FridgeMagnet, IngredientId, IngredientRef, StampDef } from '../types'
+import type {
+  DishDef,
+  DishId,
+  FridgeMagnet,
+  GarnishDef,
+  IngredientId,
+  IngredientRef,
+  PlateStyleId,
+  StampDef,
+} from '../types'
 
 export const DISHES: Record<DishId, DishDef> = {
   adobo: {
@@ -14,10 +23,10 @@ export const DISHES: Record<DishId, DishDef> = {
     steps: [
       {
         id: 'chop-garlic',
-        title: 'Mince garlic',
-        hint: 'Tap to chop',
+        title: 'Chop aromatics',
+        hint: 'Hover knife & click each',
         action: 'chop',
-        config: { items: ['garlic', 'garlic', 'garlic', 'garlic'], cuts: 1 },
+        config: { items: ['garlic', 'garlic', 'onion', 'garlic'], cuts: 1 },
       },
       {
         id: 'brown-meat',
@@ -95,9 +104,9 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-sinigang',
         title: 'Slice veggies',
-        hint: 'Tap to slice',
+        hint: 'Hover knife & click each',
         action: 'chop',
-        config: { items: ['tomato', 'radish', 'tomato', 'radish'], cuts: 1 },
+        config: { items: ['tomato', 'radish', 'onion', 'tomato', 'radish'], cuts: 1 },
       },
       {
         id: 'drop-pork-base',
@@ -333,15 +342,15 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'skim-broth',
-        title: 'Skim foam',
-        hint: 'Scoop foam off',
+        title: 'Skim all foam',
+        hint: 'Scoop every puff with ladle',
         action: 'skim',
         config: {
           vessel: 'stockpot',
           contents: ['beef-shank', 'beef-shank', 'onion-half'],
           liquid: '#e8d8b5',
           level: 0.66,
-          count: 5,
+          count: 12,
         },
       },
       {
@@ -475,9 +484,9 @@ export const DISHES: Record<DishId, DishDef> = {
       {
         id: 'chop-lumpia',
         title: 'Mince filling',
-        hint: 'Tap to chop',
+        hint: 'Hover knife & click each',
         action: 'chop',
-        config: { items: ['carrot', 'garlic', 'onion', 'carrot'], cuts: 1 },
+        config: { items: ['carrot', 'garlic', 'onion', 'carrot', 'garlic'], cuts: 1 },
       },
       {
         id: 'mix-lumpia',
@@ -539,10 +548,10 @@ export const DISHES: Record<DishId, DishDef> = {
       },
       {
         id: 'chop-sisig',
-        title: 'Chop fine',
-        hint: 'Tap to chop',
+        title: 'Chop sisig fine',
+        hint: 'Hover knife & click each',
         action: 'chop',
-        config: { items: ['pork-grilled', 'onion', 'pork-grilled', 'onion'], cuts: 1 },
+        config: { items: ['pork-grilled', 'onion', 'chili', 'pork-grilled', 'onion'], cuts: 1 },
       },
       {
         id: 'crack-sisig',
@@ -636,3 +645,57 @@ export const DEFAULT_LETTER_SUGGESTIONS: Record<DishId, string> = {
   lumpia: 'Rolled & fried fresh lumpia. Eat it while crispy.',
   sisig: 'Sizzling sisig with calamansi — dig in hot.',
 }
+
+export interface PlateStyleDef {
+  id: PlateStyleId
+  label: string
+  baseHex: string
+  rimHex: string
+  speckled?: boolean
+}
+
+export const PLATE_STYLES: PlateStyleDef[] = [
+  { id: 'speckled-blue', label: 'Speckled Blue', baseHex: '#fbfaf7', rimHex: '#8ba8ba', speckled: true },
+  { id: 'warm-cream', label: 'Butter Cream', baseHex: '#f8f0df', rimHex: '#d48d5d' },
+  { id: 'terracotta', label: 'Terracotta', baseHex: '#d99066', rimHex: '#a55c38' },
+  { id: 'matcha-sage', label: 'Matcha Sage', baseHex: '#dce6d8', rimHex: '#6c8d64' },
+  { id: 'blush-ceramic', label: 'Peach Blush', baseHex: '#f4dfd7', rimHex: '#c87e6c' },
+  { id: 'midnight-slate', label: 'Slate Studio', baseHex: '#3c4a58', rimHex: '#8ba8ba' },
+]
+
+export const PLATING_DRINKS: GarnishDef[] = [
+  { id: 'iced-kape', label: 'Iced Kape', maxCount: 2, scale: 0.92, placement: 'table' },
+  { id: 'calamansi-juice', label: 'Calamansi', maxCount: 2, scale: 0.92, placement: 'table' },
+  { id: 'sago-gulaman', label: "Sago't Gulaman", maxCount: 2, scale: 0.92, placement: 'table' },
+  { id: 'tsokolate', label: 'Tsokolate', maxCount: 2, scale: 0.94, placement: 'table' },
+  { id: 'buko-juice', label: 'Buko Juice', maxCount: 2, scale: 0.9, placement: 'table' },
+]
+
+export const PLATING_ACCESSORIES: GarnishDef[] = [
+  { id: 'potted-plant', label: 'Potted Plant', maxCount: 2, scale: 0.94, placement: 'table' },
+  { id: 'scented-candle', label: 'Candle', maxCount: 2, scale: 0.94, placement: 'table' },
+  { id: 'mini-vase', label: 'Bud Vase', maxCount: 2, scale: 0.94, placement: 'table' },
+  { id: 'cutlery-set', label: 'Spoon & Fork', maxCount: 2, scale: 0.96, placement: 'table' },
+  { id: 'linen-napkin', label: 'Linen Napkin', maxCount: 2, scale: 0.95, placement: 'table' },
+  { id: 'ceramic-coaster', label: 'Coaster', maxCount: 2, scale: 0.95, placement: 'table' },
+]
+
+/** Ingredients that naturally float on top of broth/sauce; all others sink to the bottom! */
+export const FLOATING_INGREDIENTS = new Set<IngredientId>([
+  'bay-leaf',
+  'kangkong',
+  'pechay',
+  'cabbage',
+  'okra',
+  'chili',
+  'chili-green',
+  'chili-rings',
+  'sitaw',
+  'scallions',
+  'garlic-chips',
+  'onion-half',
+  'onion-slices',
+  'peanuts',
+  'pinipig',
+  'mint',
+])

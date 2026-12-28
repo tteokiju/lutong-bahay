@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import type { DishId } from '../types'
+import { PLATE_STYLES } from '../data/recipes'
+import type { DishId, PlateStyleId } from '../types'
 import {
   buildCeramicBowl,
   buildCeramicPlate,
@@ -34,15 +35,39 @@ function buildServingTray(color = '#d48d5d'): THREE.Group {
   return shade(g)
 }
 
-export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1): BuiltDish {
+function buildStyledPlate(radius: number, plateStyle?: PlateStyleId): THREE.Group {
+  const def = PLATE_STYLES.find((p) => p.id === plateStyle) || PLATE_STYLES[0]
+  const plate = buildCeramicPlate(radius, Boolean(def.speckled))
+  if (!def.speckled) {
+    plate.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const mat = m.material as THREE.MeshPhysicalMaterial
+      if (mat.color && mat.color.getHex() === 0xffffff) {
+        m.material = toy(def.baseHex, { rough: 0.24, clear: 0.72, bumpScale: 0.002 })
+      } else if (mat.color) {
+        m.material = toy(def.rimHex, { rough: 0.34, clear: 0.5 })
+      }
+    })
+  }
+  return plate
+}
+
+export function buildFinishedDish(
+  dishId: DishId,
+  variantId: string,
+  scale = 1,
+  plateStyle?: PlateStyleId,
+): BuiltDish {
   const group = new THREE.Group()
   const biteParts: THREE.Object3D[] = []
   let liquidMesh: THREE.Mesh | undefined
   let surfaceY = 0.28
   let maxRadius = 1.2
+  const styleDef = PLATE_STYLES.find((p) => p.id === plateStyle)
 
   if (dishId === 'adobo') {
-    group.add(buildCeramicPlate(1.78, true))
+    group.add(buildStyledPlate(1.78, plateStyle))
     const sauceCol = variantId === 'spicy' ? '#b87642' : variantId === 'pork' ? '#4a200e' : '#5e2c14'
     const sauce = mesh(new THREE.CylinderGeometry(1.18, 1.12, 0.06, 44), liquidMat(sauceCol, 0.96))
     sauce.position.y = 0.14
@@ -83,10 +108,10 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
     maxRadius = 1.28
   } else if (dishId === 'sinigang') {
     // Cozy bowl on warm muted-orange tray (Ref Image 6!)
-    const tray = buildServingTray('#d89362')
+    const tray = buildServingTray(styleDef ? styleDef.rimHex : '#d89362')
     group.add(tray)
 
-    const bowl = buildCeramicBowl(1.42, 0.98, '#ffffff', '#8ba8ba')
+    const bowl = buildCeramicBowl(1.42, 0.98, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#8ba8ba')
     bowl.position.set(-0.14, 0.14, -0.08)
     group.add(bowl)
 
@@ -140,17 +165,8 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'leche-flan') {
-    // Reference Image 1 aesthetic: sleek dark rimmed plate, gradient custard, thick glossy dripping caramel!
-    const plate = buildCeramicPlate(1.78, false)
-    plate.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (m.isMesh && (m.material as THREE.MeshPhysicalMaterial).color) {
-        const mat = m.material as THREE.MeshPhysicalMaterial
-        if (mat.color.getHex() === 0xffffff) {
-          m.material = toy('#3a4856', { rough: 0.34, clear: 0.55 })
-        }
-      }
-    })
+    // Reference Image 1 aesthetic: sleek customizable plate, gradient custard, thick glossy dripping caramel!
+    const plate = buildStyledPlate(1.78, plateStyle || 'midnight-slate')
     group.add(plate)
 
     const isUbe = variantId === 'ube'
@@ -280,10 +296,12 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
     maxRadius = 0.72
   } else if (dishId === 'bulalo') {
     // Cream ceramic claypot bowl (Ref Images 4 & 5!) packed with marrow shank, corn rounds & ruffled greens!
-    const pot = buildCeramicBowl(1.52, 1.02, '#faf6ee', '#8ba8ba')
+    const potColor = styleDef ? styleDef.baseHex : '#faf6ee'
+    const potRim = styleDef ? styleDef.rimHex : '#8ba8ba'
+    const pot = buildCeramicBowl(1.52, 1.02, potColor, potRim)
     group.add(pot)
     for (const s of [-1, 1]) {
-      const ear = mesh(new THREE.TorusGeometry(0.2, 0.075, 10, 20, Math.PI), ceramic('#faf6ee'))
+      const ear = mesh(new THREE.TorusGeometry(0.2, 0.075, 10, 20, Math.PI), ceramic(potColor))
       ear.position.set(s * 1.5, 0.82, 0)
       ear.rotation.z = -s * Math.PI / 2
       group.add(ear)
@@ -332,10 +350,10 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
     surfaceY = 0.92
     maxRadius = 1.05
   } else if (dishId === 'kare-kare') {
-    const tray = buildServingTray('#d48d5d')
+    const tray = buildServingTray(styleDef ? styleDef.rimHex : '#d48d5d')
     group.add(tray)
 
-    const bowl = buildCeramicBowl(1.4, 0.96, '#ffffff', '#d48d5d')
+    const bowl = buildCeramicBowl(1.4, 0.96, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#d48d5d')
     bowl.position.set(-0.18, 0.14, -0.06)
     group.add(bowl)
 
@@ -386,7 +404,7 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'lumpia') {
-    group.add(buildCeramicPlate(1.78, true))
+    group.add(buildStyledPlate(1.78, plateStyle))
 
     // Neat stacked pyramid of 5 golden crispy Shanghai lumpia rolls!
     const rolls: Array<[number, number, number, number]> = [
@@ -464,11 +482,29 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
 
 export interface KitchenHubRefs {
   group: THREE.Group
+  counterDishesGroup: THREE.Group
   kettleSpoutPos: THREE.Vector3
 }
 
+export function populateCounterDishes(container: THREE.Group, dishIds: DishId[]) {
+  while (container.children.length > 0) container.remove(container.children[0])
+  const slots: Array<[number, number, number]> = [
+    [-2.1, 1.24, 0.36],
+    [-0.72, 1.06, 0.38],
+    [0.68, 1.16, 0.38],
+    [1.98, 1.12, 0.38],
+  ]
+  dishIds.slice(0, 4).forEach((id, i) => {
+    const [x, z, sc] = slots[i]
+    const built = buildFinishedDish(id, 'classic', sc)
+    built.group.position.set(x, 0.06, z)
+    built.group.userData.dishId = id
+    container.add(built.group)
+  })
+}
+
 /** Cozy clean muted-blue, muted-orange & white Filipino miniature kitchen hub. */
-export function buildKitchenHub(): KitchenHubRefs {
+export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'leche-flan', 'halo-halo']): KitchenHubRefs {
   const g = new THREE.Group()
   const tileTex = createTileBacksplashTexture()
   const blueTex = createSpeckleTexture('#9ab5c5', 320, 0.05)
@@ -622,21 +658,13 @@ export function buildKitchenHub(): KitchenHubRefs {
   counterBase.position.set(0, -1.0, 1.18)
   g.add(counterBase)
 
-  const display: Array<[DishId, string, number, number, number]> = [
-    ['adobo', 'classic', -2.1, 1.24, 0.36],
-    ['bulalo', 'classic', -0.72, 1.06, 0.38],
-    ['leche-flan', 'classic', 0.68, 1.16, 0.38],
-    ['halo-halo', 'classic', 1.98, 1.12, 0.38],
-  ]
-  for (const [id, variant, x, z, sc] of display) {
-    const built = buildFinishedDish(id, variant, sc)
-    built.group.position.set(x, 0.06, z)
-    built.group.userData.dishId = id
-    g.add(built.group)
-  }
+  const counterDishesGroup = new THREE.Group()
+  populateCounterDishes(counterDishesGroup, initialDishes)
+  g.add(counterDishesGroup)
 
   return {
     group: shade(g),
+    counterDishesGroup,
     kettleSpoutPos: new THREE.Vector3(-0.02, 1.9, -2.05),
   }
 }
