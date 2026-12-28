@@ -236,6 +236,7 @@ export interface FridgeMagnet {
 
 export interface AppSettings {
   muted: boolean
+  musicEnabled: boolean
   showAssist: boolean
   reducedMotion: boolean
 }

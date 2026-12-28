@@ -1,0 +1,16 @@
+Audio Credits (All CC0 1.0 Universal / Public Domain)
+======================================================
+
+Background Music:
+- bgm.mp3 — "Meadow Thoughts" by Écrivain (OpenGameArt.org, CC0 1.0)
+
+Kitchen Sound Effects (BigSoundBank.com, CC0 1.0):
+- boil.mp3   — Boiling water (#0149)
+- chop.mp3   — Cutting board (#2068)
+- clink.mp3  — Small plate set on table (#1190)
+- crunch.mp3 — Apple crunched (#1113)
+- egg.mp3    — Egg foley (#0978)
+- fry.mp3    — Frying pan #2 (#0144)
+- paper.mp3  — Paper crumple/handling (#0670)
+- pour.mp3   — Hot water pouring (#1155)
+- splash.mp3 — Water splash (#1529)

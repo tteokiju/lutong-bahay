@@ -1,10 +1,8 @@
 import * as THREE from 'three'
+import { createOrganicBumpMap } from './textures'
 
-/**
- * Soft, glossy "toy food" materials matching the reference renders:
- * smooth surfaces, gentle clearcoat sheen, faint subsurface glow,
- * and environment reflections (scene.environment supplies the studio).
- */
+let sharedOrganicBump: THREE.Texture | null = null
+const getOrganicBump = () => (sharedOrganicBump ||= createOrganicBumpMap(95, 256))
 
 export interface ToyOpts {
   rough?: number
@@ -16,6 +14,8 @@ export interface ToyOpts {
   vertexColors?: boolean
   side?: THREE.Side
   map?: THREE.Texture | null
+  bumpMap?: THREE.Texture | null
+  bumpScale?: number
 }
 
 export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.MeshPhysicalMaterial {
@@ -24,11 +24,13 @@ export function toy(color: THREE.ColorRepresentation, o: ToyOpts = {}): THREE.Me
     color: o.vertexColors ? 0xffffff : c,
     roughness: o.rough ?? 0.42,
     metalness: o.metal ?? 0,
-    clearcoat: o.clear ?? 0.35,
+    clearcoat: o.clear ?? 0.32,
     clearcoatRoughness: 0.28,
     vertexColors: !!o.vertexColors,
     side: o.side ?? THREE.FrontSide,
     map: o.map ?? null,
+    bumpMap: o.bumpMap === undefined ? getOrganicBump() : o.bumpMap,
+    bumpScale: o.bumpScale ?? 0.008,
   })
   if (o.sheen) {
     m.sheen = o.sheen
@@ -63,9 +65,16 @@ export const ceramic = (c: THREE.ColorRepresentation, map: THREE.Texture | null 
 export const metal = (c: THREE.ColorRepresentation = '#cfd5da', rough = 0.32) =>
   new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.85, roughness: rough, clearcoat: 0.2 })
 
-/** Dark seasoned cast iron. */
+/** Dark seasoned cast iron with subtle hammered bump texture. */
 export const castIron = () =>
-  new THREE.MeshPhysicalMaterial({ color: '#2b2e32', metalness: 0.55, roughness: 0.48, clearcoat: 0.25 })
+  new THREE.MeshPhysicalMaterial({
+    color: '#2a2e33',
+    metalness: 0.48,
+    roughness: 0.56,
+    clearcoat: 0.2,
+    bumpMap: getOrganicBump(),
+    bumpScale: 0.018,
+  })
 
 /** Clear glass (halo-halo glass, bottles). */
 export function glassMat(tint: THREE.ColorRepresentation = '#ffffff', opacity = 0.32) {

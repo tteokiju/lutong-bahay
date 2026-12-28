@@ -4,8 +4,11 @@ import type { IngredientId, PourDef, VesselKind } from '../types'
 import { castIron, ceramic, cookable, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
 import {
   createBlueSpecklePlateTexture,
+  createBraisedMeatTexture,
   createCalamansiFaceTexture,
+  createFriedPastryTexture,
   createLabelTexture,
+  createLeafTexture,
   createRadishFaceTexture,
   createRiceTexture,
   createSinigangPacketTexture,
@@ -24,6 +27,9 @@ const tex = {
   clayTerra: null as THREE.Texture | null,
   clayWhite: null as THREE.Texture | null,
   packet: null as THREE.Texture | null,
+  pastry: null as THREE.Texture | null,
+  meat: new Map<string, THREE.Texture>(),
+  leaf: new Map<string, THREE.Texture>(),
 }
 
 const getRice = () => (tex.rice ||= createRiceTexture())
@@ -35,6 +41,23 @@ export const getSpecklePlate = () => (tex.specklePlate ||= createBlueSpecklePlat
 const getClayTerra = () => (tex.clayTerra ||= createSpeckleTexture('#c77548', 420, 0.08))
 const getClayWhite = () => (tex.clayWhite ||= createSpeckleTexture('#faf8f5', 320, 0.04))
 const getPacketTex = () => (tex.packet ||= createSinigangPacketTexture())
+const getPastry = () => (tex.pastry ||= createFriedPastryTexture())
+const getMeatTex = (hex: string) => {
+  let t = tex.meat.get(hex)
+  if (!t) {
+    t = createBraisedMeatTexture(hex)
+    tex.meat.set(hex, t)
+  }
+  return t
+}
+const getLeafTex = (hex: string) => {
+  let t = tex.leaf.get(hex)
+  if (!t) {
+    t = createLeafTexture(hex)
+    tex.leaf.set(hex, t)
+  }
+  return t
+}
 
 /** Build any Filipino ingredient in the smooth, glossy sculptural toy-food style. */
 export function buildIngredient(id: IngredientId): THREE.Group {
@@ -166,7 +189,9 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'chicken-raw':
     case 'chicken': {
       const isRaw = id === 'chicken-raw'
-      const mat = isRaw ? cookable(toy('#ecc2b4', { rough: 0.45, clear: 0.45 }), '#9a5429') : glossy('#9a5429', 0.22)
+      const mat = isRaw
+        ? cookable(toy('#ecc2b4', { rough: 0.46, clear: 0.42, bumpScale: 0.015 }), '#9a5429')
+        : glossy('#ffffff', 0.24, { map: getMeatTex('#9a5429'), bumpScale: 0.018 })
       const pts = [
         new THREE.Vector2(0, -0.42),
         new THREE.Vector2(0.18, -0.38),
@@ -200,8 +225,8 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'pork-grilled': {
       const isRaw = id === 'pork-belly-raw' || id === 'pork-slab'
       const leanMat = isRaw
-        ? cookable(toy('#e0988d', { rough: 0.48, clear: 0.35 }), '#7b4022')
-        : glossy(id === 'pork-grilled' ? '#6d391e' : '#854624', 0.24)
+        ? cookable(toy('#e0988d', { rough: 0.48, clear: 0.35, bumpScale: 0.015 }), '#7b4022')
+        : glossy('#ffffff', 0.26, { map: getMeatTex(id === 'pork-grilled' ? '#6d391e' : '#854624'), bumpScale: 0.018 })
       const fatMat = isRaw ? cookable(toy('#faf1e6', { rough: 0.42 }), '#e5c199') : glossy('#e5c199', 0.22)
       const rindMat = isRaw ? cookable(toy('#e8cbb8', { rough: 0.45 }), '#542610') : glossy('#582811', 0.16)
       const w = id === 'pork-slab' || id === 'pork-grilled' ? 0.95 : 0.62
@@ -245,7 +270,10 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'beef-shank': {
       // Iconic Filipino Bulalo beef shank: rich beef collar around creamy bone & glossy marrow center!
-      const beef = mesh(wobble(new THREE.CylinderGeometry(0.46, 0.48, 0.4, 28), 0.025, 6, 3), glossy('#7a4b32', 0.3))
+      const beef = mesh(
+        wobble(new THREE.CylinderGeometry(0.46, 0.48, 0.4, 28), 0.025, 6, 3),
+        glossy('#ffffff', 0.32, { map: getMeatTex('#7a4b32'), bumpScale: 0.022 }),
+      )
       beef.position.y = 0.21
       g.add(beef)
       const bone = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.43, 24), toy('#f5eee2', { rough: 0.46 }))
@@ -471,7 +499,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       })
       geo.rotateX(-Math.PI / 2)
       wobble(geo, 0.028, 9, id === 'cabbage' ? 7 : 2)
-      const lMat = glossy(leafCol, 0.24)
+      const lMat = glossy('#ffffff', 0.28, { map: getLeafTex(leafCol), bumpScale: 0.014 })
       const count = id === 'cabbage' ? 2 : 3
       for (let i = 0; i < count; i++) {
         const ang = (i - (count - 1) / 2) * 0.55
@@ -545,8 +573,8 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       const geo = new THREE.CapsuleGeometry(0.145, 0.92, 8, 20)
       geo.rotateZ(Math.PI / 2)
       const mat = isRaw
-        ? cookable(toy('#f6eedc', { rough: 0.52, clear: 0.15 }), '#c98034')
-        : glossy('#c98034', 0.24)
+        ? cookable(toy('#f6eedc', { rough: 0.54, clear: 0.14, bumpScale: 0.012 }), '#c98034')
+        : toy('#ffffff', { map: getPastry(), rough: 0.44, clear: 0.24, bumpScale: 0.022 })
       const roll = mesh(geo, mat)
       roll.position.y = 0.15
       g.add(roll)

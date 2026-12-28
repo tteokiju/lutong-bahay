@@ -241,6 +241,7 @@ export class StageController {
     key.shadow.camera.bottom = -d
     key.shadow.bias = -0.0004
     key.shadow.normalBias = 0.024
+    key.shadow.radius = 3.5
     this.scene.add(key)
 
     const rim = new THREE.DirectionalLight('#d3e4f0', 0.48)

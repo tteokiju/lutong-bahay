@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Music, VolumeX } from 'lucide-react'
 import { sfx } from './audio/soundEngine'
 import { BrandLogo } from './components/BrandLogo'
 import { CornerNav } from './components/CornerNav'
@@ -85,6 +86,7 @@ export default function App() {
 
   useEffect(() => {
     sfx.muted = settings.muted
+    sfx.musicEnabled = settings.musicEnabled
     if (stageRef.current) stageRef.current.reducedMotion = settings.reducedMotion
     saveSettings(settings)
   }, [settings])
@@ -475,6 +477,25 @@ export default function App() {
       {settingsOpen && (
         <SettingsPopover settings={settings} onChange={setSettings} onClose={() => setSettingsOpen(false)} />
       )}
+
+      {/* Lower-right floating chill BGM toggle button */}
+      <button
+        className={`bgm-fab ${settings.musicEnabled && !settings.muted ? 'on' : ''}`}
+        onClick={() => {
+          sfx.unlock()
+          const nextMusic = !settings.musicEnabled
+          setSettings((prev) => ({ ...prev, musicEnabled: nextMusic, muted: nextMusic ? false : prev.muted }))
+          sfx.tap()
+        }}
+        aria-label={settings.musicEnabled ? 'Mute background music' : 'Play background music'}
+        title={settings.musicEnabled ? 'Music on' : 'Music off'}
+      >
+        {settings.musicEnabled && !settings.muted ? (
+          <Music size={19} strokeWidth={2.2} />
+        ) : (
+          <VolumeX size={19} strokeWidth={2.1} />
+        )}
+      </button>
     </div>
   )
 }

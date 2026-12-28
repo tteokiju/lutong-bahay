@@ -69,11 +69,13 @@ export function saveFridgeChalk(strokes: DoodleStroke[]) {
 }
 
 export function loadSettings(): AppSettings {
-  return readJson<AppSettings>(KEYS.settings, {
-    muted: false,
-    showAssist: true,
-    reducedMotion: false,
-  })
+  const saved = readJson<Partial<AppSettings>>(KEYS.settings, {})
+  return {
+    muted: saved.muted ?? false,
+    musicEnabled: saved.musicEnabled ?? true,
+    showAssist: saved.showAssist ?? true,
+    reducedMotion: saved.reducedMotion ?? false,
+  }
 }
 
 export function saveSettings(settings: AppSettings) {
