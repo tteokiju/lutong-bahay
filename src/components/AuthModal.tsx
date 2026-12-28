@@ -84,7 +84,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ reason, onSuccess, onClose
         {notice && (
           <div className="auth-notice">
             <MailCheck size={16} />
-            <span>{notice}</span>
+            <div>
+              <span>{notice}</span>
+              <button
+                type="button"
+                className="username-edit-link"
+                style={{ display: 'block', marginTop: 4, padding: 0 }}
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true)
+                  setError('')
+                  const r = await backend.resendConfirmation(email)
+                  setBusy(false)
+                  if (r.error) setError(r.error)
+                  else if (r.notice) setNotice(r.notice)
+                }}
+              >
+                Resend confirmation email
+              </button>
+            </div>
           </div>
         )}
 

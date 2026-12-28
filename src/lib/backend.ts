@@ -153,7 +153,7 @@ export const backend = {
       if (error) return { error: error.message }
       if (!data.user || !data.session) {
         return {
-          notice: `We sent a confirmation link to ${cleanEmail}. Confirm your email, then sign in as @${cleanUsername}!`,
+          notice: `Confirmation email sent to ${cleanEmail}. Click the link in your inbox to verify and sign in as @${cleanUsername}!`,
         }
       }
       await supabase.from('profiles').upsert({ id: data.user.id, username: cleanUsername })
@@ -241,6 +241,20 @@ export const backend = {
     const updated: UserAccount = { ...user, username: cleanUsername, name: cleanUsername }
     writeJson(LOCAL_SESSION_KEY, updated)
     return { user: updated }
+  },
+
+  async resendConfirmation(email: string): Promise<{ notice?: string; error?: string }> {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail.includes('@')) return { error: 'Enter your email first.' }
+    if (!supabase) return { notice: 'Local mode does not need email confirmation.' }
+    const redirectUrl = `${window.location.origin}${window.location.pathname}`
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+      options: { emailRedirectTo: redirectUrl },
+    })
+    if (error) return { error: error.message }
+    return { notice: `Sent a fresh confirmation link to ${cleanEmail}!` }
   },
 
   async signOut(): Promise<void> {

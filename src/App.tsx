@@ -177,12 +177,26 @@ export default function App() {
       }
     }
     backend.getCurrentUser().then(syncUser)
-    const unsub = backend.onAuthChange(syncUser)
+    const unsub = backend.onAuthChange((u) => {
+      void syncUser(u)
+      // Clean up Supabase email-confirmation hash (#access_token=...) without touching #gift= links
+      if (u && window.location.hash.includes('access_token=')) {
+        history.replaceState(null, '', window.location.pathname + window.location.search)
+        showToast(`Email confirmed! Welcome, @${u.username}`)
+      }
+    })
+    // Surface any Supabase email-verification error cleanly if present in the URL hash
+    if (window.location.hash.includes('error_description=')) {
+      const params = new URLSearchParams(window.location.hash.slice(1))
+      const desc = params.get('error_description')
+      if (desc) showToast(desc.replace(/\+/g, ' '))
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
     return () => {
       active = false
       unsub()
     }
-  }, [validateIncomingGift])
+  }, [validateIncomingGift, showToast])
 
   const requireAuth = useCallback(
     (reason: string, action: (u: UserAccount) => Promise<void> | void) => {

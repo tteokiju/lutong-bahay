@@ -15,6 +15,8 @@ export const isSupabaseConfigured = Boolean(url && publishableKey)
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url, publishableKey, {
       auth: {
+        // Implicit flow lets email confirmation links verify cleanly on ANY browser/device (not just the original tab)
+        flowType: 'implicit',
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
