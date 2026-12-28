@@ -8,6 +8,7 @@ import { CornerNav } from './components/CornerNav'
 import { DishMenuModal } from './components/DishMenuModal'
 import { FridgeDrawer } from './components/FridgeDrawer'
 import { LetterComposer } from './components/LetterComposer'
+import { ModelsGallery } from './components/ModelsGallery'
 import { PlatingTray } from './components/PlatingTray'
 import { ReceiptHeader } from './components/ReceiptHeader'
 import { RecipientView } from './components/RecipientView'
@@ -304,9 +305,13 @@ export default function App() {
     }
 
     openGiftFromHash()
-    if (new URLSearchParams(window.location.search).get('debug') === 'materials') {
+    const debugParam = new URLSearchParams(window.location.search).get('debug')
+    if (debugParam === 'materials') {
       setMode('debug')
       controller.showMaterialDebug()
+    } else if (debugParam === 'models') {
+      setMode('gallery')
+      controller.setPaused(true)
     }
     window.addEventListener('hashchange', openGiftFromHash)
 
@@ -916,6 +921,21 @@ export default function App() {
         />
       )}
 
+      {mode === 'gallery' && (
+        <ModelsGallery
+          graphicsQuality={settings.graphicsQuality}
+          onChangeQuality={(q) => setSettings((s) => ({ ...s, graphicsQuality: q }))}
+          onClose={() => {
+            if (window.location.search.includes('debug=')) {
+              history.replaceState(null, '', window.location.pathname + window.location.hash)
+            }
+            setMode('hub')
+            stageRef.current?.setPaused(false)
+            stageRef.current?.showHub()
+          }}
+        />
+      )}
+
       {mode === 'debug' && (
         <div className="debug-studio-bar">
           <div className="debug-studio-head">
@@ -957,9 +977,15 @@ export default function App() {
             setSenderName(u.username)
             showToast(`Username updated to @${u.username}`)
           }}
+          onOpenModelsGallery={() => {
+            setSettingsOpen(false)
+            setMode('gallery')
+            stageRef.current?.setPaused(true)
+          }}
           onOpenMaterialStudio={() => {
             setSettingsOpen(false)
             setMode('debug')
+            stageRef.current?.setPaused(false)
             stageRef.current?.showMaterialDebug()
           }}
           onSignIn={() => {

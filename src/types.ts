@@ -21,7 +21,7 @@ export type DishId =
   | 'turon'
   | 'buko-pandan'
 
-export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge' | 'debug'
+export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge' | 'debug' | 'gallery'
 
 export type StepActionType =
   | 'chop'

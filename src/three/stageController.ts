@@ -128,6 +128,7 @@ export class StageController {
   private rafId = 0
   private clock = new THREE.Clock()
   private disposed = false
+  private paused = false
 
   private shadowPlane: THREE.Mesh
   private softBlob: THREE.Mesh
@@ -2134,9 +2135,15 @@ export class StageController {
     }
   }
 
+  public setPaused(p: boolean) {
+    this.paused = p
+    if (!p) this.clock.getDelta()
+  }
+
   private loop = () => {
     if (this.disposed) return
     this.rafId = requestAnimationFrame(this.loop)
+    if (this.paused) return
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.elapsedTime
 

@@ -9,6 +9,7 @@ interface SettingsPopoverProps {
   user: UserAccount | null
   onChange: (next: AppSettings) => void
   onUpdateUser: (next: UserAccount) => void
+  onOpenModelsGallery: () => void
   onOpenMaterialStudio: () => void
   onSignIn: () => void
   onSignOut: () => void
@@ -20,6 +21,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   user,
   onChange,
   onUpdateUser,
+  onOpenModelsGallery,
   onOpenMaterialStudio,
   onSignIn,
   onSignOut,
@@ -190,6 +192,18 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           type="button"
           className="soft-pill-btn compact"
           style={{ width: '100%', marginTop: 8 }}
+          onClick={() => {
+            sfx.tap()
+            onOpenModelsGallery()
+          }}
+        >
+          Browse 3D Models Gallery
+        </button>
+
+        <button
+          type="button"
+          className="soft-pill-btn compact"
+          style={{ width: '100%', marginTop: 6 }}
           onClick={() => {
             sfx.tap()
             onOpenMaterialStudio()
