@@ -662,6 +662,31 @@
   color: var(--ink-muted);
 }
 
+.dish-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.dish-tile {
+  padding: 13px 10px 11px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid var(--bg-oat);
+  box-shadow: 0 4px 12px rgba(72, 103, 122, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.dish-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--blue-stove);
+}
+.dish-tile .dish-name {
+  font-size: 16.5px;
+}
+
 .dish-shelf {
   display: flex;
   flex-direction: column;
@@ -1318,13 +1343,14 @@
 }
 .fridge-magnet {
   position: absolute;
-  padding: 6px 10px;
+  padding: 5px;
   border-radius: 14px;
-  border: 2.5px solid #fffefd;
-  box-shadow: 0 5px 12px rgba(110, 96, 130, 0.2);
+  background: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 5px 12px rgba(72, 103, 122, 0.18);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   cursor: grab;
   touch-action: none;
 }

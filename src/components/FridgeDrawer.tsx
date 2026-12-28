@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X, DoorOpen, Pencil, Plus, Trash2, MailOpen } from 'lucide-react'
-import { DISHES, EXTRA_MAGNET_PALETTE } from '../data/recipes'
+import { DISHES, EXTRA_MAGNET_IDS } from '../data/recipes'
 import type { DoodleStroke, FridgeEntry, FridgeMagnet } from '../types'
 import { sfx } from '../audio/soundEngine'
+import { DishIcon, ToppingIcon } from './ToppingIcon'
 
 interface FridgeDrawerProps {
   entries: FridgeEntry[]
@@ -38,7 +39,7 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.strokeStyle = '#7c8f9c'
+    ctx.strokeStyle = '#6f8ea1'
     ctx.lineWidth = 3.2
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
@@ -60,18 +61,16 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
   }
 
   const handleAddMagnet = () => {
-    sfx.playClink()
-    const pick = EXTRA_MAGNET_PALETTE[Math.floor(Math.random() * EXTRA_MAGNET_PALETTE.length)]
+    sfx.clink()
+    const pick = EXTRA_MAGNET_IDS[Math.floor(Math.random() * EXTRA_MAGNET_IDS.length)]
     onUpdateMagnets([
       ...magnets,
       {
         id: `m-${Date.now()}`,
-        emoji: pick.emoji,
-        label: pick.label,
-        x: 25 + Math.random() * 45,
-        y: 25 + Math.random() * 45,
+        iconId: pick,
+        x: 24 + Math.random() * 46,
+        y: 24 + Math.random() * 46,
         rot: (Math.random() - 0.5) * 18,
-        color: pick.color,
       },
     ])
   }
@@ -93,13 +92,13 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
             <button
               className="soft-pill-btn compact"
               onClick={() => {
-                sfx.playPop()
+                sfx.tap()
                 setDoorOpen((v) => !v)
               }}
             >
-              <DoorOpen size={15} /> {doorOpen ? 'Decorate door' : `Open (${entries.length})`}
+              <DoorOpen size={15} /> {doorOpen ? 'Door' : `Inside (${entries.length})`}
             </button>
-            <button className="modal-close inline" onClick={onClose} aria-label="Close fridge">
+            <button className="modal-close inline" onClick={onClose} aria-label="Close">
               <X size={18} />
             </button>
           </div>
@@ -130,7 +129,7 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
                 const pt = chalkPos(ev)
                 activeStroke.current.push(pt)
                 const ctx = chalkRef.current.getContext('2d')!
-                ctx.strokeStyle = '#7c8f9c'
+                ctx.strokeStyle = '#6f8ea1'
                 ctx.lineWidth = 3.2
                 ctx.lineCap = 'round'
                 const prev = activeStroke.current[activeStroke.current.length - 2]
@@ -156,40 +155,38 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
                 style={{
                   left: `${m.x}%`,
                   top: `${m.y}%`,
-                  backgroundColor: m.color,
                   transform: `rotate(${m.rot}deg)`,
                 }}
                 onPointerDown={(ev) => {
                   if (drawMode) return
                   ev.stopPropagation()
-                  sfx.playClink()
+                  sfx.clink()
                   setDragId(m.id)
                 }}
-                aria-label={`${m.label} magnet`}
+                aria-label="Magnet"
               >
-                <span>{m.emoji}</span>
-                <small>{m.label}</small>
+                <ToppingIcon id={m.iconId} size={32} />
               </button>
             ))}
 
             <div className="fridge-door-tools">
               <button className="soft-pill-btn compact" onClick={handleAddMagnet}>
-                <Plus size={14} /> Add magnet
+                <Plus size={14} /> Magnet
               </button>
               <button
                 className={`soft-pill-btn compact ${drawMode ? 'active' : ''}`}
                 onClick={() => {
-                  sfx.playPop()
+                  sfx.tap()
                   setDrawMode((v) => !v)
                 }}
               >
-                <Pencil size={14} /> {drawMode ? 'Done drawing' : 'Crayon'}
+                <Pencil size={14} /> {drawMode ? 'Done' : 'Draw'}
               </button>
               {chalk.length > 0 && (
                 <button
                   className="soft-pill-btn compact"
                   onClick={() => {
-                    sfx.playPop()
+                    sfx.tap()
                     onUpdateChalk([])
                   }}
                 >
@@ -202,29 +199,25 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
           <div className="fridge-inside">
             {entries.length === 0 ? (
               <div className="fridge-empty">
-                <span className="fridge-empty-icon">🧊</span>
-                <p>No dishes waiting inside yet.</p>
-                <small>Cook a dish or open a friend&apos;s link to keep it chilled here!</small>
+                <p>Empty.</p>
               </div>
             ) : (
               <div className="fridge-grid">
                 {entries.map((entry) => {
                   const dish = DISHES[entry.payload.dishId]
+                  if (!dish) return null
                   return (
                     <div key={entry.id} className="fridge-item">
                       {entry.thumbnail ? (
                         <img src={entry.thumbnail} alt={dish.name} className="fridge-thumb" />
                       ) : (
                         <div className="fridge-thumb placeholder">
-                          {dish.id === 'adobo' ? '🍗' : dish.id === 'sinigang' ? '🍜' : '🍮'}
+                          <DishIcon id={dish.id} size={44} />
                         </div>
                       )}
                       <div className="fridge-item-meta">
                         <span className="fridge-kind">
-                          {entry.kind === 'received' ? 'From ' : 'Sent to '}
-                          {entry.kind === 'received'
-                            ? entry.payload.senderName
-                            : entry.payload.recipientName}
+                          {entry.kind === 'received' ? entry.payload.senderName : entry.payload.recipientName}
                         </span>
                         <strong>{dish.name}</strong>
                       </div>
@@ -232,7 +225,7 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
                         <button
                           className="fridge-open-btn"
                           onClick={() => {
-                            sfx.playPaper()
+                            sfx.paper()
                             onOpenEntry(entry)
                           }}
                         >
@@ -241,10 +234,10 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
                         <button
                           className="fridge-del-btn"
                           onClick={() => {
-                            sfx.playPop()
+                            sfx.tap()
                             onRemoveEntry(entry.id)
                           }}
-                          aria-label="Remove keepsake"
+                          aria-label="Remove"
                         >
                           <Trash2 size={13} />
                         </button>

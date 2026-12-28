@@ -107,7 +107,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
   }
 
   const handleSend = () => {
-    sfx.playPaper()
+    sfx.paper()
     setSealing(true)
     setTimeout(() => {
       onSealAndSend()
@@ -168,7 +168,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
               <button
                 className="doodle-clear"
                 onClick={() => {
-                  sfx.playPop()
+                  sfx.tap()
                   onChangeDoodle([])
                 }}
                 aria-label="Clear drawing"
@@ -187,7 +187,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
               className={`stamp-pill ${st.id === stampId ? 'active' : ''}`}
               style={{ '--st-col': st.color } as React.CSSProperties}
               onClick={() => {
-                sfx.playPop()
+                sfx.tap()
                 onChangeStamp(st.id)
               }}
             >

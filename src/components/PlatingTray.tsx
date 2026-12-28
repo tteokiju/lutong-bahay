@@ -1,6 +1,6 @@
 import React from 'react'
 import { RotateCw, Trash2, ArrowRight, Plus } from 'lucide-react'
-import type { DishDef, PlacedGarnish } from '../types'
+import type { DishDef, IngredientId, PlacedGarnish } from '../types'
 import { sfx } from '../audio/soundEngine'
 import { ToppingIcon } from './ToppingIcon'
 
@@ -8,7 +8,7 @@ interface PlatingTrayProps {
   dish: DishDef
   garnishes: PlacedGarnish[]
   selectedUid: string | null
-  onAddGarnish: (garnishId: string) => void
+  onAddGarnish: (garnishId: IngredientId) => void
   onRotateSelected: () => void
   onRemoveSelected: () => void
   onDonePlating: () => void
@@ -32,31 +32,30 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
     <div className="plating-panel">
       {selectedUid && (
         <div className="plating-edit-bar">
-          <span className="plating-edit-hint">Drag to move</span>
           <button
             className="plating-mini-btn"
             onClick={() => {
-              sfx.playPop()
+              sfx.tap()
               onRotateSelected()
             }}
-            aria-label="Rotate garnish"
+            aria-label="Rotate"
           >
             <RotateCw size={14} /> Rotate
           </button>
           <button
             className="plating-mini-btn danger"
             onClick={() => {
-              sfx.playPop()
+              sfx.tap()
               onRemoveSelected()
             }}
-            aria-label="Remove garnish"
+            aria-label="Remove"
           >
             <Trash2 size={14} /> Remove
           </button>
         </div>
       )}
 
-      <div className="garnish-scroll" role="list" aria-label="Plating garnishes">
+      <div className="garnish-scroll" role="list" aria-label="Toppings">
         {dish.garnishes.map((g) => {
           const used = countById[g.id] || 0
           const disabled = used >= g.maxCount
@@ -66,7 +65,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
               className={`garnish-sticker ${disabled ? 'disabled' : ''}`}
               disabled={disabled}
               onClick={() => {
-                sfx.playClink()
+                sfx.clink()
                 onAddGarnish(g.id)
               }}
               role="listitem"
@@ -89,7 +88,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
       <button
         className="cta-blue full"
         onClick={() => {
-          sfx.playChime(false)
+          sfx.tok()
           onDonePlating()
         }}
       >

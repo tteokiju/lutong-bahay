@@ -1,13 +1,14 @@
-export type DishId = 'adobo' | 'sinigang' | 'leche-flan'
+export type DishId =
+  | 'adobo'
+  | 'sinigang'
+  | 'leche-flan'
+  | 'halo-halo'
+  | 'bulalo'
+  | 'kare-kare'
+  | 'lumpia'
+  | 'sisig'
 
-export type AppMode =
-  | 'hub'
-  | 'cook'
-  | 'plate'
-  | 'letter'
-  | 'share'
-  | 'recipient'
-  | 'fridge'
+export type AppMode = 'hub' | 'cook' | 'plate' | 'letter' | 'share' | 'recipient' | 'fridge'
 
 export type StepActionType =
   | 'chop'
@@ -18,49 +19,157 @@ export type StepActionType =
   | 'whisk'
   | 'heat'
   | 'flip'
+  | 'fry'
+  | 'crack'
+  | 'skim'
+  | 'shave'
+  | 'roll'
+  | 'squeeze'
 
-export interface DishVariant {
-  id: string
+export type IngredientId =
+  // sliceable / whole produce
+  | 'garlic'
+  | 'tomato'
+  | 'onion'
+  | 'carrot'
+  | 'pork-grilled'
+  // prepped
+  | 'garlic-chips'
+  | 'tomato-wedge'
+  | 'onion-slices'
+  | 'onion-half'
+  | 'carrot-bits'
+  // proteins
+  | 'chicken-raw'
+  | 'chicken'
+  | 'pork-belly-raw'
+  | 'pork-belly'
+  | 'pork-rib'
+  | 'shrimp'
+  | 'beef-shank'
+  | 'oxtail'
+  | 'pork-slab'
+  | 'pork-bits'
+  | 'ground-pork'
+  // eggs
+  | 'egg'
+  | 'egg-yolk'
+  | 'egg-half'
+  | 'egg-sunny'
+  // aromatics & greens
+  | 'bay-leaf'
+  | 'peppercorns'
+  | 'chili'
+  | 'chili-green'
+  | 'chili-rings'
+  | 'calamansi'
+  | 'scallions'
+  | 'radish'
+  | 'okra'
+  | 'kangkong'
+  | 'pechay'
+  | 'cabbage'
+  | 'corn'
+  | 'eggplant-slice'
+  | 'sitaw'
+  | 'rice'
+  // lumpia
+  | 'lumpia'
+  | 'lumpia-raw'
+  // halo-halo
+  | 'ice'
+  | 'red-beans'
+  | 'nata'
+  | 'kaong'
+  | 'gulaman'
+  | 'banana'
+  | 'ube'
+  | 'flan-slice'
+  | 'ice-cream'
+  | 'pinipig'
+  // sides & sweets
+  | 'peanuts'
+  | 'bagoong'
+  | 'chili-sauce'
+  | 'caramel-drip'
+  | 'langka'
+  | 'macapuno'
+  | 'cherry'
+  | 'mint'
+
+/** `$key` tokens resolve through the active variant's `swap` table. */
+export type IngredientRef = IngredientId | `$${string}`
+
+export type VesselKind =
+  | 'palayok'
+  | 'pot'
+  | 'stockpot'
+  | 'pan'
+  | 'wok'
+  | 'grill'
+  | 'sizzling'
+  | 'bowl'
+  | 'glass'
+  | 'llanera'
+
+export interface PourDef {
   label: string
-  tagline: string
-  accent: string
-  swatch: string
+  color: string
+  kind: 'bottle' | 'can' | 'jar' | 'bowl'
+  thick?: boolean
+}
+
+export interface StepConfig {
+  vessel?: VesselKind
+  /** Ingredients already sitting in the vessel when this step begins */
+  contents?: IngredientRef[]
+  /** Liquid already in the vessel (null = dry) */
+  liquid?: string | null
+  liquidOpacity?: number
+  level?: number
+  /** Interactive ingredients (chop, drop, fry) */
+  items?: IngredientRef[]
+  /** Cuts per chop item */
+  cuts?: number
+  pours?: PourDef[]
+  liquidTo?: string
+  levelTo?: number
+  fromColor?: string
+  toColor?: string
+  swirl?: string
+  heatMode?: 'simmer' | 'boil' | 'caramelize' | 'steam'
+  duration?: number
+  count?: number
+  /** Halo-halo: ice is already shaved into the glass */
+  iced?: boolean
+  /** Drop onto the top of the contents (halo-halo toppings) */
+  onTop?: boolean
 }
 
 export interface CookingStepDef {
   id: string
-  number: string
   title: string
-  instruction: string
+  hint: string
   action: StepActionType
-  /** Color of liquid or secondary element where applicable */
-  color?: string
-  /** Optional secondary accent color (e.g., second bottle/ingredient) */
-  secondaryColor?: string
-  /** Human-readable tool / ingredient label shown inside receipt card */
-  badge: string
-  /** Emoji or short icon key rendered in the receipt header */
-  icon: string
-  /** Target count for progress (chops, drops, stirs, seconds) */
-  target: number
-  /** Label for the action pill button when ready / hint */
-  ctaHint?: string
+  config: StepConfig
+}
+
+export interface DishVariant {
+  id: string
+  label: string
+  swap?: Record<string, IngredientId>
 }
 
 export interface GarnishDef {
-  id: string
+  id: IngredientId
   label: string
-  emoji: string
-  color: string
-  accent: string
   maxCount: number
   scale: number
 }
 
 export interface PlacedGarnish {
   uid: string
-  garnishId: string
-  /** Local coordinates relative to plate center (-1.2 .. 1.2) */
+  garnishId: IngredientId
   x: number
   z: number
   rotY: number
@@ -75,17 +184,16 @@ export interface StampDef {
   motif: 'sampaguita' | 'sun' | 'calamansi' | 'ube' | 'heart' | 'jeep'
 }
 
+export type BiteSound = 'crunch' | 'soft' | 'slurp' | 'chew' | 'icy'
+
 export interface DishDef {
   id: DishId
   name: string
   subtitle: string
-  description: string
-  categoryLabel: string
-  accentColor: string
-  bgTint: string
   eatVerb: string
   eatActionLabel: string
   totalBites: number
+  biteSound: BiteSound
   biteToastMessages: string[]
   variants: DishVariant[]
   steps: CookingStepDef[]
@@ -120,12 +228,10 @@ export interface FridgeEntry {
 
 export interface FridgeMagnet {
   id: string
-  emoji: string
-  label: string
-  x: number // percent 5..88
-  y: number // percent 8..85
+  iconId: IngredientId
+  x: number
+  y: number
   rot: number
-  color: string
 }
 
 export interface AppSettings {

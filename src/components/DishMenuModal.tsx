@@ -20,13 +20,15 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
     initialDishId ? DISH_LIST.find((d) => d.id === initialDishId) || null : null,
   )
   const [variantId, setVariantId] = useState<string>(
-    initialDishId
-      ? DISH_LIST.find((d) => d.id === initialDishId)?.variants[0].id || ''
-      : '',
+    initialDishId ? DISH_LIST.find((d) => d.id === initialDishId)?.variants[0].id || '' : '',
   )
 
   const handlePickDish = (d: DishDef) => {
-    sfx.playPop()
+    sfx.tap()
+    if (d.variants.length <= 1) {
+      onStartDish(d.id, d.variants[0].id)
+      return
+    }
     setSelectedDish(d)
     setVariantId(d.variants[0].id)
   }
@@ -34,9 +36,8 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="menu-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        {/* Pastel blue striped bakery awning header */}
         <div className="menu-awning" aria-hidden="true" />
-        <button className="modal-close" onClick={onClose} aria-label="Close menu">
+        <button className="modal-close" onClick={onClose} aria-label="Close">
           <X size={18} />
         </button>
 
@@ -45,22 +46,13 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
             <div className="menu-header">
               <h2 className="menu-title">Menu</h2>
             </div>
-            <div className="dish-shelf">
+            <div className="dish-grid">
               {DISH_LIST.map((dish) => (
-                <button
-                  key={dish.id}
-                  className="dish-card"
-                  style={{ '--card-tint': dish.bgTint } as React.CSSProperties}
-                  onClick={() => handlePickDish(dish)}
-                >
+                <button key={dish.id} className="dish-tile" onClick={() => handlePickDish(dish)}>
                   <div className="dish-sticker">
-                    <DishIcon id={dish.id} size={38} />
+                    <DishIcon id={dish.id} size={40} />
                   </div>
-                  <div className="dish-info">
-                    <strong className="dish-name">{dish.name}</strong>
-                    <span className="dish-sub">{dish.subtitle}</span>
-                  </div>
-                  <span className="dish-arrow">→</span>
+                  <strong className="dish-name">{dish.name}</strong>
                 </button>
               ))}
             </div>
@@ -70,15 +62,15 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
             <button
               className="menu-back-link"
               onClick={() => {
-                sfx.playPop()
+                sfx.tap()
                 setSelectedDish(null)
               }}
             >
-              ← All dishes
+              ← Menu
             </button>
             <div className="menu-header">
               <div className="dish-sticker lg">
-                <DishIcon id={selectedDish.id} size={50} />
+                <DishIcon id={selectedDish.id} size={52} />
               </div>
               <h2 className="menu-title">{selectedDish.name}</h2>
             </div>
@@ -91,14 +83,12 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
                     key={v.id}
                     className={`variant-chip ${active ? 'active' : ''}`}
                     onClick={() => {
-                      sfx.playPop()
+                      sfx.tap()
                       setVariantId(v.id)
                     }}
                   >
-                    <span className="variant-swatch" style={{ backgroundColor: v.swatch }} />
                     <span className="variant-text">
                       <strong>{v.label}</strong>
-                      <small>{v.tagline}</small>
                     </span>
                     <span className="variant-radio">{active ? '✓' : ''}</span>
                   </button>
@@ -109,7 +99,7 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
             <button
               className="cta-blue full"
               onClick={() => {
-                sfx.playChime(false)
+                sfx.tok()
                 onStartDish(selectedDish.id, variantId)
               }}
             >

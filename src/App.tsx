@@ -20,6 +20,7 @@ import type {
   FridgeEntry,
   FridgeMagnet,
   GiftPayload,
+  IngredientId,
   PlacedGarnish,
 } from './types'
 import { clearGiftHash, decodeGiftFromHash, encodeGiftLink } from './utils/share'
@@ -39,31 +40,26 @@ export default function App() {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<StageController | null>(null)
 
-  // Persistent state
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
   const [fridgeEntries, setFridgeEntries] = useState<FridgeEntry[]>(() => loadFridgeEntries())
   const [magnets, setMagnets] = useState<FridgeMagnet[]>(() => loadMagnets())
   const [chalk, setChalk] = useState<DoodleStroke[]>(() => loadFridgeChalk())
 
-  // Active flow state
   const [mode, setMode] = useState<AppMode>('hub')
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPreselect, setMenuPreselect] = useState<DishId | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [fridgeOpen, setFridgeOpen] = useState(false)
 
-  // Cooking state
   const [dishId, setDishId] = useState<DishId>('adobo')
   const [variantId, setVariantId] = useState<string>('chicken')
   const [stepIndex, setStepIndex] = useState(0)
   const [stepProgress, setStepProgress] = useState(0)
   const [stepTarget, setStepTarget] = useState(1)
 
-  // Plating state
   const [garnishes, setGarnishes] = useState<PlacedGarnish[]>([])
   const [selectedGarnishUid, setSelectedGarnishUid] = useState<string | null>(null)
 
-  // Letter & share state
   const [senderName, setSenderName] = useState('')
   const [recipientName, setRecipientName] = useState('')
   const [letterText, setLetterText] = useState('')
@@ -73,7 +69,6 @@ export default function App() {
   const [shareUrl, setShareUrl] = useState('')
   const [savedCurrentToFridge, setSavedCurrentToFridge] = useState(false)
 
-  // Recipient mode state
   const [activeGift, setActiveGift] = useState<GiftPayload | null>(null)
   const [envelopeOpened, setEnvelopeOpened] = useState(false)
   const [bitesTaken, setBitesTaken] = useState(0)
@@ -81,9 +76,6 @@ export default function App() {
   const currentDish = DISHES[activeGift && mode === 'recipient' ? activeGift.dishId : dishId]
   const currentStep = currentDish.steps[stepIndex]
 
-  // Keep refs fresh for StageController callbacks
-  const modeRef = useRef(mode)
-  modeRef.current = mode
   const dishIdRef = useRef(dishId)
   dishIdRef.current = dishId
   const variantIdRef = useRef(variantId)
@@ -103,17 +95,14 @@ export default function App() {
       setStepIndex(nextIdx)
       const nextStep = dish.steps[nextIdx]
       setStepProgress(0)
-      setStepTarget(nextStep.target)
       stageRef.current?.showCookingStep(dishIdRef.current, variantIdRef.current, nextStep)
     } else {
-      // Enter Plating Studio!
       setMode('plate')
       setSelectedGarnishUid(null)
       stageRef.current?.showPlateMode(dishIdRef.current, variantIdRef.current, [])
     }
   }, [])
 
-  // Mount Three.js StageController once
   useEffect(() => {
     if (!hostRef.current) return
     const controller = new StageController(hostRef.current, {
@@ -125,20 +114,15 @@ export default function App() {
         setStepProgress(p)
         setStepTarget(t)
       },
-      onStepComplete: () => {
-        advanceStep()
-      },
+      onStepComplete: () => advanceStep(),
       onGarnishSelect: (uid) => setSelectedGarnishUid(uid),
       onGarnishMove: (uid, x, z) => {
         setGarnishes((prev) => prev.map((g) => (g.uid === uid ? { ...g, x, z } : g)))
       },
-      onEatBite: (taken) => {
-        setBitesTaken(taken)
-      },
+      onEatBite: (taken) => setBitesTaken(taken),
     })
     stageRef.current = controller
 
-    // Check if opened via a shared gift URL (#gift=...)
     const gift = decodeGiftFromHash()
     if (gift) {
       setActiveGift(gift)
@@ -155,17 +139,12 @@ export default function App() {
     }
   }, [advanceStep])
 
-  // Sync garnish additions/rotations/removals with 3D scene
   useEffect(() => {
-    if (mode === 'plate') {
-      stageRef.current?.syncGarnishes(garnishes)
-    }
+    if (mode === 'plate') stageRef.current?.syncGarnishes(garnishes)
   }, [garnishes, mode])
 
   useEffect(() => {
-    if (mode === 'plate') {
-      stageRef.current?.setSelectedGarnish(selectedGarnishUid)
-    }
+    if (mode === 'plate') stageRef.current?.setSelectedGarnish(selectedGarnishUid)
   }, [selectedGarnishUid, mode])
 
   const startDish = (dId: DishId, vId: string) => {
@@ -184,20 +163,18 @@ export default function App() {
 
     const firstStep = DISHES[dId].steps[0]
     setStepProgress(0)
-    setStepTarget(firstStep.target)
     setMode('cook')
     stageRef.current?.showCookingStep(dId, vId, firstStep)
   }
 
   const goBack = () => {
-    sfx.playPop()
+    sfx.tap()
     if (mode === 'cook') {
       if (stepIndex > 0) {
         const prev = stepIndex - 1
         setStepIndex(prev)
         const s = DISHES[dishId].steps[prev]
         setStepProgress(0)
-        setStepTarget(s.target)
         stageRef.current?.showCookingStep(dishId, variantId, s)
       } else {
         setMode('hub')
@@ -219,14 +196,13 @@ export default function App() {
     }
   }
 
-  const handleAddGarnish = (garnishId: string) => {
+  const handleAddGarnish = (garnishId: IngredientId) => {
     const def = currentDish.garnishes.find((g) => g.id === garnishId)
     if (!def) return
     const uid = `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    // Spread new garnishes cleanly around the plate rim so they never hide under meat
     const count = garnishes.length
-    const angle = (count * 1.35) + 0.55
-    const rad = currentDish.id === 'adobo' ? 0.92 : currentDish.id === 'sinigang' ? 0.62 : 0.58
+    const angle = count * 1.35 + 0.55
+    const rad = currentDish.id === 'halo-halo' ? 0.36 : currentDish.id === 'adobo' ? 0.92 : 0.62
     const next: PlacedGarnish = {
       uid,
       garnishId,
@@ -296,31 +272,24 @@ export default function App() {
     setEnvelopeOpened(true)
     setBitesTaken(0)
     setSavedCurrentToFridge(true)
-    stageRef.current?.showEatMode(
-      entry.payload.dishId,
-      entry.payload.variantId,
-      entry.payload.garnishes,
-      0,
-    )
+    stageRef.current?.showEatMode(entry.payload.dishId, entry.payload.variantId, entry.payload.garnishes, 0)
   }
 
   return (
     <div className="app-shell sprinkle-bg">
-      {/* Live 3D Three.js Diorama Canvas */}
       <div ref={hostRef} className="stage-canvas-host" />
 
-      {/* Minimal circular floating corner navigation */}
       <CornerNav
         leftKind={mode === 'hub' ? 'fridge' : 'back'}
         leftBadgeCount={fridgeEntries.length}
         onLeft={() => {
-          sfx.playPop()
+          sfx.tap()
           if (mode === 'hub') setFridgeOpen(true)
           else goBack()
         }}
         rightKind={mode === 'hub' ? 'menu' : 'settings'}
         onRight={() => {
-          sfx.playPop()
+          sfx.tap()
           if (mode === 'hub') {
             setMenuPreselect(null)
             setMenuOpen(true)
@@ -330,7 +299,6 @@ export default function App() {
         }}
       />
 
-      {/* ---------- HUB MODE ---------- */}
       {mode === 'hub' && (
         <>
           <header className="hub-top">
@@ -342,42 +310,27 @@ export default function App() {
               <button
                 className="cta-blue full"
                 onClick={() => {
-                  sfx.playPop()
+                  sfx.tap()
                   setMenuPreselect(null)
                   setMenuOpen(true)
                 }}
               >
                 Cook
               </button>
-              <button
-                className="menu-badge-btn"
-                onClick={() => {
-                  sfx.playPop()
-                  setMenuPreselect(null)
-                  setMenuOpen(true)
-                }}
-                aria-label="Open menu"
-              >
-                <span>📖</span>
-                menu
-              </button>
             </div>
           </footer>
         </>
       )}
 
-      {/* ---------- COOK MODE ---------- */}
       {mode === 'cook' && currentStep && (
         <>
           <div className="receipt-wrap">
             <ReceiptHeader
-              icon={currentStep.icon}
-              stepNumber={currentStep.number}
               title={currentStep.title}
               instruction={
                 currentStep.action === 'packet' && stepProgress >= 1
                   ? 'Drag over pot to pour'
-                  : currentStep.instruction
+                  : currentStep.hint
               }
               progress={stepProgress}
               target={stepTarget}
@@ -386,10 +339,7 @@ export default function App() {
 
           <div className="cook-bottom">
             {settings.showAssist && (
-              <button
-                className="quiet-link"
-                onClick={() => stageRef.current?.autoCompleteCurrentStep()}
-              >
+              <button className="quiet-link" onClick={() => stageRef.current?.autoCompleteCurrentStep()}>
                 Do it for me
               </button>
             )}
@@ -397,15 +347,10 @@ export default function App() {
         </>
       )}
 
-      {/* ---------- PLATE MODE ---------- */}
       {mode === 'plate' && (
         <>
           <div className="receipt-wrap">
-            <ReceiptHeader
-              icon="🍽️"
-              title={`Plate ${currentDish.name}`}
-              instruction="Tap to add, drag to move"
-            />
+            <ReceiptHeader title={`Plate ${currentDish.name}`} instruction="Tap to add, drag to move" />
           </div>
 
           <PlatingTray
@@ -423,15 +368,10 @@ export default function App() {
         </>
       )}
 
-      {/* ---------- LETTER MODE ---------- */}
       {mode === 'letter' && (
         <>
           <div className="receipt-wrap">
-            <ReceiptHeader
-              icon="💌"
-              title="Write a note"
-              instruction="Tuck in a message"
-            />
+            <ReceiptHeader title="Note" instruction="Tuck in a message" />
           </div>
 
           <LetterComposer
@@ -451,7 +391,6 @@ export default function App() {
         </>
       )}
 
-      {/* ---------- SHARE MODE ---------- */}
       {mode === 'share' && sharePayload && (
         <ShareModal
           dish={currentDish}
@@ -463,12 +402,7 @@ export default function App() {
             setEnvelopeOpened(false)
             setBitesTaken(0)
             setMode('recipient')
-            stageRef.current?.showEatMode(
-              sharePayload.dishId,
-              sharePayload.variantId,
-              sharePayload.garnishes,
-              0,
-            )
+            stageRef.current?.showEatMode(sharePayload.dishId, sharePayload.variantId, sharePayload.garnishes, 0)
           }}
           onSaveToFridge={() => handleSaveGiftToFridge(sharePayload, 'sent')}
           onCookAnother={() => {
@@ -480,22 +414,14 @@ export default function App() {
         />
       )}
 
-      {/* ---------- RECIPIENT MODE ---------- */}
       {mode === 'recipient' && activeGift && (
         <>
           {envelopeOpened && (
             <div className="receipt-wrap">
               <ReceiptHeader
-                icon={activeGift.dishId === 'adobo' ? '🍗' : activeGift.dishId === 'sinigang' ? '🥘' : '🍮'}
-                title={
-                  bitesTaken >= currentDish.totalBites
-                    ? 'Ubos na!'
-                    : currentDish.name
-                }
+                title={bitesTaken >= currentDish.totalBites ? 'Ubos na.' : currentDish.name}
                 instruction={
-                  bitesTaken >= currentDish.totalBites
-                    ? 'All done'
-                    : `Tap to take a ${currentDish.eatVerb}`
+                  bitesTaken >= currentDish.totalBites ? 'All done' : `Tap to take a ${currentDish.eatVerb}`
                 }
                 progress={bitesTaken}
                 target={currentDish.totalBites}
@@ -522,13 +448,8 @@ export default function App() {
         </>
       )}
 
-      {/* ---------- MODALS ---------- */}
       {menuOpen && (
-        <DishMenuModal
-          initialDishId={menuPreselect}
-          onClose={() => setMenuOpen(false)}
-          onStartDish={startDish}
-        />
+        <DishMenuModal initialDishId={menuPreselect} onClose={() => setMenuOpen(false)} onStartDish={startDish} />
       )}
 
       {fridgeOpen && (
@@ -551,11 +472,7 @@ export default function App() {
       )}
 
       {settingsOpen && (
-        <SettingsPopover
-          settings={settings}
-          onChange={setSettings}
-          onClose={() => setSettingsOpen(false)}
-        />
+        <SettingsPopover settings={settings} onChange={setSettings} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   )

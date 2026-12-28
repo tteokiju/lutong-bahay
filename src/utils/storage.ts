@@ -48,7 +48,12 @@ export function removeFridgeEntry(id: string): FridgeEntry[] {
 }
 
 export function loadMagnets(): FridgeMagnet[] {
-  return readJson<FridgeMagnet[]>(KEYS.magnets, DEFAULT_MAGNETS)
+  const saved = readJson<FridgeMagnet[]>(KEYS.magnets, DEFAULT_MAGNETS)
+  // Migrate older emoji-based magnets safely to iconId format
+  if (!Array.isArray(saved) || saved.some((m) => !m.iconId)) {
+    return DEFAULT_MAGNETS
+  }
+  return saved
 }
 
 export function saveMagnets(magnets: FridgeMagnet[]) {

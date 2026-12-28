@@ -27,18 +27,17 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl)
-      sfx.playChime(false)
+      sfx.tap()
       setCopied(true)
       setTimeout(() => setCopied(false), 2200)
     } catch {
-      // Fallback for non-HTTPS contexts
       const ta = document.createElement('textarea')
       ta.value = shareUrl
       document.body.appendChild(ta)
       ta.select()
       document.execCommand('copy')
       document.body.removeChild(ta)
-      sfx.playChime(false)
+      sfx.tap()
       setCopied(true)
       setTimeout(() => setCopied(false), 2200)
     }
@@ -77,7 +76,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         <button
           className="cta-blue full"
           onClick={() => {
-            sfx.playPaper()
+            sfx.paper()
             onPreviewRecipient()
           }}
         >
@@ -88,7 +87,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             className="soft-pill-btn"
             onClick={() => {
-              sfx.playPop()
+              sfx.tap()
               onSaveToFridge()
             }}
             disabled={savedToFridge}
@@ -98,7 +97,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <button
             className="soft-pill-btn"
             onClick={() => {
-              sfx.playPop()
+              sfx.tap()
               onCookAnother()
             }}
           >

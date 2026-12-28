@@ -5,13 +5,18 @@ A cozy 3D web cooking & letter-sending experience inspired by *Loaf Letters* —
 Cook warm dishes step-by-step in a clean muted-blue, muted-orange, and white miniature kitchen, plate them with illustrated pre-made Filipino garnishes, slip a typewriter letter and doodle into an envelope with **vintage Republika ng Pilipinas stamps**, and send a **shareable link** that anyone can open right in their browser to eat bite-by-bite.
 
 ## Highlights
-- **3 Filipino Classics with Twists:** Adobo (*Chicken, Pork Belly, Spicy Coconut*), Sinigang (*Baboy, Hipon, Extra Asim*), and Leche Flan (*Classic Caramel, Ube Halaya, Calamansi Zest*).
-- **Direct Pointer-Following 3D Controls:** Knife follows your cursor over sculpted garlic cloves, pouring bottles drain precisely from their spout opening with splash ripples, whisk/wooden spoon track your touch inside the bowl/pot, burner dial rotates with your drag, and the brushed tin *llanera* lifts to reveal a jiggly flan.
-- **Detailed Realistic Textures & Shadows:** Procedural bump maps for wood grain, clay pores, backsplash grout, rice grains, citrus segments, braised adobo glaze, and glossy caramel drips with 2048×2048 soft shadows.
-- **Custom 3D-Matched Topping Icons:** Clean illustrated SVG icons matching exactly how each garnish looks on the plate.
-- **Bite Marks & Eaten Toppings:** When recipients eat, food portions leave crumbs and nearby toppings visibly get nibbled before disappearing cleanly.
-- **Vintage Filipino Postage Stamps:** Perforated heritage stamps (*Sampaguita, Pilipinas Sun, Calamansi, Mayon Post, Sulat Air, Jeepney*) with Manila postmarks.
-- **Zero-Backend Share Links:** Everything compresses into `#gift=...` via `lz-string` and deploys statically on GitHub Pages.
+- **8 Filipino Classics with Authentic Simplified Steps:**
+  - **Adobo** (*Chicken, Pork Belly, Spicy Gata*) — mince garlic, sear meat, pour toyo & suka, add laurel & peppercorns, simmer.
+  - **Sinigang** (*Baboy, Hipon, Extra Asim*) — slice veggies, tear & pour *Sinigang Mix* foil sachet, add *gulay*, stir.
+  - **Leche Flan** (*Classic, Ube Halaya, Calamansi*) — crack eggs, pour condensed milk, whisk gently, caramelize sugar, unmold *llanera*.
+  - **Halo-Halo** (*Classic, Ube Special, Extra Flan*) — layer sweets in tall glass, crank ice shaver, pour evap milk, crown with ube, flan & scoop.
+  - **Bulalo** (*Classic, Spicy*) — drop marrow beef shanks, skim foam off broth with slotted ladle, add corn & greens, slow simmer.
+  - **Kare-Kare** (*Oxtail, Crispy Pork*) — add meat, pour peanut butter & atsuete sauce, stir thick, add *talong, sitaw & pechay* (served with *bagoong*).
+  - **Lumpia** (*Shanghai, Veggie*) — mince filling, mix bowl, roll wrappers tight, deep-fry golden in wok.
+  - **Sisig** (*Classic Pork, Extra Chili*) — grill pork slab, chop fine, crack egg onto cast-iron sizzling skillet, squeeze fresh calamansi.
+- **Glossy Toy-Food 3D Diorama:** Studio `RoomEnvironment` PBR reflections, gradient custard & dripping caramel, sculpted corn rounds, ruffled cabbage/pechay, bone-in marrow shank, blue-speckled ceramic plates, cast-iron sizzling plate, and 2048×2048 soft shadows.
+- **Physically-Modelled Kitchen Foley:** Real-time synthesized impacts (wood board chop, eggshell crack, porcelain clink), Minnaert liquid bubbles, Poisson frying crackles, foil tear, ice scraping, and dish-matched eating sounds — no synthetic beeps.
+- **Vintage Filipino Stamps & Zero-Backend Sharing:** Perforated *PILIPINAS* stamps, typewriter notes, doodles, bite marks & disappearing toppings, all compressed into `#gift=...`.
 
 ## Local Development
 

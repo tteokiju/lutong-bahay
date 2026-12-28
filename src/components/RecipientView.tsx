@@ -62,7 +62,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
           <button
             className="sealed-envelope-btn"
             onClick={() => {
-              sfx.playPaper()
+              sfx.paper()
               onOpenEnvelope()
             }}
           >
@@ -100,7 +100,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
             <button
               className="letter-hide-btn"
               onClick={() => {
-                sfx.playPop()
+                sfx.tap()
                 setShowLetter(false)
               }}
             >
@@ -122,7 +122,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
           <button
             className="soft-pill-btn"
             onClick={() => {
-              sfx.playPaper()
+              sfx.paper()
               setShowLetter(true)
             }}
           >
@@ -138,7 +138,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
           <button
             className="cta-blue full"
             onClick={() => {
-              sfx.playPop()
+              sfx.tap()
               onSaveToFridge()
             }}
             disabled={savedToFridge}
