@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { IngredientId, PourDef, VesselKind } from '../types'
+import { buildHybridFoodMesh } from './foodAssetLoader'
 import { castIron, ceramic, cookable, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
-import { createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
+import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels } from './proceduralGeometry'
+import { createRealisticFoodMaterial, createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
 import {
   createBlueSpecklePlateTexture,
   createBraisedMeatTexture,
@@ -76,20 +78,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
   const g = new THREE.Group()
   switch (id) {
     case 'garlic': {
-      const pts = [
-        new THREE.Vector2(0, 0),
-        new THREE.Vector2(0.16, 0.03),
-        new THREE.Vector2(0.24, 0.14),
-        new THREE.Vector2(0.18, 0.28),
-        new THREE.Vector2(0.06, 0.39),
-        new THREE.Vector2(0, 0.43),
-      ]
-      const clove = mesh(new THREE.LatheGeometry(pts, 20), toy('#f7efe0', { rough: 0.42, clear: 0.35 }))
-      clove.scale.set(1.1, 1, 0.85)
-      g.add(clove)
-      const root = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.04, 12), matte('#c9ab88'))
-      root.position.y = 0.01
-      g.add(root)
+      g.add(buildHybridFoodMesh('garlic', () => createCrustyMesh('garlic', { seed: 11 })))
       break
     }
 
@@ -111,19 +100,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'tomato': {
-      const body = mesh(wobble(new THREE.SphereGeometry(0.29, 24, 18), 0.015, 5, 1), glossy('#e0483a', 0.14))
-      body.scale.set(1.08, 0.84, 1.08)
-      body.position.y = 0.23
-      g.add(body)
-      const calyx = toy('#4f823b', { rough: 0.5 })
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2
-        const sep = mesh(new THREE.ConeGeometry(0.042, 0.15, 6), calyx)
-        sep.rotation.z = Math.PI * 0.44
-        sep.rotation.y = a
-        sep.position.set(Math.cos(a) * 0.07, 0.46, Math.sin(a) * 0.07)
-        g.add(sep)
-      }
+      g.add(buildHybridFoodMesh('tomato', () => createCrustyMesh('tomato', { seed: 19 })))
       break
     }
 
@@ -139,27 +116,27 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       break
     }
 
-    case 'onion':
+    case 'onion': {
+      g.add(buildHybridFoodMesh('onion', () => createCrustyMesh('onion', { seed: 27 })))
+      break
+    }
+
     case 'onion-half': {
-      const outer = glossy('#a45175', 0.24)
-      const body = mesh(new THREE.SphereGeometry(0.26, 22, 16), outer)
-      body.scale.set(1.05, id === 'onion-half' ? 0.56 : 0.92, 1.05)
-      body.position.y = id === 'onion-half' ? 0.14 : 0.22
+      const outer = createRealisticFoodMaterial('bakedCrust', { color: '#9d4a6e', map: null })
+      const geo = new THREE.SphereGeometry(0.26, 28, 18)
+      geo.scale(1.05, 0.56, 1.05)
+      applyOrganicDisplacement(geo, { amplitude: 0.012, frequency: 6, octaves: 3, seed: 33 })
+      const body = mesh(geo, outer)
+      body.position.y = 0.14
       g.add(body)
-      if (id === 'onion-half') {
-        const face = mesh(new THREE.CircleGeometry(0.26, 22), toy('#f7edf2', { rough: 0.34, clear: 0.5 }))
-        face.rotation.x = -Math.PI / 2
-        face.position.y = 0.29
-        g.add(face)
-        const ring = mesh(new THREE.TorusGeometry(0.15, 0.015, 8, 22), toy('#c77ca0', { rough: 0.35 }))
-        ring.rotation.x = Math.PI / 2
-        ring.position.y = 0.295
-        g.add(ring)
-      } else {
-        const tip = mesh(new THREE.ConeGeometry(0.08, 0.16, 12), outer)
-        tip.position.y = 0.46
-        g.add(tip)
-      }
+      const face = mesh(new THREE.CircleGeometry(0.26, 24), createRealisticFoodMaterial('moistInterior', { color: '#f7edf2' }))
+      face.rotation.x = -Math.PI / 2
+      face.position.y = 0.29
+      g.add(face)
+      const ring = mesh(new THREE.TorusGeometry(0.15, 0.015, 8, 22), createRealisticFoodMaterial('moistInterior', { color: '#c77ca0' }))
+      ring.rotation.x = Math.PI / 2
+      ring.position.y = 0.295
+      g.add(ring)
       break
     }
 
@@ -200,37 +177,17 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'chicken-raw':
     case 'chicken': {
-      // Craggy displaced drumstick matching reference image_c665bc.jpg!
       const isRaw = id === 'chicken-raw'
-      const mat = isRaw
-        ? createStylizedFoodMaterial('meatSavory', { color: '#e6b8a8', cookedColor: '#b3662c', roughness: 0.72 })
-        : createStylizedFoodMaterial('friedBatter', { color: '#ffffff', map: getMeatTex('#a65c29'), bumpScale: 0.036 })
-      const pts = [
-        new THREE.Vector2(0, -0.44),
-        new THREE.Vector2(0.19, -0.39),
-        new THREE.Vector2(0.34, -0.18),
-        new THREE.Vector2(0.35, 0.05),
-        new THREE.Vector2(0.25, 0.25),
-        new THREE.Vector2(0.11, 0.37),
-        new THREE.Vector2(0, 0.43),
-      ]
-      const rawGeo = new THREE.LatheGeometry(pts, 32)
-      const meatGeo = isRaw ? wobble(rawGeo, 0.02, 7, 2) : displaceCraggy(rawGeo, 0.052, 12.5, 1.45, 3.7)
-      const meat = mesh(meatGeo, mat)
-      meat.rotation.z = -Math.PI / 2
-      meat.scale.set(0.84, 1, 0.92)
-      meat.position.y = 0.26
-      g.add(meat)
-      const boneMat = createStylizedFoodMaterial('powderyDust', { color: '#f5efe2', roughness: 0.78 })
-      const bone = mesh(new THREE.CylinderGeometry(0.048, 0.06, 0.32, 14), boneMat)
-      bone.rotation.z = Math.PI / 2
-      bone.position.set(0.47, 0.25, 0)
-      g.add(bone)
-      for (const dz of [-0.04, 0.04]) {
-        const k = mesh(new THREE.SphereGeometry(0.062, 12, 10), boneMat)
-        k.position.set(0.62, 0.25, dz)
-        g.add(k)
-      }
+      g.add(
+        buildHybridFoodMesh(id, () =>
+          createCrustyMesh('drumstick', {
+            color: isRaw ? '#e3b2a0' : '#ffffff',
+            map: isRaw ? null : getMeatTex('#a65c29'),
+            cookedColor: isRaw ? '#b3662c' : undefined,
+            seed: isRaw ? 15 : 37,
+          }),
+        ),
+      )
       break
     }
 
@@ -542,21 +499,9 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'corn': {
-      // Sculpted cross-cut sweet corn cob with gleaming yellow kernel rings (Reference Image 4!)
-      const cob = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.32, 20), toy('#f7f1d4', { rough: 0.48 }))
-      cob.position.y = 0.16
-      g.add(cob)
-      const kMat = glossy('#f7cf42', 0.18)
-      const kGeo = new THREE.SphereGeometry(0.072, 10, 8)
-      for (const ry of [0.08, 0.16, 0.24]) {
-        for (let i = 0; i < 11; i++) {
-          const a = (i / 11) * Math.PI * 2 + ry * 3
-          const k = mesh(kGeo, kMat)
-          k.scale.set(1.05, 0.78, 0.9)
-          k.position.set(Math.cos(a) * 0.21, ry, Math.sin(a) * 0.21)
-          g.add(k)
-        }
-      }
+      // Whole displaced sweet corn cob with individual golden kernels over fibrous core!
+      const built = createWholeCornCobWithKernels({ length: 0.62, strips: 8, kernelsPerStrip: 8, seed: 44 })
+      g.add(built.group)
       break
     }
 
@@ -583,32 +528,40 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'rice': {
-      const dome = mesh(
-        new THREE.SphereGeometry(0.56, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.54),
-        toy('#ffffff', { map: getRice(), rough: 0.62, clear: 0.15 }),
+      g.add(
+        buildHybridFoodMesh('rice', () => {
+          const rg = new THREE.Group()
+          const domeGeo = new THREE.SphereGeometry(0.56, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.54)
+          domeGeo.scale(1, 0.72, 1)
+          applyOrganicDisplacement(domeGeo, { amplitude: 0.018, frequency: 13.5, octaves: 3, asymmetry: 0.04, seed: 71 })
+          const dome = mesh(domeGeo, createRealisticFoodMaterial('powderyDust', { color: '#ffffff', map: getRice() }))
+          rg.add(dome)
+          return rg
+        }),
       )
-      dome.scale.set(1, 0.72, 1)
-      g.add(dome)
       break
     }
 
     case 'lumpia-raw':
     case 'lumpia': {
       const isRaw = id === 'lumpia-raw'
-      const geo = new THREE.CapsuleGeometry(0.145, 0.92, 10, 22)
-      geo.rotateZ(Math.PI / 2)
-      const mat = isRaw
-        ? createStylizedFoodMaterial('bakedCrust', { color: '#f4ebd6', cookedColor: '#c98034', map: null })
-        : createStylizedFoodMaterial('friedBatter', { color: '#ffffff', map: getPastry() })
-      const roll = mesh(isRaw ? geo : displaceCraggy(geo, 0.018, 13, 1.4, 2.2), mat)
-      roll.position.y = 0.15
-      g.add(roll)
-      if (!isRaw) {
-        const end = mesh(new THREE.CircleGeometry(0.115, 16), createStylizedFoodMaterial('meatSavory', { color: '#8c512c' }))
-        end.rotation.y = Math.PI / 2
-        end.position.set(0.54, 0.15, 0)
-        g.add(end)
-      }
+      g.add(
+        buildHybridFoodMesh(id, () => {
+          const lg = createCrustyMesh('lumpia', {
+            color: isRaw ? '#f4ebd6' : '#ffffff',
+            map: isRaw ? null : getPastry(),
+            cookedColor: isRaw ? '#c98034' : undefined,
+            seed: isRaw ? 14 : 52,
+          })
+          if (!isRaw) {
+            const end = mesh(new THREE.CircleGeometry(0.115, 16), createRealisticFoodMaterial('meatSavory', { color: '#8c512c' }))
+            end.rotation.y = Math.PI / 2
+            end.position.set(0.54, 0.16, 0)
+            lg.add(end)
+          }
+          return lg
+        }),
+      )
       break
     }
 
@@ -1806,7 +1759,10 @@ export function buildIceShaver(): { group: THREE.Group; crank: THREE.Group } {
 
 export function buildCuttingBoard(): THREE.Group {
   const g = new THREE.Group()
-  const board = mesh(new RoundedBoxGeometry(3.85, 0.24, 2.35, 4, 0.14), matte('#e8dac6', 0.76, { map: getWood(), bumpScale: 0.018 }))
+  const board = mesh(
+    new RoundedBoxGeometry(3.85, 0.24, 2.35, 4, 0.14),
+    createRealisticFoodMaterial('woodBoard', { color: '#ffffff' }),
+  )
   board.position.y = 0.12
   g.add(board)
   const hole = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.26, 22), matte('#cfd6dc'))

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "validate:assets": "node scripts/validate-food-assets.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

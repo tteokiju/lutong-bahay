@@ -56,3 +56,29 @@ export function measureHorizontalRadius(obj: THREE.Object3D, fallback = 0.24): n
   tmpBox.getSize(tmpSize)
   return Math.max(0.1, Math.min(0.62, Math.max(tmpSize.x, tmpSize.z) * 0.44))
 }
+
+/**
+ * Runtime grounding validator — confirms an object neither clips below `supportY`
+ * nor floats more than `maxGap` above it, returning exact diagnostic metrics.
+ */
+export function validateGrounding(
+  obj: THREE.Object3D,
+  supportY: number,
+  maxGap = 0.025,
+): { grounded: boolean; minY: number; deltaY: number; clipped: boolean; floating: boolean } {
+  obj.updateMatrixWorld(true)
+  tmpBox.setFromObject(obj)
+  if (tmpBox.isEmpty()) {
+    return { grounded: true, minY: supportY, deltaY: 0, clipped: false, floating: false }
+  }
+  const deltaY = tmpBox.min.y - supportY
+  const clipped = deltaY < -0.005
+  const floating = deltaY > maxGap
+  return {
+    grounded: !clipped && !floating,
+    minY: tmpBox.min.y,
+    deltaY,
+    clipped,
+    floating,
+  }
+}

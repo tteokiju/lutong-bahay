@@ -22,10 +22,13 @@ import {
   type BuiltPourContainer,
   type BuiltVessel,
 } from './ingredients'
+import { ChopPhysicsWorld } from './chopPhysics'
 import { CrumbPool } from './crumbPool'
+import { initFoodAssetLoader } from './foodAssetLoader'
 import { clampInsideVesselXZ, groundObjectToY } from './grounding'
 import { glossy, liquidMat, matte, mesh, toy } from './materials'
-import { ALL_FOOD_PRESETS, createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
+import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels, type BuiltCornCob } from './proceduralGeometry'
+import { ALL_FOOD_PRESETS, createRealisticFoodMaterial } from './stylizedFoodMaterials'
 import { createShadowCircleTexture, createShavedIceTexture, createSteamSpriteTexture } from './textures'
 
 export type StageViewMode = 'hub' | 'cook' | 'plate' | 'serve' | 'eat' | 'debug'
@@ -84,9 +87,12 @@ interface SpringState {
 }
 
 interface ChopItem {
+  idx: number
   id: IngredientId
   group: THREE.Group
   pieces: THREE.Object3D[]
+  cornCob?: BuiltCornCob
+  cutCap?: THREE.Mesh
   home: THREE.Vector3
   state: 'dock' | 'dragging' | 'on_board' | 'stowing' | 'stowed'
   cutsDone: number
@@ -175,6 +181,7 @@ export class StageController {
   private draggingChopItem: ChopItem | null = null
   private chopStowedCount = 0
   private knifeSwing = 0
+  private chopPhysics = new ChopPhysicsWorld()
   private crumbPool = new CrumbPool(64)
   private debugGroup: THREE.Group | null = null
 
@@ -282,16 +289,20 @@ export class StageController {
     this.renderer.toneMappingExposure = 1.08
     container.appendChild(this.renderer.domElement)
 
-    // Natural kitchen daylight IBL — balanced so food looks organically textured, not shiny plastic!
+    // Initialize shared Three.js r188 GLTFLoader + DRACO/KTX2/Meshopt decoders for CC0 food scans
+    initFoodAssetLoader(this.renderer)
+
+    // Calibrated anti-plastic kitchen daylight: warm directional key + cool subtle hemisphere fill
+    // + low-intensity PMREM studio environment so matte crusts/wood stay genuinely matte!
     const pmrem = new THREE.PMREMGenerator(this.renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.48
+    this.scene.environmentIntensity = 0.36
     pmrem.dispose()
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c5d4df', 0.56)
+    const hemi = new THREE.HemisphereLight('#dceaf7', '#8f7e6c', 0.42)
     this.scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fffbf2', 2.25)
+    const key = new THREE.DirectionalLight('#fff6e6', 2.38)
     key.position.set(-4.2, 8.8, 5.2)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
@@ -302,12 +313,12 @@ export class StageController {
     key.shadow.camera.right = d
     key.shadow.camera.top = d
     key.shadow.camera.bottom = -d
-    key.shadow.bias = -0.0004
-    key.shadow.normalBias = 0.022
-    key.shadow.radius = 3.8
+    key.shadow.bias = -0.00035
+    key.shadow.normalBias = 0.018
+    key.shadow.radius = 3.4
     this.scene.add(key)
 
-    const rim = new THREE.DirectionalLight('#d8e8f4', 0.62)
+    const rim = new THREE.DirectionalLight('#d8e8f4', 0.48)
     rim.position.set(5.5, 4.8, -3.5)
     this.scene.add(rim)
 
@@ -334,6 +345,7 @@ export class StageController {
     this.scene.add(this.softBlob)
 
     this.scene.add(this.activeGroup)
+    this.scene.add(this.chopPhysics.group)
     this.scene.add(this.crumbPool.object)
 
     for (let i = 0; i < 8; i++) {
@@ -404,6 +416,7 @@ export class StageController {
     this.activeChopItem = null
     this.draggingChopItem = null
     this.chopStowedCount = 0
+    this.chopPhysics.clear()
     this.debugGroup = null
     this.fryPieces = []
     this.pourContainers = []
@@ -613,19 +626,31 @@ export class StageController {
     this.activeGroup.add(sideBowl)
 
     const refs = step.config.items || ['garlic', 'onion', 'garlic']
-    const cutsRequired = Math.max(2, step.config.cuts ?? 2) // enforce MINIMUM 2 chops per ingredient!
-    this.stepTarget = refs.length * cutsRequired
     this.chopItems = []
     this.activeChopItem = null
     this.draggingChopItem = null
     this.chopStowedCount = 0
+    this.chopPhysics.clear()
+    this.chopPhysics.setBoardSurface(0.242)
 
+    let totalCuts = 0
     const span = Math.min(3.5, Math.max(0.8, (refs.length - 1) * 0.82))
     refs.forEach((ref, i) => {
       const id = resolveIngredient(ref, this.dishId, this.variantId)
+      const isCorn = id === 'corn'
+      const cutsRequired = isCorn ? Math.max(3, step.config.cuts ?? 3) : Math.max(2, step.config.cuts ?? 2)
+      totalCuts += cutsRequired
+
       const wrapper = new THREE.Group()
-      const piece = buildIngredient(id)
-      // Locked orientation (rotation.y = 0) — NEVER shifts unexpectedly between steps!
+      let piece: THREE.Object3D
+      let cornCob: BuiltCornCob | undefined
+      if (isCorn) {
+        cornCob = createWholeCornCobWithKernels({ length: 0.94, strips: 8, kernelsPerStrip: 11, seed: 61 + i * 11 })
+        piece = cornCob.group
+      } else {
+        piece = buildIngredient(id)
+      }
+      // Locked base orientation (rotation.y = 0) — NEVER shifts unexpectedly between steps!
       wrapper.add(piece)
       const x = refs.length === 1 ? 0 : -span / 2 + (i / (refs.length - 1)) * span
       wrapper.position.set(x, 0.12, 1.78)
@@ -634,9 +659,11 @@ export class StageController {
       wrapper.userData.chopIdx = i
 
       this.chopItems.push({
+        idx: i,
         id,
         group: wrapper,
         pieces: [piece],
+        cornCob,
         home: wrapper.position.clone(),
         state: 'dock',
         cutsDone: 0,
@@ -647,6 +674,7 @@ export class StageController {
         returnHome: false,
       })
     })
+    this.stepTarget = totalCuts
 
     const knife = buildKnife()
     knife.position.set(1.55, 1.05, -0.45)
@@ -677,21 +705,47 @@ export class StageController {
       const x = (col - (cols - 1) / 2) * spacingX
       const z = (row - 1) * spacingZ
 
-      const mat = createStylizedFoodMaterial(entry.preset)
-      let geo: THREE.BufferGeometry
+      let sampleObj: THREE.Object3D
       if (entry.sampleShape === 'drumstick') {
-        geo = displaceCraggy(new THREE.SphereGeometry(0.42, 32, 24), 0.065, 11.5, 1.5, idx + 1)
-      } else if (entry.sampleShape === 'donut') {
-        geo = displaceCraggy(new THREE.TorusGeometry(0.32, 0.14, 18, 36), 0.025, 10, 1.3, idx + 2)
-      } else if (entry.sampleShape === 'box') {
-        geo = displaceCraggy(new THREE.BoxGeometry(0.68, 0.48, 0.56, 12, 12, 12), 0.028, 9, 1.3, idx + 3)
+        sampleObj = createCrustyMesh('drumstick', { seed: 37 })
+      } else if (entry.sampleShape === 'bun') {
+        sampleObj = createCrustyMesh('bun', { seed: 29 })
+      } else if (entry.sampleShape === 'corn') {
+        sampleObj = createWholeCornCobWithKernels({ length: 0.84, strips: 8, kernelsPerStrip: 9, seed: 51 }).group
+      } else if (entry.sampleShape === 'tomato') {
+        sampleObj = createCrustyMesh('tomato', { seed: 19 })
       } else {
-        geo = displaceCraggy(new THREE.SphereGeometry(0.42, 32, 24), 0.02, 8, 1.2, idx + 4)
+        const mat = createRealisticFoodMaterial(entry.preset)
+        let geo: THREE.BufferGeometry
+        if (entry.sampleShape === 'donut') {
+          geo = applyOrganicDisplacement(new THREE.TorusGeometry(0.32, 0.14, 24, 42), {
+            amplitude: 0.024,
+            frequency: 7.5,
+            octaves: 3,
+            seed: idx + 2,
+          })
+        } else if (entry.sampleShape === 'box') {
+          geo = applyOrganicDisplacement(new THREE.BoxGeometry(0.68, 0.44, 0.56, 16, 12, 16), {
+            amplitude: 0.026,
+            frequency: 6.2,
+            octaves: 4,
+            ridgeWeight: entry.preset === 'crinkledFoil' ? 0.65 : 0.25,
+            seed: idx + 3,
+          })
+        } else {
+          geo = applyOrganicDisplacement(new THREE.SphereGeometry(0.4, 36, 26), {
+            amplitude: 0.028,
+            frequency: 7,
+            octaves: 4,
+            ridgeWeight: entry.preset === 'bakedCheeseCorn' ? 0.55 : 0.15,
+            seed: idx + 4,
+          })
+        }
+        sampleObj = mesh(geo, mat)
       }
-      const m = mesh(geo, mat)
-      m.position.set(x, 0.45, z)
-      groundObjectToY(m, 0.02, 0.02)
-      dg.add(m)
+      sampleObj.position.set(x, 0.45, z)
+      groundObjectToY(sampleObj, 0.02, 0.02)
+      dg.add(sampleObj)
     })
 
     this.debugGroup = dg
@@ -1347,58 +1401,118 @@ export class StageController {
     item.cutsDone++
     this.knifeSwing = 1.0
     sfx.chop(item.id.includes('pork') ? 'meat' : item.id === 'garlic' ? 'garlic' : 'veg')
-    this.addTrauma(0.14)
+    sfx.thud(0.75)
+    this.addTrauma(0.16)
 
-    // Spawn grounded cutting-board crumbs flush on board top (y = 0.244)
+    const bladePos = item.group.position.clone().add(new THREE.Vector3(0.08, 0.16, 0))
+
+    // Spawn tiny wood/food crumbs that bounce and settle FLUSH on the cutting board (y = 0.242)!
     this.crumbPool.spawn({
-      origin: item.group.position.clone().add(new THREE.Vector3(0, 0.16, 0)),
-      color: item.id.includes('pork') ? '#7b4022' : '#f3e5c8',
-      floorY: 0.244,
+      origin: bladePos,
+      color: item.id === 'corn' ? '#f5cd48' : item.id.includes('pork') ? '#7b4022' : '#e8d4b2',
+      floorY: 0.242,
       centerX: 0,
       centerZ: -0.22,
-      maxR: 1.55,
-      count: 6,
+      maxR: 1.72,
+      count: 7,
     })
 
-    // Localized slice split feedback while keeping base orientation LOCKED!
-    const spread = item.cutsDone === 1 ? 0.16 : 0.26
-    const scaleSub = item.cutsDone === 1 ? 0.68 : 0.52
-    const newPieces: THREE.Object3D[] = []
-    for (const oldP of item.pieces) {
-      item.group.remove(oldP)
+    if (item.cornCob) {
+      // WHOLE CORN COB REALISTIC SHAVING:
+      // Physically strip longitudinal strips of individual kernels along the blade path to reveal the fibrous core!
+      const cob = item.cornCob
+      const totalStrips = cob.kernelStrips.length
+      const unshaved = []
+      for (let s = 0; s < totalStrips; s++) {
+        if (!cob.shavedStrips.has(s)) unshaved.push(s)
+      }
+      const remainingCuts = Math.max(1, item.cutsRequired - item.cutsDone + 1)
+      const stripBatch = Math.max(2, Math.ceil(unshaved.length / remainingCuts))
+      for (let k = 0; k < Math.min(stripBatch, unshaved.length); k++) {
+        const sIdx = unshaved[k]
+        cob.shavedStrips.add(sIdx)
+        for (const km of cob.kernelStrips[sIdx]) {
+          km.visible = false
+        }
+      }
+      // Spawn loose/clustered golden kernels that physically scatter, bounce & settle on the board!
+      this.chopPhysics.spawnCutPieces({
+        id: 'corn',
+        ownerIdx: item.idx,
+        bladePos,
+        count: 11,
+        scatterSpeed: 1.85,
+      })
+      this.impulseSpring(item.group, -3.4, 240, 12, 1.0)
+    } else {
+      // REAL VISIBLE SLICING (no instant mesh swap, orientation remains strictly locked!):
+      // Shrink remaining hunk smoothly along cut axis & reveal moist fresh cut cross-section cap!
+      const mainPiece = item.pieces[0]
+      if (mainPiece) {
+        const fracLeft = Math.max(0.28, 1 - (item.cutsDone / item.cutsRequired) * 0.66)
+        mainPiece.scale.x = fracLeft
+        mainPiece.position.x = -(1 - fracLeft) * 0.16
+
+        if (!item.cutCap) {
+          const capCol =
+            item.id === 'tomato'
+              ? '#ef7668'
+              : item.id === 'onion'
+                ? '#f4e6ed'
+                : item.id === 'carrot'
+                  ? '#f28c3a'
+                  : item.id.includes('pork')
+                    ? '#d98c80'
+                    : '#f6eed7'
+          const cap = mesh(
+            new THREE.CircleGeometry(0.16, 18),
+            createRealisticFoodMaterial('moistInterior', { color: capCol }),
+          )
+          cap.rotation.y = Math.PI / 2
+          cap.position.set(0.14, 0.16, 0)
+          item.group.add(cap)
+          item.cutCap = cap
+        }
+        item.cutCap.position.x = mainPiece.position.x + fracLeft * 0.18
+        item.cutCap.visible = true
+      }
+
+      // Spawn physical detached cut slices/wedges that fly off the blade, bounce & collide on the board!
+      this.chopPhysics.spawnCutPieces({
+        id: item.id,
+        ownerIdx: item.idx,
+        bladePos,
+        count: 3,
+        scatterSpeed: 1.45,
+      })
+      this.impulseSpring(item.group, -4.0, 230, 12, 1.0)
+      groundObjectToY(item.group, 0.242, 0.004)
     }
-    const count = item.cutsDone === 1 ? 2 : 4
-    for (let i = 0; i < count; i++) {
-      const sub = buildIngredient(item.id)
-      sub.scale.setScalar(scaleSub)
-      const dx = count === 2 ? (i === 0 ? -spread : spread) : ((i % 2) - 0.5) * spread * 1.4
-      const dz = count === 2 ? 0 : (Math.floor(i / 2) - 0.5) * spread * 1.2
-      sub.position.set(dx, 0, dz)
-      // Orientation stays locked (0) — no spinning!
-      item.group.add(sub)
-      this.impulseSpring(sub, -4.4, 230, 11, scaleSub)
-      newPieces.push(sub)
-    }
-    item.pieces = newPieces
-    groundObjectToY(item.group, 0.242, 0.004)
 
     this.stepProgress++
     this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
 
-    // Once minimum chops (>= 2) are met, auto-lift & arc the chopped ingredient to the side prep bowl!
+    // Once minimum chops/shaves are met, sweep all detached physical pieces into the side prep bowl!
     if (item.cutsDone >= item.cutsRequired) {
       item.state = 'stowing'
       item.stowT = 0
       item.stowFrom.copy(item.group.position)
       const angle = this.chopStowedCount * 1.65
-      const r = Math.min(0.32, this.chopStowedCount * 0.08)
-      item.stowTo.set(-2.65 + Math.cos(angle) * r, 0.26 + this.chopStowedCount * 0.03, -0.35 + Math.sin(angle) * r)
+      const r = Math.min(0.28, this.chopStowedCount * 0.07)
+      const bowlTarget = new THREE.Vector3(-2.65 + Math.cos(angle) * r, 0.28 + this.chopStowedCount * 0.03, -0.35 + Math.sin(angle) * r)
+      item.stowTo.copy(bowlTarget)
+      // Sweep every detached physical cut slice / shaved corn kernel cleanly into the side prep bowl!
+      this.chopPhysics.sweepOwnerToBowl(item.idx, bowlTarget)
+      // For corn cob, clear the stripped bare cob off the board as the golden kernel pile sweeps into the bowl
+      if (item.cornCob) {
+        item.stowTo.set(-3.4, 0.45, -1.6)
+      }
       this.chopStowedCount++
       this.activeChopItem = null
       if (this.stepProgress >= this.stepTarget) {
         setTimeout(() => {
           if (!this.disposed) this.completeStep()
-        }, 650)
+        }, 720)
       }
     }
   }
@@ -2053,6 +2167,7 @@ export class StageController {
         if (item.stowT >= 1) {
           item.state = 'stowed'
           item.group.position.copy(item.stowTo)
+          if (item.cornCob) item.group.visible = false
           sfx.clink()
           this.impulseSpring(item.group, -3.2, 220, 11, 1.0)
         }
@@ -2437,9 +2552,10 @@ export class StageController {
     this.renderer.render(this.scene, this.camera)
   }
 
-  /** Fixed 60 Hz physics integrator: directional gravity, wall collisions, sink/float buoyancy, settled crumbs, & squash-stretch springs. */
+  /** Fixed 60 Hz physics integrator: rigid-body chop pieces, settled crumbs, directional drops, buoyancy & springs. */
   private stepFixedPhysics(dt: number, elapsed: number) {
-    // 0. Settled physical crumbs (flush on plate/board bottom — zero floating!)
+    // 0. Rigid-body chopped slices/wedges & shaved corn kernels + settled grounded crumbs!
+    this.chopPhysics.step(dt)
     this.crumbPool.step(dt)
 
     // 1. Damped harmonic jiggle/bounce springs (volume-preserving squash & stretch)

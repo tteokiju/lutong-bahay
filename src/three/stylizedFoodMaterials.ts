@@ -3,36 +3,42 @@ import * as THREE from 'three'
 export type GraphicsQuality = 'high' | 'medium'
 
 /**
- * Food material presets modeled directly after tactile, stylized-realistic
- * collectible food photography (anti-plastic, high roughness variance, porous/craggy relief).
+ * Tactile, anti-plastic realistic food material presets calibrated for Three.js r188.
+ * Every preset pairs a 512x512 baked procedural normalMap + explicit roughnessMap
+ * (with base `roughness: 1.0` so the roughnessMap controls exact micro-surface ranges)
+ * + mottled AO-baked albedo.
  */
 export type FoodMaterialPreset =
-  | 'bakedCrust'       // Toasted bread/buns, golden-amber-to-cream gradients, porous bump
-  | 'friedBatter'      // Craggy fried chicken/lumpia/turon/chicharon crust, warm amber subsurface glow
-  | 'glazedSauce'      // Localized glossy glazes, piped ketchup/mayo/mustard, caramelized bacon/adobo
-  | 'caramelDrip'      // Deep amber transparent-sheen caramel glaze
-  | 'brothLiquid'      // Rich soup/stew broth surface
-  | 'powderyDust'      // Matte dusted powders, berry dust, rice, garlic chips, herb flecks
-  | 'plumpProduce'     // Waxy cherry tomatoes, chilis, calamansi, dimpled produce
-  | 'leafyGreen'       // Undulating veined greens (kangkong, pechay, cabbage, malunggay)
-  | 'eggWhite'         // Soft satin poached/fried egg white
-  | 'eggYolk'          // Translucent glossy golden yolk
-  | 'creamyCustard'    // Silky flan custard, ube cream, melted cheese folds
-  | 'bakedCheeseCorn'  // Bubbly browned baked cheese-corn surface
-  | 'meatSavory'       // Braised/grilled pork, beef shank, oxtail, tapa with seared marbling
-  | 'noodleStrand'     // Wavy satin-matte egg/rice noodles
-  | 'crinkledFoil'     // Crinkled aluminum foil trays & llanera tin
-  | 'ceramicDish'      // Subtle glazed stoneware plates & banded bowls
-  | 'checkeredWrap'    // Matte pastel parchment/cloth checkered wrap
+  | 'bakedCrust'       // Dry toasted bread/buns/garlic skin: roughness 0.78–0.96, clearcoat 0
+  | 'friedBatter'      // Craggy fried chicken/lumpia: roughness 0.45–0.75 (greasy peaks, matte crevices)
+  | 'glazedSauce'      // Localized glossy glazes, piped ketchup/mayo, adobo reduction: roughness 0.18–0.36
+  | 'caramelDrip'      // Deep amber glossy caramel syrup: roughness 0.14–0.28, clearcoat 0.50
+  | 'brothLiquid'      // Rich soup/stew broth surface: roughness 0.16–0.30, clearcoat 0.48
+  | 'powderyDust'      // Matte dusted powders, flour, rice, dry bone: roughness 0.84–0.96, clearcoat 0
+  | 'plumpProduce'     // Organic tomatoes, chilis, onion skin: roughness 0.34–0.62, subtle wax sheen
+  | 'moistInterior'    // Freshly cut tomato/onion/corn pith/mushroom interior: roughness 0.18–0.38, clearcoat 0.32
+  | 'leafyGreen'       // Veined matte-waxy leafy greens: roughness 0.62–0.84, clearcoat 0
+  | 'eggWhite'         // Soft satin cooked egg white: roughness 0.42–0.62, clearcoat 0.16
+  | 'eggYolk'          // Translucent glossy golden yolk: roughness 0.18–0.30, clearcoat 0.46
+  | 'creamyCustard'    // Silky flan custard, ube cream, melted cheese folds: roughness 0.32–0.48
+  | 'bakedCheeseCorn'  // Bubbly browned cheese-corn crust: roughness 0.38–0.72
+  | 'meatSavory'       // Braised/seared pork, beef shank, oxtail with marbling: roughness 0.48–0.80
+  | 'noodleStrand'     // Wavy satin-matte egg/rice noodles: roughness 0.52–0.74
+  | 'crinkledFoil'     // Crinkled aluminum foil trays & llanera tin: metalness 0.88
+  | 'ceramicDish'      // Stoneware plates & banded ceramic bowls: roughness 0.28–0.44
+  | 'checkeredWrap'    // Matte pastel parchment/cloth checkered wrap: roughness 0.84–0.96, clearcoat 0
+  | 'woodBoard'        // End-grain / warm butcher-block wooden cutting board: roughness 0.78–0.94, clearcoat 0
+  | 'cornKernel'       // Plump sweet yellow corn kernels: roughness 0.26–0.44, clearcoat 0.24
+  | 'cornCore'         // Dry fibrous pale inner corn cob core: roughness 0.80–0.95, clearcoat 0
+  | 'pancakeStack'     // Airy golden-cream griddle pancake surface: roughness 0.78–0.94, clearcoat 0
 
 export interface StylizedFoodMatOptions {
   color?: THREE.ColorRepresentation
   secondaryColor?: THREE.ColorRepresentation
   roughness?: number
   clearcoat?: number
+  normalStrength?: number
   bumpScale?: number
-  fleckColor?: string
-  fleckDensity?: number
   opacity?: number
   vertexColors?: boolean
   side?: THREE.Side
@@ -43,12 +49,17 @@ export interface StylizedFoodMatOptions {
 interface CachedMapSet {
   albedo?: THREE.CanvasTexture
   roughness: THREE.CanvasTexture
-  bump: THREE.CanvasTexture
+  normal: THREE.CanvasTexture
 }
 
 let currentQuality: GraphicsQuality = 'high'
 const mapCache = new Map<string, CachedMapSet>()
-const materialRegistry = new Set<{ mat: THREE.MeshPhysicalMaterial; preset: FoodMaterialPreset; baseClearcoat: number }>()
+const materialRegistry = new Set<{
+  mat: THREE.MeshPhysicalMaterial
+  preset: FoodMaterialPreset
+  baseClearcoat: number
+  baseNormalScale: number
+}>()
 
 export function getGraphicsQuality(): GraphicsQuality {
   return currentQuality
@@ -59,24 +70,25 @@ export function setGraphicsQuality(quality: GraphicsQuality) {
   for (const entry of materialRegistry) {
     if (quality === 'medium') {
       entry.mat.clearcoat = entry.baseClearcoat * 0.35
-      entry.mat.bumpScale = Math.min(entry.mat.bumpScale, 0.018)
-      entry.mat.envMapIntensity = 0.38
+      entry.mat.normalScale.setScalar(entry.baseNormalScale * 0.65)
+      entry.mat.envMapIntensity = 0.28
     } else {
       entry.mat.clearcoat = entry.baseClearcoat
-      entry.mat.envMapIntensity = 0.56
+      entry.mat.normalScale.setScalar(entry.baseNormalScale)
+      entry.mat.envMapIntensity = 0.42
     }
     entry.mat.needsUpdate = true
   }
 }
 
-function makeCanvas(size = 256): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(size = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas')
   c.width = size
   c.height = size
   return [c, c.getContext('2d')!]
 }
 
-/** Seeded deterministic pseudo-random so textures look consistent and never flicker on rebuild. */
+/** Deterministic PRNG for repeatable baked PBR maps. */
 function mulberry32(seed: number) {
   let a = seed >>> 0
   return () => {
@@ -88,243 +100,422 @@ function mulberry32(seed: number) {
   }
 }
 
+/**
+ * Converts a grayscale height canvas into a true tangent-space RGB Normal Map
+ * using a 3x3 Sobel filter so light shatters cleanly across pores, crust blisters,
+ * wood grain, and fried batter ridges.
+ */
+function heightCanvasToNormalTexture(heightCanvas: HTMLCanvasElement, strength = 2.6): THREE.CanvasTexture {
+  const w = heightCanvas.width
+  const h = heightCanvas.height
+  const hCtx = heightCanvas.getContext('2d')!
+  const src = hCtx.getImageData(0, 0, w, h).data
+
+  const [nCanvas, nCtx] = makeCanvas(w)
+  const dst = nCtx.createImageData(w, h)
+  const out = dst.data
+
+  const sample = (x: number, y: number) => {
+    const wx = ((x % w) + w) % w
+    const wy = ((y % h) + h) % h
+    return src[(wy * w + wx) * 4] / 255
+  }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sample(x - 1, y - 1)
+      const t = sample(x, y - 1)
+      const tr = sample(x + 1, y - 1)
+      const l = sample(x - 1, y)
+      const r = sample(x + 1, y)
+      const bl = sample(x - 1, y + 1)
+      const b = sample(x, y + 1)
+      const br = sample(x + 1, y + 1)
+
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength
+      const dz = 1.0
+      const inv = 1 / Math.hypot(dx, dy, dz)
+
+      const idx = (y * w + x) * 4
+      out[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255)
+      out[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255)
+      out[idx + 2] = Math.round((dz * inv * 0.5 + 0.5) * 255)
+      out[idx + 3] = 255
+    }
+  }
+  nCtx.putImageData(dst, 0, 0)
+
+  const tex = new THREE.CanvasTexture(nCanvas)
+  tex.colorSpace = THREE.NoColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.anisotropy = 4
+  return tex
+}
+
+/** Writes high-frequency per-pixel micro-grain into a roughness canvas clamped to [minR, maxR]. */
+function fillRoughnessRange(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  minR: number,
+  maxR: number,
+  rng: () => number,
+  blotchCount = 110,
+) {
+  const minB = Math.round(minR * 255)
+  const maxB = Math.round(maxR * 255)
+  const midB = Math.round(((minR + maxR) * 0.5) * 255)
+
+  const img = ctx.createImageData(size, size)
+  const d = img.data
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.min(maxB, Math.max(minB, Math.round(midB + (rng() - 0.5) * (maxB - minB) * 0.72)))
+    d[i] = d[i + 1] = d[i + 2] = v
+    d[i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+
+  for (let i = 0; i < blotchCount; i++) {
+    const x = rng() * size
+    const y = rng() * size
+    const rad = 10 + rng() * 38
+    const v = Math.round(minB + rng() * (maxB - minB))
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rad)
+    g.addColorStop(0, `rgba(${v},${v},${v},0.52)`)
+    g.addColorStop(1, `rgba(${midB},${midB},${midB},0)`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, size, size)
+  }
+}
+
 function buildPBRMapsForPreset(preset: FoodMaterialPreset): CachedMapSet {
   const cached = mapCache.get(preset)
   if (cached) return cached
 
-  const size = 256
-  const rng = mulberry32(preset.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 17))
+  const size = 512
+  const rng = mulberry32(preset.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 29))
 
-  // 1. Linear bump map (height/pores/crags/veins)
-  const [bCanvas, bCtx] = makeCanvas(size)
-  bCtx.fillStyle = '#808080'
-  bCtx.fillRect(0, 0, size, size)
+  const [hCanvas, hCtx] = makeCanvas(size)
+  hCtx.fillStyle = '#808080'
+  hCtx.fillRect(0, 0, size, size)
 
-  // 2. Linear roughness variance map (anti-plastic breakup!)
   const [rCanvas, rCtx] = makeCanvas(size)
-  rCtx.fillStyle = '#b8b8b8'
-  rCtx.fillRect(0, 0, size, size)
-
   let albedoTex: THREE.CanvasTexture | undefined
+  let normalStrength = 2.6
 
   if (preset === 'friedBatter') {
-    // Craggy fried chicken crust: clustered irregular sharp ridges + slightly oilier peaks (darker roughness)
-    for (let i = 0; i < 160; i++) {
-      const x = rng() * size
-      const y = rng() * size
-      const rad = 5 + rng() * 19
-      const bright = rng() > 0.38
-      const g = bCtx.createRadialGradient(x, y, 1, x, y, rad)
-      g.addColorStop(0, bright ? 'rgba(250,250,250,0.65)' : 'rgba(20,20,20,0.65)')
-      g.addColorStop(1, 'rgba(128,128,128,0)')
-      bCtx.fillStyle = g
-      bCtx.fillRect(0, 0, size, size)
+    // Craggy fried chicken batter: sharp peaks with oilier sheen (0.45) vs darkened matte crevices (0.75)!
+    normalStrength = 4.2
+    fillRoughnessRange(rCtx, size, 0.58, 0.78, rng, 90)
 
-      // Peaks are slightly oilier (lower roughness ~0.38), crevices stay matte (~0.84)
-      const rg = rCtx.createRadialGradient(x, y, 1, x, y, rad)
-      rg.addColorStop(0, bright ? 'rgba(92,92,92,0.55)' : 'rgba(220,220,220,0.6)')
-      rg.addColorStop(1, 'rgba(170,170,170,0)')
-      rCtx.fillStyle = rg
-      rCtx.fillRect(0, 0, size, size)
-    }
     const [aCanvas, aCtx] = makeCanvas(size)
-    aCtx.fillStyle = '#d48d3f'
+    aCtx.fillStyle = '#c88034'
     aCtx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 190; i++) {
-      const x = rng() * size
-      const y = rng() * size
-      const r = 4 + rng() * 18
-      const g = aCtx.createRadialGradient(x, y, 1, x, y, r)
-      const mode = rng()
-      g.addColorStop(
-        0,
-        mode > 0.62
-          ? 'rgba(246, 204, 126, 0.36)'
-          : mode > 0.25
-            ? 'rgba(156, 78, 22, 0.34)'
-            : 'rgba(96, 42, 12, 0.3)',
-      )
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      aCtx.fillStyle = g
-      aCtx.fillRect(0, 0, size, size)
-    }
-    albedoTex = new THREE.CanvasTexture(aCanvas)
-    albedoTex.colorSpace = THREE.SRGBColorSpace
-    albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
-  } else if (preset === 'bakedCrust') {
-    // Toasted bread/buns: porous crumb pits + warm amber-to-cream baking gradient
+
     for (let i = 0; i < 420; i++) {
       const x = rng() * size
       const y = rng() * size
-      const r = 1 + rng() * 3.6
-      bCtx.fillStyle = rng() > 0.35 ? 'rgba(42,42,42,0.52)' : 'rgba(215,215,215,0.38)'
-      bCtx.beginPath()
-      bCtx.arc(x, y, r, 0, Math.PI * 2)
-      bCtx.fill()
-    }
-    for (let i = 0; i < 65; i++) {
-      const x = rng() * size
-      const y = rng() * size
-      const r = 12 + rng() * 28
-      const rg = rCtx.createRadialGradient(x, y, 1, x, y, r)
-      rg.addColorStop(0, rng() > 0.5 ? 'rgba(155,155,155,0.5)' : 'rgba(225,225,225,0.55)')
-      rg.addColorStop(1, 'rgba(190,190,190,0)')
+      const rad = 6 + rng() * 28
+      const isPeak = rng() > 0.42
+
+      // Heightfield flake/crag
+      const hg = hCtx.createRadialGradient(x, y, 1, x, y, rad)
+      hg.addColorStop(0, isPeak ? 'rgba(255,255,255,0.72)' : 'rgba(12,12,12,0.74)')
+      hg.addColorStop(1, 'rgba(128,128,128,0)')
+      hCtx.fillStyle = hg
+      hCtx.fillRect(0, 0, size, size)
+
+      // Greasy specular highlights ONLY on raised peaks (0.45), matte troughs (0.75)
+      const rg = rCtx.createRadialGradient(x, y, 1, x, y, rad * 0.9)
+      rg.addColorStop(0, isPeak ? 'rgba(114,114,114,0.68)' : 'rgba(196,196,196,0.65)')
+      rg.addColorStop(1, 'rgba(165,165,165,0)')
       rCtx.fillStyle = rg
       rCtx.fillRect(0, 0, size, size)
+
+      // Albedo with baked crevice AO & warm golden fried flake mottling
+      const ag = aCtx.createRadialGradient(x, y, 1, x, y, rad)
+      ag.addColorStop(
+        0,
+        isPeak
+          ? rng() > 0.45
+            ? 'rgba(238, 188, 108, 0.42)'
+            : 'rgba(216, 148, 62, 0.36)'
+          : 'rgba(84, 38, 12, 0.42)',
+      )
+      ag.addColorStop(1, 'rgba(0,0,0,0)')
+      aCtx.fillStyle = ag
+      aCtx.fillRect(0, 0, size, size)
     }
+
+    albedoTex = new THREE.CanvasTexture(aCanvas)
+    albedoTex.colorSpace = THREE.SRGBColorSpace
+    albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
+    albedoTex.anisotropy = 4
+  } else if (preset === 'bakedCrust' || preset === 'pancakeStack') {
+    // Dry porous bread/bun/pancake crust: strictly matte 0.78–0.96, zero plastic sheen!
+    normalStrength = 3.4
+    fillRoughnessRange(rCtx, size, 0.78, 0.96, rng, 130)
+
+    for (let i = 0; i < 1400; i++) {
+      const x = rng() * size
+      const y = rng() * size
+      const rad = 1.2 + rng() * 5.2
+      hCtx.fillStyle = rng() > 0.32 ? 'rgba(32,32,32,0.58)' : 'rgba(220,220,220,0.42)'
+      hCtx.beginPath()
+      hCtx.arc(x, y, rad, 0, Math.PI * 2)
+      hCtx.fill()
+    }
+    for (let i = 0; i < 95; i++) {
+      const x = rng() * size
+      const y = rng() * size
+      const rad = 14 + rng() * 36
+      const g = hCtx.createRadialGradient(x, y, 2, x, y, rad)
+      g.addColorStop(0, rng() > 0.5 ? 'rgba(225,225,225,0.4)' : 'rgba(40,40,40,0.4)')
+      g.addColorStop(1, 'rgba(128,128,128,0)')
+      hCtx.fillStyle = g
+      hCtx.fillRect(0, 0, size, size)
+    }
+
     const [aCanvas, aCtx] = makeCanvas(size)
     const grad = aCtx.createLinearGradient(0, 0, 0, size)
-    grad.addColorStop(0, '#c6732d')
-    grad.addColorStop(0.28, '#e39e52')
-    grad.addColorStop(0.65, '#f6e4bf')
-    grad.addColorStop(1, '#ebd09a')
+    if (preset === 'pancakeStack') {
+      grad.addColorStop(0, '#c67d34')
+      grad.addColorStop(0.45, '#dfa156')
+      grad.addColorStop(1, '#f4dfae')
+    } else {
+      grad.addColorStop(0, '#b56322')
+      grad.addColorStop(0.28, '#d99044')
+      grad.addColorStop(0.68, '#f0dbb2')
+      grad.addColorStop(1, '#dfb982')
+    }
     aCtx.fillStyle = grad
     aCtx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 240; i++) {
-      aCtx.fillStyle = rng() > 0.5 ? 'rgba(130, 68, 22, 0.16)' : 'rgba(255, 248, 232, 0.2)'
+    for (let i = 0; i < 650; i++) {
+      aCtx.fillStyle = rng() > 0.48 ? 'rgba(110, 52, 16, 0.19)' : 'rgba(255, 246, 224, 0.22)'
       aCtx.beginPath()
-      aCtx.arc(rng() * size, rng() * size, 1 + rng() * 2.8, 0, Math.PI * 2)
+      aCtx.arc(rng() * size, rng() * size, 1.5 + rng() * 4.5, 0, Math.PI * 2)
       aCtx.fill()
     }
     albedoTex = new THREE.CanvasTexture(aCanvas)
     albedoTex.colorSpace = THREE.SRGBColorSpace
     albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
-  } else if (preset === 'crinkledFoil') {
-    // High-contrast crinkled aluminum foil facets
-    for (let i = 0; i < 95; i++) {
-      const x = rng() * size
-      const y = rng() * size
-      const w = 14 + rng() * 34
-      bCtx.fillStyle = rng() > 0.5 ? 'rgba(235,235,235,0.45)' : 'rgba(35,35,35,0.45)'
-      bCtx.beginPath()
-      bCtx.moveTo(x, y)
-      bCtx.lineTo(x + w, y + (rng() - 0.5) * 26)
-      bCtx.lineTo(x + w * 0.4, y + w * 0.7)
-      bCtx.closePath()
-      bCtx.fill()
-
-      rCtx.fillStyle = rng() > 0.5 ? 'rgba(42,42,42,0.55)' : 'rgba(128,128,128,0.45)'
-      rCtx.fillRect(x - 6, y - 6, w * 0.7, w * 0.7)
-    }
-  } else if (preset === 'checkeredWrap') {
+    albedoTex.anisotropy = 4
+  } else if (preset === 'woodBoard') {
+    // Butcher-block hardwood grain with knife-score micro-grooves: matte 0.78–0.94!
+    normalStrength = 3.2
+    fillRoughnessRange(rCtx, size, 0.78, 0.94, rng, 90)
     const [aCanvas, aCtx] = makeCanvas(size)
-    aCtx.fillStyle = '#fcf7eb'
+    aCtx.fillStyle = '#d7b892'
     aCtx.fillRect(0, 0, size, size)
-    const step = 32
-    aCtx.fillStyle = 'rgba(222, 166, 98, 0.35)'
-    for (let x = 0; x < size; x += step * 2) aCtx.fillRect(x, 0, step, size)
-    for (let y = 0; y < size; y += step * 2) aCtx.fillRect(0, y, size, step)
+    for (let y = 0; y < size; y += 2) {
+      const wave = Math.sin(y * 0.055) * 14 + Math.sin(y * 0.19) * 5
+      const shade = Math.round(wave)
+      aCtx.fillStyle = shade > 0 ? `rgba(148, 102, 58, ${0.08 + (shade / 24) * 0.12})` : `rgba(246, 226, 198, 0.09)`
+      aCtx.fillRect(0, y, size, 2)
+      hCtx.fillStyle = shade > 0 ? 'rgba(92,92,92,0.45)' : 'rgba(166,166,166,0.4)'
+      hCtx.fillRect(0, y, size, 2)
+    }
+    // Subtle real knife marks across the board center
+    for (let i = 0; i < 65; i++) {
+      const x1 = 40 + rng() * (size - 80)
+      const y1 = 60 + rng() * (size - 120)
+      const len = 18 + rng() * 68
+      const ang = (rng() - 0.5) * 0.45
+      hCtx.strokeStyle = 'rgba(28,28,28,0.52)'
+      hCtx.lineWidth = 1.2
+      hCtx.beginPath()
+      hCtx.moveTo(x1, y1)
+      hCtx.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len)
+      hCtx.stroke()
+
+      aCtx.strokeStyle = 'rgba(116, 80, 46, 0.22)'
+      aCtx.lineWidth = 1
+      aCtx.beginPath()
+      aCtx.moveTo(x1, y1)
+      aCtx.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len)
+      aCtx.stroke()
+    }
     albedoTex = new THREE.CanvasTexture(aCanvas)
     albedoTex.colorSpace = THREE.SRGBColorSpace
     albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
-    rCtx.fillStyle = '#dcdcdc'
-    rCtx.fillRect(0, 0, size, size)
-  } else if (preset === 'bakedCheeseCorn') {
-    const [aCanvas, aCtx] = makeCanvas(size)
-    aCtx.fillStyle = '#f2cf68'
-    aCtx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 60; i++) {
+    albedoTex.anisotropy = 4
+  } else if (preset === 'crinkledFoil') {
+    normalStrength = 4.0
+    fillRoughnessRange(rCtx, size, 0.2, 0.48, rng, 80)
+    for (let i = 0; i < 220; i++) {
       const x = rng() * size
       const y = rng() * size
-      const r = 10 + rng() * 26
+      const w = 18 + rng() * 52
+      hCtx.fillStyle = rng() > 0.5 ? 'rgba(240,240,240,0.48)' : 'rgba(22,22,22,0.48)'
+      hCtx.beginPath()
+      hCtx.moveTo(x, y)
+      hCtx.lineTo(x + w, y + (rng() - 0.5) * 38)
+      hCtx.lineTo(x + w * 0.42, y + w * 0.72)
+      hCtx.closePath()
+      hCtx.fill()
+    }
+  } else if (preset === 'checkeredWrap') {
+    normalStrength = 1.6
+    fillRoughnessRange(rCtx, size, 0.84, 0.96, rng, 60)
+    const [aCanvas, aCtx] = makeCanvas(size)
+    aCtx.fillStyle = '#f8f2e4'
+    aCtx.fillRect(0, 0, size, size)
+    const step = 64
+    aCtx.fillStyle = 'rgba(214, 152, 86, 0.34)'
+    for (let x = 0; x < size; x += step * 2) aCtx.fillRect(x, 0, step, size)
+    for (let y = 0; y < size; y += step * 2) aCtx.fillRect(0, y, size, step)
+    // Cloth weave micro-bump
+    for (let i = 0; i < size; i += 4) {
+      hCtx.fillStyle = 'rgba(158,158,158,0.35)'
+      hCtx.fillRect(i, 0, 1, size)
+      hCtx.fillRect(0, i, size, 1)
+    }
+    albedoTex = new THREE.CanvasTexture(aCanvas)
+    albedoTex.colorSpace = THREE.SRGBColorSpace
+    albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
+  } else if (preset === 'bakedCheeseCorn') {
+    normalStrength = 3.5
+    fillRoughnessRange(rCtx, size, 0.38, 0.74, rng, 110)
+    const [aCanvas, aCtx] = makeCanvas(size)
+    aCtx.fillStyle = '#edc65c'
+    aCtx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 140; i++) {
+      const x = rng() * size
+      const y = rng() * size
+      const r = 12 + rng() * 38
       const g = aCtx.createRadialGradient(x, y, 2, x, y, r)
-      g.addColorStop(0, rng() > 0.45 ? 'rgba(182, 92, 24, 0.46)' : 'rgba(252, 232, 152, 0.4)')
+      g.addColorStop(0, rng() > 0.42 ? 'rgba(168, 78, 18, 0.48)' : 'rgba(252, 232, 148, 0.44)')
       g.addColorStop(1, 'rgba(0,0,0,0)')
       aCtx.fillStyle = g
       aCtx.fillRect(0, 0, size, size)
 
-      const bg = bCtx.createRadialGradient(x, y, 1, x, y, r * 0.8)
-      bg.addColorStop(0, 'rgba(235,235,235,0.55)')
-      bg.addColorStop(1, 'rgba(128,128,128,0)')
-      bCtx.fillStyle = bg
-      bCtx.fillRect(0, 0, size, size)
+      const hg = hCtx.createRadialGradient(x, y, 1, x, y, r * 0.85)
+      hg.addColorStop(0, 'rgba(240,240,240,0.6)')
+      hg.addColorStop(1, 'rgba(128,128,128,0)')
+      hCtx.fillStyle = hg
+      hCtx.fillRect(0, 0, size, size)
     }
     albedoTex = new THREE.CanvasTexture(aCanvas)
     albedoTex.colorSpace = THREE.SRGBColorSpace
     albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
   } else if (preset === 'leafyGreen') {
-    // Organic leaf vein relief + soft waxy-to-matte roughness breakup
-    bCtx.strokeStyle = 'rgba(230,230,230,0.65)'
-    bCtx.lineWidth = 6
-    bCtx.beginPath()
-    bCtx.moveTo(128, 256)
-    bCtx.lineTo(128, 8)
-    bCtx.stroke()
-    bCtx.lineWidth = 3
-    for (let y = 32; y < 240; y += 28) {
-      bCtx.beginPath()
-      bCtx.moveTo(128, y)
-      bCtx.quadraticCurveTo(72, y - 14, 14, y - 34)
-      bCtx.moveTo(128, y)
-      bCtx.quadraticCurveTo(184, y - 14, 242, y - 34)
-      bCtx.stroke()
-    }
-    rCtx.fillStyle = '#a8a8a8'
-    rCtx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 40; i++) {
-      rCtx.fillStyle = rng() > 0.5 ? 'rgba(145,145,145,0.4)' : 'rgba(195,195,195,0.4)'
-      rCtx.beginPath()
-      rCtx.arc(rng() * size, rng() * size, 10 + rng() * 20, 0, Math.PI * 2)
-      rCtx.fill()
+    normalStrength = 3.2
+    fillRoughnessRange(rCtx, size, 0.62, 0.84, rng, 85)
+    hCtx.strokeStyle = 'rgba(236,236,236,0.7)'
+    hCtx.lineWidth = 10
+    hCtx.beginPath()
+    hCtx.moveTo(256, 512)
+    hCtx.lineTo(256, 16)
+    hCtx.stroke()
+    hCtx.lineWidth = 5
+    for (let y = 56; y < 480; y += 52) {
+      hCtx.beginPath()
+      hCtx.moveTo(256, y)
+      hCtx.quadraticCurveTo(140, y - 26, 24, y - 62)
+      hCtx.moveTo(256, y)
+      hCtx.quadraticCurveTo(372, y - 26, 488, y - 62)
+      hCtx.stroke()
     }
   } else if (preset === 'meatSavory') {
-    // Sear patches, muscle grain, peppercorn/herb micro-bump & localized rendered fat gloss
-    for (let i = 0; i < 120; i++) {
+    normalStrength = 3.4
+    fillRoughnessRange(rCtx, size, 0.48, 0.82, rng, 120)
+    for (let i = 0; i < 240; i++) {
       const x = rng() * size
       const y = rng() * size
-      const r = 6 + rng() * 22
-      const g = bCtx.createRadialGradient(x, y, 1, x, y, r)
-      g.addColorStop(0, rng() > 0.45 ? 'rgba(220,220,220,0.48)' : 'rgba(40,40,40,0.48)')
+      const r = 8 + rng() * 34
+      const g = hCtx.createRadialGradient(x, y, 1, x, y, r)
+      g.addColorStop(0, rng() > 0.45 ? 'rgba(225,225,225,0.52)' : 'rgba(30,30,30,0.52)')
       g.addColorStop(1, 'rgba(128,128,128,0)')
-      bCtx.fillStyle = g
-      bCtx.fillRect(0, 0, size, size)
-
-      const rg = rCtx.createRadialGradient(x, y, 1, x, y, r)
-      rg.addColorStop(0, rng() > 0.55 ? 'rgba(85,85,85,0.52)' : 'rgba(215,215,215,0.55)')
-      rg.addColorStop(1, 'rgba(165,165,165,0)')
-      rCtx.fillStyle = rg
-      rCtx.fillRect(0, 0, size, size)
+      hCtx.fillStyle = g
+      hCtx.fillRect(0, 0, size, size)
+    }
+  } else if (preset === 'cornCore') {
+    // Fibrous pale inner corn cob with socket dimples left behind after kernels are shaved!
+    normalStrength = 3.6
+    fillRoughnessRange(rCtx, size, 0.8, 0.95, rng, 100)
+    const [aCanvas, aCtx] = makeCanvas(size)
+    aCtx.fillStyle = '#ede2be'
+    aCtx.fillRect(0, 0, size, size)
+    for (let y = 16; y < size; y += 32) {
+      for (let x = 16; x < size; x += 32) {
+        const jx = x + (rng() - 0.5) * 6
+        const jy = y + (rng() - 0.5) * 6
+        hCtx.fillStyle = 'rgba(38,38,38,0.68)'
+        hCtx.beginPath()
+        hCtx.ellipse(jx, jy, 11, 8, 0, 0, Math.PI * 2)
+        hCtx.fill()
+        aCtx.fillStyle = 'rgba(168, 146, 98, 0.34)'
+        aCtx.beginPath()
+        aCtx.ellipse(jx, jy, 10, 7, 0, 0, Math.PI * 2)
+        aCtx.fill()
+      }
+    }
+    albedoTex = new THREE.CanvasTexture(aCanvas)
+    albedoTex.colorSpace = THREE.SRGBColorSpace
+    albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
+  } else if (preset === 'cornKernel') {
+    normalStrength = 1.6
+    fillRoughnessRange(rCtx, size, 0.28, 0.48, rng, 70)
+    const [aCanvas, aCtx] = makeCanvas(size)
+    const grad = aCtx.createLinearGradient(0, 0, 0, size)
+    grad.addColorStop(0, '#f9dc66')
+    grad.addColorStop(0.55, '#f2c134')
+    grad.addColorStop(1, '#dc9d1e')
+    aCtx.fillStyle = grad
+    aCtx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 160; i++) {
+      hCtx.fillStyle = rng() > 0.5 ? 'rgba(165,165,165,0.28)' : 'rgba(96,96,96,0.28)'
+      hCtx.beginPath()
+      hCtx.arc(rng() * size, rng() * size, 4 + rng() * 14, 0, Math.PI * 2)
+      hCtx.fill()
+    }
+    albedoTex = new THREE.CanvasTexture(aCanvas)
+    albedoTex.colorSpace = THREE.SRGBColorSpace
+    albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping
+  } else if (preset === 'moistInterior') {
+    // Freshly cut juicy cross-section (tomato, onion, mushroom cut, garlic slice): 0.18–0.38!
+    normalStrength = 2.0
+    fillRoughnessRange(rCtx, size, 0.18, 0.38, rng, 95)
+    for (let i = 0; i < 280; i++) {
+      hCtx.fillStyle = rng() > 0.5 ? 'rgba(195,195,195,0.34)' : 'rgba(65,65,65,0.34)'
+      hCtx.beginPath()
+      hCtx.arc(rng() * size, rng() * size, 2 + rng() * 9, 0, Math.PI * 2)
+      hCtx.fill()
     }
   } else {
-    // General granular organic food bump + anti-plastic roughness modulation
-    const img = bCtx.createImageData(size, size)
+    // General organic grain map calibrated explicitly to preset's physical roughness range
+    const img = hCtx.createImageData(size, size)
     for (let i = 0; i < img.data.length; i += 4) {
-      const v = 128 + (rng() - 0.5) * 115
+      const v = 128 + (rng() - 0.5) * 110
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v
       img.data[i + 3] = 255
     }
-    bCtx.putImageData(img, 0, 0)
+    hCtx.putImageData(img, 0, 0)
 
-    const rBase =
-      preset === 'glazedSauce' || preset === 'caramelDrip' || preset === 'eggYolk' || preset === 'brothLiquid'
-        ? 64
-        : preset === 'powderyDust'
-          ? 222
-          : 162
-    rCtx.fillStyle = `rgb(${rBase},${rBase},${rBase})`
-    rCtx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 85; i++) {
-      const x = rng() * size
-      const y = rng() * size
-      const r = 8 + rng() * 24
-      const v = Math.min(245, Math.max(25, Math.round(rBase + (rng() - 0.5) * 75)))
-      const rg = rCtx.createRadialGradient(x, y, 1, x, y, r)
-      rg.addColorStop(0, `rgba(${v},${v},${v},0.48)`)
-      rg.addColorStop(1, `rgba(${rBase},${rBase},${rBase},0)`)
-      rCtx.fillStyle = rg
-      rCtx.fillRect(0, 0, size, size)
+    const ranges: Partial<Record<FoodMaterialPreset, [number, number]>> = {
+      glazedSauce: [0.18, 0.36],
+      caramelDrip: [0.14, 0.28],
+      brothLiquid: [0.16, 0.3],
+      powderyDust: [0.84, 0.96],
+      plumpProduce: [0.34, 0.62],
+      eggWhite: [0.42, 0.62],
+      eggYolk: [0.18, 0.3],
+      creamyCustard: [0.32, 0.48],
+      noodleStrand: [0.54, 0.74],
+      ceramicDish: [0.28, 0.44],
     }
+    const [minR, maxR] = ranges[preset] ?? [0.58, 0.84]
+    fillRoughnessRange(rCtx, size, minR, maxR, rng, 110)
+    normalStrength = preset === 'powderyDust' ? 2.8 : 1.5
   }
 
-  const bump = new THREE.CanvasTexture(bCanvas)
-  bump.colorSpace = THREE.NoColorSpace
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping
-
+  const normal = heightCanvasToNormalTexture(hCanvas, normalStrength)
   const roughness = new THREE.CanvasTexture(rCanvas)
   roughness.colorSpace = THREE.NoColorSpace
   roughness.wrapS = roughness.wrapT = THREE.RepeatWrapping
+  roughness.anisotropy = 4
 
-  const result: CachedMapSet = { albedo: albedoTex, roughness, bump }
+  const result: CachedMapSet = { albedo: albedoTex, roughness, normal }
   mapCache.set(preset, result)
   return result
 }
@@ -333,40 +524,45 @@ const PRESET_DEFAULTS: Record<
   FoodMaterialPreset,
   {
     color: string
-    roughness: number
     metalness: number
     clearcoat: number
     clearcoatRoughness: number
-    bumpScale: number
+    normalScale: number
     sheen: number
     glow: number
   }
 > = {
-  bakedCrust: { color: '#e3a862', roughness: 0.82, metalness: 0, clearcoat: 0.04, clearcoatRoughness: 0.55, bumpScale: 0.024, sheen: 0.25, glow: 0.01 },
-  friedBatter: { color: '#d48d3f', roughness: 0.72, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.34, bumpScale: 0.036, sheen: 0.16, glow: 0.04 },
-  glazedSauce: { color: '#8a2f15', roughness: 0.24, metalness: 0, clearcoat: 0.62, clearcoatRoughness: 0.18, bumpScale: 0.008, sheen: 0.05, glow: 0.03 },
-  caramelDrip: { color: '#7e200a', roughness: 0.16, metalness: 0, clearcoat: 0.78, clearcoatRoughness: 0.1, bumpScale: 0.004, sheen: 0, glow: 0.03 },
-  brothLiquid: { color: '#d89b4b', roughness: 0.18, metalness: 0, clearcoat: 0.68, clearcoatRoughness: 0.12, bumpScale: 0.005, sheen: 0, glow: 0.04 },
-  powderyDust: { color: '#f7f3ea', roughness: 0.92, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.8, bumpScale: 0.022, sheen: 0.35, glow: 0 },
-  plumpProduce: { color: '#dd4638', roughness: 0.44, metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.28, bumpScale: 0.012, sheen: 0.12, glow: 0.01 },
-  leafyGreen: { color: '#569444', roughness: 0.74, metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.45, bumpScale: 0.022, sheen: 0.28, glow: 0.01 },
-  eggWhite: { color: '#fcfaf5', roughness: 0.5, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.34, bumpScale: 0.007, sheen: 0.18, glow: 0.01 },
-  eggYolk: { color: '#f59f1d', roughness: 0.2, metalness: 0, clearcoat: 0.66, clearcoatRoughness: 0.14, bumpScale: 0.004, sheen: 0.06, glow: 0.06 },
-  creamyCustard: { color: '#f6df96', roughness: 0.38, metalness: 0, clearcoat: 0.32, clearcoatRoughness: 0.26, bumpScale: 0.008, sheen: 0.22, glow: 0.03 },
-  bakedCheeseCorn: { color: '#ecc862', roughness: 0.46, metalness: 0, clearcoat: 0.36, clearcoatRoughness: 0.24, bumpScale: 0.026, sheen: 0.14, glow: 0.03 },
-  meatSavory: { color: '#874824', roughness: 0.62, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.35, bumpScale: 0.028, sheen: 0.14, glow: 0.02 },
-  noodleStrand: { color: '#edd28c', roughness: 0.64, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.42, bumpScale: 0.014, sheen: 0.22, glow: 0.01 },
-  crinkledFoil: { color: '#dde2e7', roughness: 0.28, metalness: 0.88, clearcoat: 0.22, clearcoatRoughness: 0.22, bumpScale: 0.032, sheen: 0, glow: 0 },
-  ceramicDish: { color: '#faf8f4', roughness: 0.32, metalness: 0, clearcoat: 0.42, clearcoatRoughness: 0.22, bumpScale: 0.004, sheen: 0.06, glow: 0 },
-  checkeredWrap: { color: '#ffffff', roughness: 0.88, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.8, bumpScale: 0.014, sheen: 0.32, glow: 0 },
+  bakedCrust: { color: '#e2a45c', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.9, normalScale: 1.25, sheen: 0.28, glow: 0 },
+  pancakeStack: { color: '#e6b26a', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.9, normalScale: 1.15, sheen: 0.3, glow: 0 },
+  friedBatter: { color: '#d48d3f', metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.48, normalScale: 1.4, sheen: 0.14, glow: 0.02 },
+  glazedSauce: { color: '#8a2f15', metalness: 0, clearcoat: 0.42, clearcoatRoughness: 0.2, normalScale: 0.45, sheen: 0.06, glow: 0.02 },
+  caramelDrip: { color: '#7e200a', metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.14, normalScale: 0.25, sheen: 0, glow: 0.02 },
+  brothLiquid: { color: '#d89b4b', metalness: 0, clearcoat: 0.48, clearcoatRoughness: 0.16, normalScale: 0.3, sheen: 0, glow: 0.02 },
+  powderyDust: { color: '#f5f0e5', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.95, normalScale: 1.05, sheen: 0.36, glow: 0 },
+  plumpProduce: { color: '#dd4638', metalness: 0, clearcoat: 0.14, clearcoatRoughness: 0.38, normalScale: 0.72, sheen: 0.16, glow: 0 },
+  moistInterior: { color: '#f4dfd8', metalness: 0, clearcoat: 0.34, clearcoatRoughness: 0.24, normalScale: 0.82, sheen: 0.14, glow: 0.01 },
+  leafyGreen: { color: '#569444', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.7, normalScale: 1.15, sheen: 0.3, glow: 0 },
+  eggWhite: { color: '#fcfaf5', metalness: 0, clearcoat: 0.14, clearcoatRoughness: 0.38, normalScale: 0.4, sheen: 0.2, glow: 0 },
+  eggYolk: { color: '#f59f1d', metalness: 0, clearcoat: 0.46, clearcoatRoughness: 0.16, normalScale: 0.22, sheen: 0.08, glow: 0.04 },
+  creamyCustard: { color: '#f6df96', metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.3, normalScale: 0.4, sheen: 0.22, glow: 0.02 },
+  bakedCheeseCorn: { color: '#ecc862', metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.32, normalScale: 1.2, sheen: 0.14, glow: 0.02 },
+  meatSavory: { color: '#874824', metalness: 0, clearcoat: 0.08, clearcoatRoughness: 0.44, normalScale: 1.25, sheen: 0.16, glow: 0.01 },
+  noodleStrand: { color: '#edd28c', metalness: 0, clearcoat: 0.06, clearcoatRoughness: 0.5, normalScale: 0.75, sheen: 0.22, glow: 0 },
+  crinkledFoil: { color: '#dde2e7', metalness: 0.88, clearcoat: 0.12, clearcoatRoughness: 0.28, normalScale: 1.35, sheen: 0, glow: 0 },
+  ceramicDish: { color: '#faf8f4', metalness: 0, clearcoat: 0.28, clearcoatRoughness: 0.26, normalScale: 0.22, sheen: 0.05, glow: 0 },
+  checkeredWrap: { color: '#ffffff', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.95, normalScale: 0.85, sheen: 0.34, glow: 0 },
+  woodBoard: { color: '#e6d3b8', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.95, normalScale: 1.2, sheen: 0.22, glow: 0 },
+  cornKernel: { color: '#f5c73d', metalness: 0, clearcoat: 0.24, clearcoatRoughness: 0.28, normalScale: 0.65, sheen: 0.14, glow: 0.01 },
+  cornCore: { color: '#efe5c2', metalness: 0, clearcoat: 0, clearcoatRoughness: 0.95, normalScale: 1.25, sheen: 0.3, glow: 0 },
 }
 
 /**
- * Reusable stylized-realistic PBR food material builder.
- * Combines cached procedural roughness/bump maps with anti-plastic roughness contrast
- * and automatic High/Medium quality scaling.
+ * Canonical anti-plastic PBR food material builder (`createRealisticFoodMaterial`).
+ * Uses base `roughness: 1.0` multiplied by an explicitly calibrated `roughnessMap`
+ * plus a Sobel-generated tangent-space `normalMap` so matte crusts stay truly matte
+ * while moist cut faces & fried peaks catch believable localized highlights.
  */
-export function createStylizedFoodMaterial(
+export function createRealisticFoodMaterial(
   preset: FoodMaterialPreset,
   opts: StylizedFoodMatOptions = {},
 ): THREE.MeshPhysicalMaterial {
@@ -374,26 +570,31 @@ export function createStylizedFoodMaterial(
   const maps = buildPBRMapsForPreset(preset)
   const color = new THREE.Color(opts.color ?? def.color)
   const baseClearcoat = opts.clearcoat ?? def.clearcoat
+  const baseNormalScale = opts.normalStrength ?? def.normalScale
 
   const mat = new THREE.MeshPhysicalMaterial({
     color: opts.vertexColors ? 0xffffff : color,
     map: opts.map !== undefined ? opts.map : maps.albedo ?? null,
-    roughness: opts.roughness ?? def.roughness,
+    // Always 1.0 when roughnessMap is present so the map drives exact [minR, maxR] ranges!
+    roughness: opts.roughness !== undefined ? opts.roughness : 1.0,
     roughnessMap: maps.roughness,
     metalness: def.metalness,
     clearcoat: currentQuality === 'medium' ? baseClearcoat * 0.35 : baseClearcoat,
     clearcoatRoughness: def.clearcoatRoughness,
-    bumpMap: maps.bump,
-    bumpScale: opts.bumpScale ?? def.bumpScale,
+    normalMap: maps.normal,
+    normalScale: new THREE.Vector2(
+      currentQuality === 'medium' ? baseNormalScale * 0.65 : baseNormalScale,
+      currentQuality === 'medium' ? baseNormalScale * 0.65 : baseNormalScale,
+    ),
     vertexColors: Boolean(opts.vertexColors),
     side: opts.side ?? THREE.FrontSide,
-    envMapIntensity: currentQuality === 'medium' ? 0.38 : 0.56,
+    envMapIntensity: currentQuality === 'medium' ? 0.28 : 0.42,
   })
 
   if (def.sheen > 0) {
     mat.sheen = def.sheen
-    mat.sheenRoughness = 0.62
-    mat.sheenColor = color.clone().lerp(new THREE.Color('#fff9ef'), 0.45)
+    mat.sheenRoughness = 0.72
+    mat.sheenColor = color.clone().lerp(new THREE.Color('#fff9ef'), 0.42)
   }
   if (def.glow > 0) {
     mat.emissive = color.clone()
@@ -409,13 +610,71 @@ export function createStylizedFoodMaterial(
     mat.userData.cooked = opts.cookedColor
   }
 
-  materialRegistry.add({ mat, preset, baseClearcoat })
+  materialRegistry.add({ mat, preset, baseClearcoat, baseNormalScale })
   return mat
 }
 
+/** Backward-compatible alias for existing callers. */
+export const createStylizedFoodMaterial = createRealisticFoodMaterial
+
 /**
- * Organic multi-octave craggy vertex displacement (great for fried chicken batter crust,
- * chicharon, crispy pastries, braised meat chunks & hand-sculpted produce!).
+ * Unifies materials on an imported CC0 photogrammetry `.glb`/`.gltf` scan so it matches
+ * the kitchen's anti-plastic PBR lighting, preserves any embedded scan diffuse/normal maps,
+ * removes plastic global sheen, and registers for live High/Medium quality toggles.
+ */
+export function normalizeImportedFoodMaterials(
+  root: THREE.Object3D,
+  preset: FoodMaterialPreset,
+) {
+  const def = PRESET_DEFAULTS[preset]
+  const fallbackMaps = buildPBRMapsForPreset(preset)
+
+  root.traverse((node) => {
+    const m = node as THREE.Mesh
+    if (!m.isMesh) return
+    m.castShadow = true
+    m.receiveShadow = true
+
+    const mats = Array.isArray(m.material) ? m.material : [m.material]
+    const upgraded = mats.map((rawMat) => {
+      const std = rawMat as THREE.MeshStandardMaterial
+      const phys = new THREE.MeshPhysicalMaterial({
+        name: rawMat?.name || `scan_${preset}`,
+        color: std?.color ? std.color.clone() : new THREE.Color('#ffffff'),
+        map: std?.map ?? fallbackMaps.albedo ?? null,
+        normalMap: std?.normalMap ?? fallbackMaps.normal,
+        normalScale: new THREE.Vector2(def.normalScale, def.normalScale),
+        roughness: 1.0,
+        roughnessMap: std?.roughnessMap ?? fallbackMaps.roughness,
+        metalness: std?.metalnessMap ? std.metalness : def.metalness,
+        metalnessMap: std?.metalnessMap ?? null,
+        aoMap: std?.aoMap ?? null,
+        aoMapIntensity: 0.85,
+        clearcoat: currentQuality === 'medium' ? def.clearcoat * 0.35 : def.clearcoat,
+        clearcoatRoughness: def.clearcoatRoughness,
+        envMapIntensity: currentQuality === 'medium' ? 0.28 : 0.42,
+      })
+      if (phys.map) phys.map.colorSpace = THREE.SRGBColorSpace
+      if (def.sheen > 0) {
+        phys.sheen = def.sheen
+        phys.sheenRoughness = 0.72
+      }
+      materialRegistry.add({
+        mat: phys,
+        preset,
+        baseClearcoat: def.clearcoat,
+        baseNormalScale: def.normalScale,
+      })
+      rawMat?.dispose?.()
+      return phys
+    })
+    m.material = Array.isArray(m.material) ? upgraded : upgraded[0]
+  })
+}
+
+/**
+ * Legacy-compatible quick craggy vertex displacement helper.
+ * For rich multi-octave fBM/ridge sculpting, prefer `applyOrganicDisplacement` in proceduralGeometry.ts.
  */
 export function displaceCraggy(
   geo: THREE.BufferGeometry,
@@ -443,17 +702,21 @@ export function displaceCraggy(
   return geo
 }
 
-/** All preset names exposed for the Material Studio side-by-side debug inspector. */
-export const ALL_FOOD_PRESETS: Array<{ preset: FoodMaterialPreset; label: string; sampleShape: 'sphere' | 'drumstick' | 'donut' | 'box' }> = [
+/** All preset samples exposed in the side-by-side Material Studio debug view. */
+export const ALL_FOOD_PRESETS: Array<{
+  preset: FoodMaterialPreset
+  label: string
+  sampleShape: 'drumstick' | 'bun' | 'corn' | 'tomato' | 'donut' | 'box' | 'sphere'
+}> = [
   { preset: 'friedBatter', label: 'Fried Batter', sampleShape: 'drumstick' },
-  { preset: 'bakedCrust', label: 'Toasted Crust', sampleShape: 'box' },
+  { preset: 'bakedCrust', label: 'Toasted Crust', sampleShape: 'bun' },
+  { preset: 'cornKernel', label: 'Whole Corn Cob', sampleShape: 'corn' },
+  { preset: 'moistInterior', label: 'Moist Cut Face', sampleShape: 'tomato' },
   { preset: 'glazedSauce', label: 'Glazed Sauce', sampleShape: 'donut' },
-  { preset: 'caramelDrip', label: 'Caramel Glaze', sampleShape: 'sphere' },
   { preset: 'meatSavory', label: 'Seared Meat', sampleShape: 'box' },
   { preset: 'bakedCheeseCorn', label: 'Cheese Corn', sampleShape: 'sphere' },
-  { preset: 'creamyCustard', label: 'Custard / Cream', sampleShape: 'sphere' },
   { preset: 'leafyGreen', label: 'Leafy Greens', sampleShape: 'donut' },
-  { preset: 'plumpProduce', label: 'Plump Produce', sampleShape: 'sphere' },
+  { preset: 'woodBoard', label: 'Cutting Board', sampleShape: 'box' },
   { preset: 'eggYolk', label: 'Glossy Yolk', sampleShape: 'sphere' },
   { preset: 'powderyDust', label: 'Powdery / Rice', sampleShape: 'sphere' },
   { preset: 'crinkledFoil', label: 'Crinkled Foil', sampleShape: 'box' },

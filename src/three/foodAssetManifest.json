@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Hybrid Realism Asset Manifest for Lutong Bahay. Prioritize verified CC0 / Public Domain photogrammetry .glb/.gltf scans (Poly Haven, Sketchfab CC0 filter, Smithsonian 3D, or local user drops in public/assets/food/). Any entry with verified=false or a missing .glb file falls back seamlessly to subdivided vertex-displaced procedural geometry.",
+  "allowedLicenses": ["CC0-1.0", "Public Domain"],
+  "forbiddenNodeNamePatterns": [
+    "watermark",
+    "seller",
+    "credit",
+    "brand_tag",
+    "text_decal",
+    "signature",
+    "@"
+  ],
+  "entries": {
+    "chicken": {
+      "url": "./assets/food/fried_chicken_drumstick_cc0.glb",
+      "targetWidth": 0.92,
+      "materialPreset": "friedBatter",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in (Poly Haven / Sketchfab CC0 filter)",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Drop a verified CC0 crispy drumstick scan here and set verified=true. Run `npm run validate:assets` before deploy."
+    },
+    "chicken-raw": {
+      "url": "./assets/food/raw_chicken_drumstick_cc0.glb",
+      "targetWidth": 0.92,
+      "materialPreset": "meatSavory",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Fallback uses subdivided displaced drumstick with raw-to-seared cookable PBR."
+    },
+    "garlic": {
+      "url": "./assets/food/garlic_bulb_cc0.glb",
+      "targetWidth": 0.48,
+      "materialPreset": "bakedCrust",
+      "license": "CC0-1.0",
+      "source": "Poly Haven / Sketchfab CC0 filter",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Papery dry garlic bulb; matte roughness 0.80-0.94."
+    },
+    "onion": {
+      "url": "./assets/food/red_onion_cc0.glb",
+      "targetWidth": 0.56,
+      "materialPreset": "plumpProduce",
+      "license": "CC0-1.0",
+      "source": "Poly Haven / Sketchfab CC0 filter",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Red shallot/onion bulb with matte papery skin and moist sliced interior."
+    },
+    "tomato": {
+      "url": "./assets/food/tomato_cc0.glb",
+      "targetWidth": 0.62,
+      "materialPreset": "plumpProduce",
+      "license": "CC0-1.0",
+      "source": "Poly Haven / Sketchfab CC0 filter",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Plump lobed tomato with matte calyx stem."
+    },
+    "corn": {
+      "url": "./assets/food/corn_cob_cc0.glb",
+      "targetWidth": 0.96,
+      "materialPreset": "cornKernel",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in (static dish garnish only; chopping uses interactive kernel-row cob)",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Interactive chopping always uses createWholeCornCobWithKernels() so individual kernel rows detach physically."
+    },
+    "carrot": {
+      "url": "./assets/food/carrot_cc0.glb",
+      "targetWidth": 0.78,
+      "materialPreset": "plumpProduce",
+      "license": "CC0-1.0",
+      "source": "Poly Haven / Sketchfab CC0 filter",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Organic ribbed root silhouette."
+    },
+    "pork-belly": {
+      "url": "./assets/food/pork_belly_cc0.glb",
+      "targetWidth": 0.72,
+      "materialPreset": "meatSavory",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Seared pork belly hunk with crusty fat cap."
+    },
+    "lumpia": {
+      "url": "./assets/food/lumpia_roll_cc0.glb",
+      "targetWidth": 1.05,
+      "materialPreset": "friedBatter",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Crispy blistered spring roll wrapper."
+    },
+    "bread-bun": {
+      "url": "./assets/food/toasted_bun_cc0.glb",
+      "targetWidth": 0.88,
+      "materialPreset": "bakedCrust",
+      "license": "CC0-1.0",
+      "source": "Poly Haven / Sketchfab CC0 filter",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Matte porous toasted crust with irregular blisters (0.78-0.96 roughness)."
+    },
+    "rice": {
+      "url": "./assets/food/steamed_rice_mound_cc0.glb",
+      "targetWidth": 1.08,
+      "materialPreset": "powderyDust",
+      "license": "CC0-1.0",
+      "source": "Local CC0 photogrammetry drop-in",
+      "verified": false,
+      "rotationY": 0,
+      "notes": "Granular displaced rice mound."
+    }
+  }
+}
