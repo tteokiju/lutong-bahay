@@ -88,7 +88,9 @@ export const backend = {
         options: { data: { name: cleanName } },
       })
       if (error) return { error: error.message }
-      if (!data.user) return { error: 'Check your email to confirm your account.' }
+      if (!data.user || !data.session) {
+        return { error: 'Account created! Check your email to confirm, then sign in.' }
+      }
       return { user: { id: data.user.id, email: cleanEmail, name: cleanName } }
     }
 
