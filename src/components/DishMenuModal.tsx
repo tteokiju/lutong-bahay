@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { X, Sparkles } from 'lucide-react'
+import { X } from 'lucide-react'
 import { DISH_LIST } from '../data/recipes'
 import type { DishDef, DishId } from '../types'
 import { sfx } from '../audio/soundEngine'
@@ -43,11 +43,7 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
         {!selectedDish ? (
           <>
             <div className="menu-header">
-              <span className="menu-kicker">
-                <Sparkles size={13} /> Lutong Bahay Menu
-              </span>
-              <h2 className="menu-title">What are we cooking?</h2>
-              <p className="menu-sub">Three Filipino classics, made warm to send.</p>
+              <h2 className="menu-title">Menu</h2>
             </div>
             <div className="dish-shelf">
               {DISH_LIST.map((dish) => (
@@ -61,7 +57,6 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
                     <DishIcon id={dish.id} size={38} />
                   </div>
                   <div className="dish-info">
-                    <span className="dish-cat">{dish.categoryLabel}</span>
                     <strong className="dish-name">{dish.name}</strong>
                     <span className="dish-sub">{dish.subtitle}</span>
                   </div>
@@ -85,8 +80,7 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
               <div className="dish-sticker lg">
                 <DishIcon id={selectedDish.id} size={50} />
               </div>
-              <h2 className="menu-title">Make {selectedDish.name}</h2>
-              <p className="menu-sub">Pick a style to start cooking.</p>
+              <h2 className="menu-title">{selectedDish.name}</h2>
             </div>
 
             <div className="variant-list">
@@ -119,7 +113,7 @@ export const DishMenuModal: React.FC<DishMenuModalProps> = ({
                 onStartDish(selectedDish.id, variantId)
               }}
             >
-              Let&apos;s get cookin&apos;!
+              Start
             </button>
           </>
         )}

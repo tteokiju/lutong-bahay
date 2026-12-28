@@ -58,7 +58,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
     return (
       <div className="sealed-overlay">
         <div className="sealed-card">
-          <p className="sealed-kicker">A warm parcel just arrived</p>
+          <p className="sealed-kicker">For you</p>
           <button
             className="sealed-envelope-btn"
             onClick={() => {
@@ -76,7 +76,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
               <StampBadge stampId={payload.stampId} dateIso={payload.sentAt} />
             </div>
             <span className="sealed-wax">
-              <MailOpen size={18} /> Tap to open
+              <MailOpen size={17} /> Open
             </span>
           </button>
         </div>
@@ -143,12 +143,12 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
             }}
             disabled={savedToFridge}
           >
-            <Refrigerator size={17} /> {savedToFridge ? 'Kept inside your fridge' : 'Save keepsake to fridge'}
+            <Refrigerator size={16} /> {savedToFridge ? 'Saved' : 'Save to ref'}
           </button>
         )}
 
         <button className="quiet-link" onClick={onBackToKitchen}>
-          Cook your own dish in the kitchen
+          Kitchen
         </button>
       </div>
     </div>

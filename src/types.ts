@@ -12,6 +12,7 @@ export type AppMode =
 export type StepActionType =
   | 'chop'
   | 'pour'
+  | 'packet'
   | 'drop'
   | 'stir'
   | 'whisk'

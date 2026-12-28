@@ -152,7 +152,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
         <div className="doodle-row">
           <div className="doodle-pad-wrap">
             <span className="doodle-hint">
-              <PenLine size={12} /> Sign or draw a little heart
+              <PenLine size={12} /> Doodle
             </span>
             <canvas
               ref={canvasRef}
@@ -198,7 +198,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
         </div>
 
         <button className="cta-blue full" onClick={handleSend}>
-          Seal envelope &amp; create link <Send size={16} />
+          Seal &amp; send <Send size={15} />
         </button>
       </div>
     </div>

@@ -17,7 +17,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
     <div className="settings-backdrop" onClick={onClose}>
       <div className="settings-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="settings-head">
-          <h3>Kitchen Settings</h3>
+          <h3>Settings</h3>
           <button className="modal-close inline" onClick={onClose} aria-label="Close settings">
             <X size={16} />
           </button>
@@ -26,7 +26,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <label className="settings-row">
           <span className="settings-label">
             {settings.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-            Cozy kitchen sounds
+            Sounds
           </span>
           <input
             type="checkbox"
@@ -38,7 +38,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <label className="settings-row">
           <span className="settings-label">
             <Sparkles size={17} />
-            Show &ldquo;Do it for me&rdquo; button
+            Assist button
           </span>
           <input
             type="checkbox"
@@ -47,11 +47,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           />
         </label>
 
-        <p className="settings-note">
-          Inspired by <em>Loaf Letters</em>. All dishes, letters, and fridge keepsakes in{' '}
-          <strong>lutong bahay</strong> stay local or travel right inside your shareable link — no
-          accounts, no ads.
-        </p>
+        <p className="settings-note">No accounts, no ads. Everything lives in your browser &amp; link.</p>
       </div>
     </div>
   )

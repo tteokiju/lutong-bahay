@@ -32,7 +32,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
     <div className="plating-panel">
       {selectedUid && (
         <div className="plating-edit-bar">
-          <span className="plating-edit-hint">Drag to reposition</span>
+          <span className="plating-edit-hint">Drag to move</span>
           <button
             className="plating-mini-btn"
             onClick={() => {
@@ -93,7 +93,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
           onDonePlating()
         }}
       >
-        Slip a note on the plate <ArrowRight size={17} />
+        Done <ArrowRight size={17} />
       </button>
     </div>
   )

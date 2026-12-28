@@ -7,9 +7,12 @@ import {
   createFlanCaramelTopTexture,
   createLabelTexture,
   createNoiseBumpTexture,
+  createRadishFaceTexture,
   createRiceTexture,
+  createSinigangPacketTexture,
   createSpeckleTexture,
   createTileBacksplashTexture,
+  createTomatoFaceTexture,
   createWoodBumpTexture,
   createWoodTexture,
 } from './textures'
@@ -25,6 +28,9 @@ const cache = {
   tile: null as { map: THREE.Texture; bumpMap: THREE.Texture } | null,
   rice: null as { map: THREE.Texture; bumpMap: THREE.Texture } | null,
   calamansiFace: null as THREE.Texture | null,
+  tomatoFace: null as THREE.Texture | null,
+  radishFace: null as THREE.Texture | null,
+  sinigangPacket: null as THREE.Texture | null,
   adoboSkin: new Map<string, THREE.Texture>(),
 }
 
@@ -63,6 +69,18 @@ function getRicePair() {
 function getCalamansiFace() {
   if (!cache.calamansiFace) cache.calamansiFace = createCalamansiFaceTexture()
   return cache.calamansiFace
+}
+function getTomatoFace() {
+  if (!cache.tomatoFace) cache.tomatoFace = createTomatoFaceTexture()
+  return cache.tomatoFace
+}
+function getRadishFace() {
+  if (!cache.radishFace) cache.radishFace = createRadishFaceTexture()
+  return cache.radishFace
+}
+function getSinigangPacketTex() {
+  if (!cache.sinigangPacket) cache.sinigangPacket = createSinigangPacketTexture()
+  return cache.sinigangPacket
 }
 function getAdoboSkin(hex: string) {
   let tex = cache.adoboSkin.get(hex)
@@ -569,6 +587,128 @@ export function buildWhisk(): THREE.Group {
   return shadowOn(g)
 }
 
+/** Realistic sculpted tapered chicken drumstick with bone shaft & double condyle head */
+export function buildChickenDrumstick(meatMat: THREE.Material): THREE.Group {
+  const g = new THREE.Group()
+  // Smooth anatomical drumstick Lathe profile
+  const pts = [
+    new THREE.Vector2(0, -0.44),
+    new THREE.Vector2(0.18, -0.4),
+    new THREE.Vector2(0.32, -0.2),
+    new THREE.Vector2(0.33, 0.04),
+    new THREE.Vector2(0.24, 0.24),
+    new THREE.Vector2(0.12, 0.36),
+    new THREE.Vector2(0.06, 0.42),
+    new THREE.Vector2(0, 0.42),
+  ]
+  const meat = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), meatMat)
+  meat.rotation.z = -Math.PI / 2
+  meat.scale.set(0.84, 1.0, 0.92)
+  g.add(meat)
+
+  const boneMat = clayMat('#f4ede0', 0.78)
+  const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.32, 14), boneMat)
+  bone.rotation.z = Math.PI / 2
+  bone.position.set(0.49, 0, 0)
+  g.add(bone)
+
+  // Double rounded condyle head
+  for (const dz of [-0.042, 0.042]) {
+    const cond = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), boneMat)
+    cond.position.set(0.64, 0, dz)
+    g.add(cond)
+  }
+  return shadowOn(g)
+}
+
+/** Realistic whole lobed tomato with green calyx star (for chop step) */
+export function buildWholeTomato(): THREE.Group {
+  const g = new THREE.Group()
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.29, 24, 18), glossyMat('#dc4639', 0.2))
+  body.scale.set(1.06, 0.84, 1.06)
+  body.position.y = 0.23
+  g.add(body)
+  const stemMat = clayMat('#4f7b3a', 0.78)
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2
+    const sep = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), stemMat)
+    sep.rotation.z = Math.PI * 0.45
+    sep.rotation.y = a
+    sep.position.set(Math.cos(a) * 0.06, 0.47, Math.sin(a) * 0.06)
+    g.add(sep)
+  }
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.1, 8), stemMat)
+  stem.position.y = 0.5
+  g.add(stem)
+  return shadowOn(g)
+}
+
+export interface BuiltPacket {
+  group: THREE.Group
+  tearStrip: THREE.Group
+  mouth: THREE.Object3D
+}
+
+/** Realistic tearable foil "Sinigang Mix" packet with heat-sealed ridges & tear-off top strip */
+export function buildSinigangPacket(): BuiltPacket {
+  const g = new THREE.Group()
+  const foilMat = new THREE.MeshStandardMaterial({
+    map: getSinigangPacketTex(),
+    roughness: 0.34,
+    metalness: 0.26,
+    bumpMap: getNoiseBump(),
+    bumpScale: 0.008,
+  })
+  const foilPlain = new THREE.MeshStandardMaterial({
+    color: '#6c9157',
+    roughness: 0.32,
+    metalness: 0.34,
+  })
+
+  // Main pillowy pouch body (height 1.24, y: 0..1.24)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.24, 0.18), [
+    foilPlain,
+    foilPlain,
+    new THREE.MeshStandardMaterial({ color: '#e3c798', roughness: 0.9 }), // pale powder edge inside opening
+    foilPlain,
+    foilMat,
+    foilMat,
+  ])
+  body.position.y = 0.62
+  g.add(body)
+
+  // Bottom crimped ridge
+  const botCrimp = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.09, 0.05), foilPlain)
+  botCrimp.position.y = 0.04
+  g.add(botCrimp)
+
+  // Tear-off top foil strip!
+  const tearStrip = new THREE.Group()
+  const topStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(1.14, 0.26, 0.09),
+    new THREE.MeshStandardMaterial({ color: '#6c9157', roughness: 0.3, metalness: 0.35 }),
+  )
+  topStrip.position.y = 0.13
+  tearStrip.add(topStrip)
+  // Cute orange little tear tab on the left corner
+  const tab = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.08, 0.11),
+    clayMat('#d48d5d', 0.45),
+  )
+  tab.position.set(-0.56, 0.03, 0)
+  tearStrip.add(tab)
+  tearStrip.position.set(0, 1.24, 0)
+  g.add(tearStrip)
+
+  // Open mouth anchor right at the torn top opening (center-right for smooth pouring)
+  const mouth = new THREE.Object3D()
+  mouth.position.set(0.38, 1.25, 0)
+  g.add(mouth)
+
+  shadowOn(g)
+  return { group: g, tearStrip, mouth }
+}
+
 /** Pre-made detailed Filipino garnish 3D meshes matching ToppingIcon SVGs */
 export function buildGarnishMesh(garnishId: string): THREE.Group {
   const g = new THREE.Group()
@@ -672,52 +812,85 @@ export function buildGarnishMesh(garnishId: string): THREE.Group {
       break
     }
     case 'kangkong': {
-      const stemMat = clayMat('#72a858', 0.72)
-      const leafMat = clayMat('#47863d', 0.68)
+      const stemMat = clayMat('#72ab56', 0.68)
+      const leafMat = clayMat('#47863d', 0.64)
+      // Sculpted pointed arrow-shaped kangkong leaves!
+      const shape = new THREE.Shape()
+      shape.moveTo(0, -0.18)
+      shape.quadraticCurveTo(-0.18, -0.06, -0.11, 0.12)
+      shape.quadraticCurveTo(0, 0.36, 0, 0.38)
+      shape.quadraticCurveTo(0, 0.36, 0.11, 0.12)
+      shape.quadraticCurveTo(0.18, -0.06, 0, -0.18)
+      const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 })
+      leafGeo.rotateX(-Math.PI / 2)
       for (let i = 0; i < 3; i++) {
-        const ang = (i - 1) * 0.55
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), leafMat)
-        l.scale.set(0.65, 0.11, 1.42)
-        l.position.set(Math.sin(ang) * 0.19, 0.07 + i * 0.02, Math.cos(ang) * 0.08 - 0.08)
+        const ang = (i - 1) * 0.58
+        const l = new THREE.Mesh(leafGeo, leafMat)
+        l.position.set(Math.sin(ang) * 0.2, 0.06 + i * 0.025, Math.cos(ang) * 0.06 - 0.12)
         l.rotation.y = ang
+        l.rotation.z = (i - 1) * 0.16
         g.add(l)
       }
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.5, 10), stemMat)
-      stem.rotation.x = Math.PI / 2
-      stem.position.set(0, 0.05, 0.16)
-      g.add(stem)
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.04, 0.26),
+        new THREE.Vector3(0.02, 0.08, 0.06),
+        new THREE.Vector3(0, 0.07, -0.1),
+      ])
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.026, 8, false), stemMat))
       break
     }
     case 'shrimp': {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.22, 0.08, -0.06),
-        new THREE.Vector3(-0.08, 0.15, 0.17),
-        new THREE.Vector3(0.16, 0.13, 0.08),
-        new THREE.Vector3(0.18, 0.07, -0.14),
-      ])
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.11, 14, false), glossyMat('#eb7e61', 0.3)))
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 12), clayMat('#d95e44', 0.48))
-      tail.position.set(0.19, 0.07, -0.22)
-      tail.rotation.x = -Math.PI / 2
-      g.add(tail)
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), clayMat('#222222', 0.2))
-      eye.position.set(-0.22, 0.13, -0.13)
-      g.add(eye)
+      // Realistic segmented curved shrimp with fanned tail, eyes & whiskers!
+      const shellMat = glossyMat('#eb785c', 0.24)
+      const segs = 5
+      for (let i = 0; i < segs; i++) {
+        const t = i / (segs - 1)
+        const ang = -0.5 + t * 2.5
+        const rad = 0.21
+        const size = 0.12 - t * 0.036
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(size, 14, 12), shellMat)
+        seg.scale.set(1.18, 0.85, 0.92)
+        seg.position.set(Math.cos(ang) * rad, 0.1 + Math.sin(t * Math.PI) * 0.03, Math.sin(ang) * rad)
+        seg.rotation.y = -ang
+        g.add(seg)
+      }
+      // Two-lobed fanned tail
+      const tailMat = clayMat('#d6593e', 0.42)
+      for (const side of [-1, 1]) {
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 8), tailMat)
+        fin.rotation.x = Math.PI / 2
+        fin.rotation.z = side * 0.42
+        fin.position.set(-0.18 + side * 0.03, 0.08, 0.24)
+        g.add(fin)
+      }
+      // Cute dark glossy eyes
+      const eyeMat = clayMat('#1f1d1c', 0.18)
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat)
+        eye.position.set(0.24 + side * 0.03, 0.14, -0.17)
+        g.add(eye)
+      }
       break
     }
     case 'tomato': {
-      const w = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 18, 14, 0, Math.PI, 0, Math.PI * 0.6),
-        glossyMat('#dc4e42', 0.26),
+      // Sculpted tomato wedge showing red skin + seed-pocket interior!
+      const faceMat = new THREE.MeshStandardMaterial({ map: getTomatoFace(), roughness: 0.3 })
+      const wedge = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.14, 20, 1, false, 0, Math.PI),
+        [glossyMat('#d84538', 0.22), faceMat, faceMat],
       )
-      w.scale.set(1.18, 0.72, 0.68)
-      w.rotation.z = Math.PI * 0.12
-      w.position.y = 0.09
-      g.add(w)
+      wedge.rotation.z = Math.PI / 2
+      wedge.rotation.y = 0.35
+      wedge.position.y = 0.06
+      g.add(wedge)
       break
     }
     case 'radish': {
-      const slice = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.09, 24), clayMat('#faf8f3', 0.5))
+      const rFace = new THREE.MeshStandardMaterial({ map: getRadishFace(), roughness: 0.42 })
+      const slice = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.09, 28),
+        [clayMat('#f2eee6', 0.56), rFace, rFace],
+      )
       slice.position.y = 0.05
       g.add(slice)
       break
@@ -860,17 +1033,7 @@ export function buildFinishedDish(dishId: DishId, variantId: string, scale = 1):
         rind.position.y = 0.27
         piece.add(rind)
       } else {
-        // Tapered realistic drumstick with cartilage joint & bone
-        const meat = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 18), meatMat)
-        meat.scale.set(1.32, 0.78, 0.9)
-        piece.add(meat)
-        const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.44, 14), clayMat('#f2ebdd', 0.8))
-        bone.rotation.z = Math.PI / 2
-        bone.position.set(0.46, 0.02, 0)
-        piece.add(bone)
-        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), clayMat('#ebe3d5', 0.82))
-        joint.position.set(0.66, 0.02, 0.04)
-        piece.add(joint)
+        piece.add(buildChickenDrumstick(meatMat))
       }
       piece.position.set(x, y, z)
       piece.rotation.y = idx * 1.1 + 0.4

@@ -15,7 +15,6 @@ interface ShareModalProps {
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
-  dish,
   payload,
   shareUrl,
   onPreviewRecipient,
@@ -57,11 +56,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           <StampBadge stampId={payload.stampId} dateIso={payload.sentAt} small />
         </div>
 
-        <h2 className="share-title">Your {dish.name} is wrapped!</h2>
-        <p className="share-sub">
-          Anyone with this link can open it right in their browser, read your letter, and eat every{' '}
-          {dish.eatVerb}.
-        </p>
+        <h2 className="share-title">Wrapped.</h2>
+        <p className="share-sub">Send this link so they can eat &amp; read.</p>
 
         <div className="share-link-box">
           <input type="text" readOnly value={shareUrl} aria-label="Shareable link" />
@@ -85,7 +81,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             onPreviewRecipient()
           }}
         >
-          <Eye size={17} /> Preview how they&apos;ll open it
+          <Eye size={16} /> Preview
         </button>
 
         <div className="share-secondary-row">
@@ -97,7 +93,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             }}
             disabled={savedToFridge}
           >
-            <Refrigerator size={15} /> {savedToFridge ? 'Saved to fridge' : 'Save to fridge'}
+            <Refrigerator size={15} /> {savedToFridge ? 'Saved' : 'Save'}
           </button>
           <button
             className="soft-pill-btn"
@@ -106,7 +102,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               onCookAnother()
             }}
           >
-            <RotateCcw size={15} /> Cook another
+            <RotateCcw size={15} /> Again
           </button>
         </div>
       </div>

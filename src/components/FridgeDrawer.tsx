@@ -88,7 +88,7 @@ export const FridgeDrawer: React.FC<FridgeDrawerProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="fridge-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="fridge-head">
-          <h2>Your Lutong Bahay Ref</h2>
+          <h2>Ref</h2>
           <div className="fridge-head-actions">
             <button
               className="soft-pill-btn compact"

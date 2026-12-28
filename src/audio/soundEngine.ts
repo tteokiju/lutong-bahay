@@ -176,6 +176,43 @@ class SoundEngine {
     osc.stop(now + 0.08)
   }
 
+  /** Crisp foil packet tear sound */
+  public playTear() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer(ctx, 0.24)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(2400, now)
+    filter.frequency.exponentialRampToValueAtTime(4200, now + 0.16)
+    filter.Q.value = 1.4
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.14, now + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24)
+    src.connect(filter).connect(g).connect(ctx.destination)
+    src.start(now)
+  }
+
+  /** Soft sandy seasoning powder sprinkle */
+  public playPowder() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noiseBuffer(ctx, 0.14)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'highpass'
+    filter.frequency.value = 3400
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.045, now)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14)
+    src.connect(filter).connect(g).connect(ctx.destination)
+    src.start(now)
+  }
+
   /** Paper crinkle / envelope fold / seal */
   public playPaper() {
     const ctx = this.ensure()

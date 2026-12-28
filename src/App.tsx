@@ -10,7 +10,6 @@ import { ReceiptHeader } from './components/ReceiptHeader'
 import { RecipientView } from './components/RecipientView'
 import { SettingsPopover } from './components/SettingsPopover'
 import { ShareModal } from './components/ShareModal'
-import { DishIcon, ToppingIcon } from './components/ToppingIcon'
 import { DEFAULT_LETTER_SUGGESTIONS, DISHES } from './data/recipes'
 import { StageController } from './three/stageController'
 import type {
@@ -310,21 +309,6 @@ export default function App() {
       {/* Live 3D Three.js Diorama Canvas */}
       <div ref={hostRef} className="stage-canvas-host" />
 
-      {/* Floating die-cut hub stickers — custom illustrated Filipino food icons */}
-      {mode === 'hub' && (
-        <>
-          <div className="hub-sticker s1" aria-hidden="true">
-            <DishIcon id="leche-flan" size={38} />
-          </div>
-          <div className="hub-sticker s2" aria-hidden="true">
-            <ToppingIcon id="calamansi" size={34} />
-          </div>
-          <div className="hub-sticker s3" aria-hidden="true">
-            <ToppingIcon id="chili" size={34} />
-          </div>
-        </>
-      )}
-
       {/* Minimal circular floating corner navigation */}
       <CornerNav
         leftKind={mode === 'hub' ? 'fridge' : 'back'}
@@ -350,11 +334,10 @@ export default function App() {
       {mode === 'hub' && (
         <>
           <header className="hub-top">
-            <BrandLogo showTagline />
+            <BrandLogo showTagline={false} />
           </header>
 
           <footer className="hub-bottom">
-            <p className="hub-hint">Tap a dish on the counter, or open the menu</p>
             <div className="hub-actions">
               <button
                 className="cta-blue full"
@@ -364,7 +347,7 @@ export default function App() {
                   setMenuOpen(true)
                 }}
               >
-                Cook a Filipino dish
+                Cook
               </button>
               <button
                 className="menu-badge-btn"
@@ -373,7 +356,7 @@ export default function App() {
                   setMenuPreselect(null)
                   setMenuOpen(true)
                 }}
-                aria-label="Open dish menu"
+                aria-label="Open menu"
               >
                 <span>📖</span>
                 menu
@@ -391,17 +374,17 @@ export default function App() {
               icon={currentStep.icon}
               stepNumber={currentStep.number}
               title={currentStep.title}
-              instruction={currentStep.instruction}
+              instruction={
+                currentStep.action === 'packet' && stepProgress >= 1
+                  ? 'Drag over pot to pour'
+                  : currentStep.instruction
+              }
               progress={stepProgress}
               target={stepTarget}
-              badge={currentStep.badge}
             />
           </div>
 
           <div className="cook-bottom">
-            <span className="cook-step-pill">
-              {currentDish.name} · Step {stepIndex + 1} of {currentDish.steps.length}
-            </span>
             {settings.showAssist && (
               <button
                 className="quiet-link"
@@ -420,8 +403,8 @@ export default function App() {
           <div className="receipt-wrap">
             <ReceiptHeader
               icon="🍽️"
-              title={`Plate your ${currentDish.name}`}
-              instruction="Tap garnishes below to add them, then drag to arrange."
+              title={`Plate ${currentDish.name}`}
+              instruction="Tap to add, drag to move"
             />
           </div>
 
@@ -447,7 +430,7 @@ export default function App() {
             <ReceiptHeader
               icon="💌"
               title="Write a note"
-              instruction="Add a short message, doodle a heart, and seal it in an envelope."
+              instruction="Tuck in a message"
             />
           </div>
 
@@ -507,12 +490,12 @@ export default function App() {
                 title={
                   bitesTaken >= currentDish.totalBites
                     ? 'Ubos na!'
-                    : `Warm ${currentDish.name} for ${activeGift.recipientName}`
+                    : currentDish.name
                 }
                 instruction={
                   bitesTaken >= currentDish.totalBites
-                    ? 'Every last bite enjoyed.'
-                    : `Tap the dish to take a ${currentDish.eatVerb}.`
+                    ? 'All done'
+                    : `Tap to take a ${currentDish.eatVerb}`
                 }
                 progress={bitesTaken}
                 target={currentDish.totalBites}

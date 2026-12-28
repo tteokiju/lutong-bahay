@@ -3,6 +3,7 @@ import { sfx } from '../audio/soundEngine'
 import type { CookingStepDef, DishId, PlacedGarnish } from '../types'
 import {
   buildCeramicBowl,
+  buildChickenDrumstick,
   buildCuttingBoard,
   buildFinishedDish,
   buildGarlicClove,
@@ -12,13 +13,16 @@ import {
   buildLlaneraTin,
   buildPalayokPot,
   buildPourBottle,
+  buildSinigangPacket,
   buildSingleBurner,
   buildWhisk,
+  buildWholeTomato,
   buildWoodenSpoon,
   clayMat,
   glossyMat,
   type BuiltBottle,
   type BuiltDish,
+  type BuiltPacket,
 } from './models'
 import { createShadowCircleTexture, createSteamSpriteTexture } from './textures'
 
@@ -115,6 +119,18 @@ export class StageController {
   private pourPotCenter = new THREE.Vector2(0, 0.28)
   private pourSfxTimer = 0
   private splashTimer = 0
+
+  // Sinigang Mix foil sachet tear-and-pour state
+  private builtPacket: BuiltPacket | null = null
+  private packetTorn = false
+  private packetTearAnimating = false
+  private packetTearT = 0
+  private packetTearStartX = 0
+  private packetProgress = 0
+  private packetBrothMesh: THREE.Mesh | null = null
+  private packetMouthWorld = new THREE.Vector3()
+  private powderTimer = 0
+  private powderSfxTimer = 0
 
   // Chopping
   private knifeObj: THREE.Group | null = null
@@ -283,6 +299,12 @@ export class StageController {
     this.garnishBiteState.clear()
     this.builtDish = null
     this.builtBottle = null
+    this.builtPacket = null
+    this.packetBrothMesh = null
+    this.packetTorn = false
+    this.packetTearAnimating = false
+    this.packetTearT = 0
+    this.packetProgress = 0
     this.pourStream = null
     this.pourRipple = null
     this.pourLiquidFill = null
@@ -349,6 +371,7 @@ export class StageController {
 
     if (step.action === 'chop') this.buildChopScene(step)
     else if (step.action === 'pour') this.buildPourScene(step)
+    else if (step.action === 'packet') this.buildPacketScene()
     else if (step.action === 'drop') this.buildDropScene(step)
     else if (step.action === 'stir' || step.action === 'whisk') this.buildStirScene(step)
     else if (step.action === 'heat') this.buildHeatScene()
@@ -357,13 +380,10 @@ export class StageController {
     this.callbacks.onStepProgress?.(0, step.target)
   }
 
-  private buildChopScene(step: CookingStepDef) {
+  private buildChopScene(_step: CookingStepDef) {
     const board = buildCuttingBoard()
     board.position.set(0, 0, 0)
     this.activeGroup.add(board)
-
-    const col = step.color || '#f4ead6'
-    const col2 = step.secondaryColor || col
 
     for (let i = 0; i < 5; i++) {
       let piece: THREE.Group
@@ -371,16 +391,12 @@ export class StageController {
         piece = buildGarlicClove()
         piece.scale.setScalar(1.12)
         piece.rotation.y = i * 0.8
+      } else if (i % 2 === 0) {
+        piece = buildWholeTomato()
+        piece.scale.setScalar(0.95)
       } else {
-        piece = new THREE.Group()
-        const mat = i % 2 === 0 ? clayMat(col, 0.44) : clayMat(col2, 0.48)
-        const cyl = new THREE.Mesh(
-          i % 2 === 0 ? new THREE.SphereGeometry(0.26, 22, 16) : new THREE.CylinderGeometry(0.28, 0.3, 0.24, 24),
-          mat,
-        )
-        cyl.scale.set(1.05, 0.84, 1.0)
-        cyl.castShadow = true
-        piece.add(cyl)
+        piece = buildGarnishMesh('radish')
+        piece.scale.setScalar(1.18)
       }
       piece.position.set(-1.0 + i * 0.5, 0.28, i % 2 === 0 ? -0.18 : 0.16)
       piece.userData.chopped = false
@@ -462,6 +478,54 @@ export class StageController {
     this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1.35, 0))
   }
 
+  private buildPacketScene() {
+    this.pourPotCenter.set(0, 0.22)
+    const pot = buildPalayokPot(0.95)
+    pot.position.set(0, 0, 0.22)
+    this.activeGroup.add(pot)
+
+    // Starts as clear warm water — turns golden-amber sour tamarind broth as powder pours in!
+    const broth = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.08, 0.96, 0.18, 40),
+      new THREE.MeshPhysicalMaterial({
+        color: '#dde6ea',
+        roughness: 0.12,
+        clearcoat: 0.8,
+        transparent: true,
+        opacity: 0.88,
+      }),
+    )
+    broth.position.set(0, 0.62, 0.22)
+    this.activeGroup.add(broth)
+    this.packetBrothMesh = broth
+
+    const packet = buildSinigangPacket()
+    packet.group.position.set(-1.35, 0.38, 0.32)
+    packet.group.rotation.y = 0.22
+    this.activeGroup.add(packet.group)
+    this.builtPacket = packet
+    this.packetTorn = false
+    this.packetTearAnimating = false
+    this.packetTearT = 0
+    this.packetProgress = 0
+    this.steamActive = true
+    this.steamOrigin.set(0, 1.25, 0.22)
+
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1.45, 0))
+  }
+
+  private triggerPacketTear() {
+    if (!this.builtPacket || this.packetTorn || this.packetTearAnimating) return
+    this.packetTearAnimating = true
+    this.packetTearT = 0
+    sfx.playTear()
+    this.spawnBurst(
+      this.builtPacket.group.position.clone().add(new THREE.Vector3(0, 1.25, 0)),
+      '#e9cfa1',
+      8,
+    )
+  }
+
   private buildDropScene(step: CookingStepDef) {
     const pot = buildPalayokPot(0.96)
     pot.position.set(0, 0, -0.2)
@@ -485,17 +549,9 @@ export class StageController {
       const m = buildGarnishMesh(gid)
       if (this.dishId === 'adobo' && idx < 2) {
         m.clear()
-        const meat = new THREE.Mesh(
-          new THREE.SphereGeometry(0.32, 22, 16),
-          glossyMat(this.variantId === 'pork' ? '#7a3e21' : '#a46134', 0.28),
-        )
-        meat.scale.set(1.25, 0.72, 0.85)
-        meat.position.y = 0.18
-        m.add(meat)
-        const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.34, 12), clayMat('#f2ebdd', 0.8))
-        bone.rotation.z = Math.PI / 2
-        bone.position.set(0.38, 0.18, 0)
-        m.add(bone)
+        const drum = buildChickenDrumstick(glossyMat(this.variantId === 'pork' ? '#7a3e21' : '#a46134', 0.28))
+        drum.position.y = 0.22
+        m.add(drum)
       }
       m.scale.setScalar(step.action === 'drop' ? 1.04 : 1)
       const home = new THREE.Vector3(startXs[idx], 0.14, 1.24)
@@ -796,6 +852,15 @@ export class StageController {
     } else if (s.action === 'pour') {
       this.pourProgress = 1
       this.completeStep()
+    } else if (s.action === 'packet') {
+      this.triggerPacketTear()
+      this.packetTorn = true
+      this.packetProgress = 1
+      if (this.packetBrothMesh) {
+        ;(this.packetBrothMesh.material as THREE.MeshPhysicalMaterial).color.set('#d59a4f')
+      }
+      this.callbacks.onStepProgress?.(2, 2)
+      this.completeStep()
     } else if (s.action === 'drop') {
       for (const dp of this.dropPieces) {
         if (!dp.dropped) {
@@ -960,6 +1025,15 @@ export class StageController {
       } else if (action === 'pour' && this.builtBottle) {
         this.isDragging = true
         this.dragTarget = this.builtBottle.group
+      } else if (action === 'packet' && this.builtPacket) {
+        this.isDragging = true
+        this.packetTearStartX = ev.clientX
+        // Tapping near the top strip immediately tears the foil packet open!
+        if (!this.packetTorn) {
+          this.triggerPacketTear()
+        } else {
+          this.dragTarget = this.builtPacket.group
+        }
       } else if (action === 'drop') {
         const activeMeshes = this.dropPieces.filter((p) => !p.dropped).map((p) => p.obj)
         const hits = this.raycaster.intersectObjects(activeMeshes, true)
@@ -1049,6 +1123,19 @@ export class StageController {
       b.position.x = THREE.MathUtils.lerp(b.position.x, x, 0.45)
       b.position.z = THREE.MathUtils.lerp(b.position.z, z, 0.45)
       b.position.y = THREE.MathUtils.lerp(b.position.y, 1.25, 0.25)
+    } else if (action === 'packet' && this.builtPacket) {
+      if (!this.packetTorn) {
+        if (Math.abs(ev.clientX - this.packetTearStartX) > 36) {
+          this.triggerPacketTear()
+        }
+      } else {
+        const p = this.builtPacket.group
+        const x = THREE.MathUtils.clamp(this.lastHitPoint.x, -1.9, 1.1)
+        const z = THREE.MathUtils.clamp(this.lastHitPoint.z, -0.9, 1.0)
+        p.position.x = THREE.MathUtils.lerp(p.position.x, x, 0.45)
+        p.position.z = THREE.MathUtils.lerp(p.position.z, z, 0.45)
+        p.position.y = THREE.MathUtils.lerp(p.position.y, 1.35, 0.25)
+      }
     } else if (action === 'drop' && this.dragTarget) {
       this.dragTarget.position.set(
         THREE.MathUtils.clamp(this.lastHitPoint.x, -2.0, 2.0),
@@ -1214,6 +1301,138 @@ export class StageController {
       } else {
         this.pourStream.visible = false
         if (this.pourRipple) this.pourRipple.visible = false
+      }
+    }
+
+    // Sinigang Mix foil sachet tear animation + cascading powder particles turning water golden-amber!
+    if (this.currentStep?.action === 'packet' && this.builtPacket && !this.stepCompleted) {
+      const p = this.builtPacket.group
+      if (this.packetTearAnimating) {
+        this.packetTearT = Math.min(1, this.packetTearT + dt * 2.8)
+        this.builtPacket.tearStrip.position.x = this.packetTearT * 1.45
+        this.builtPacket.tearStrip.position.y = 1.24 + Math.sin(this.packetTearT * Math.PI) * 0.45
+        this.builtPacket.tearStrip.rotation.z = -this.packetTearT * 1.4
+        if (this.packetTearT >= 1) {
+          this.builtPacket.tearStrip.visible = false
+          this.packetTearAnimating = false
+          this.packetTorn = true
+          this.stepProgress = 1
+          this.callbacks.onStepProgress?.(1, 2)
+        }
+      } else if (this.packetTorn) {
+        const distToPot = Math.hypot(p.position.x - this.pourPotCenter.x, p.position.z - this.pourPotCenter.y)
+        const shouldPour = this.isDragging && distToPot < 1.35
+        p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, shouldPour ? -1.9 : 0, 0.16)
+        p.updateMatrixWorld(true)
+
+        if (shouldPour && p.rotation.z < -1.15) {
+          this.builtPacket.mouth.getWorldPosition(this.packetMouthWorld)
+          this.powderTimer -= dt
+          if (this.powderTimer <= 0) {
+            this.powderTimer = 0.032
+            const grainGeo = new THREE.SphereGeometry(0.036, 6, 6)
+            const grainMat = clayMat(Math.random() > 0.4 ? '#e0b777' : '#d69747', 0.9)
+            for (let i = 0; i < 3; i++) {
+              const g = new THREE.Mesh(grainGeo, grainMat)
+              g.position.set(
+                this.packetMouthWorld.x + (Math.random() - 0.5) * 0.14,
+                this.packetMouthWorld.y,
+                this.packetMouthWorld.z + (Math.random() - 0.5) * 0.08,
+              )
+              this.activeGroup.add(g)
+              this.particles.push({
+                mesh: g,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 0.25, -0.5, (Math.random() - 0.5) * 0.22),
+                life: 0,
+                maxLife: 0.55,
+                gravity: 6.2,
+                scale0: 0.8 + Math.random() * 0.5,
+                fadeOut: false,
+              })
+            }
+          }
+          this.powderSfxTimer -= dt
+          if (this.powderSfxTimer <= 0) {
+            this.powderSfxTimer = 0.12
+            sfx.playPowder()
+          }
+          this.packetProgress = Math.min(1, this.packetProgress + dt * 0.52)
+          if (this.packetBrothMesh) {
+            const c = new THREE.Color('#dde6ea').lerp(new THREE.Color('#d59a4f'), this.packetProgress)
+            ;(this.packetBrothMesh.material as THREE.MeshPhysicalMaterial).color.copy(c)
+          }
+          if (this.packetProgress >= 1) {
+            this.stepProgress = 2
+            this.callbacks.onStepProgress?.(2, 2)
+            this.completeStep()
+          }
+        }
+      }
+    }
+
+    // Sinigang Mix foil sachet tear animation + cascading powder particles turning water golden-amber!
+    if (this.currentStep?.action === 'packet' && this.builtPacket && !this.stepCompleted) {
+      const p = this.builtPacket.group
+      if (this.packetTearAnimating) {
+        this.packetTearT = Math.min(1, this.packetTearT + dt * 2.8)
+        this.builtPacket.tearStrip.position.x = this.packetTearT * 1.45
+        this.builtPacket.tearStrip.position.y = 1.24 + Math.sin(this.packetTearT * Math.PI) * 0.45
+        this.builtPacket.tearStrip.rotation.z = -this.packetTearT * 1.4
+        if (this.packetTearT >= 1) {
+          this.builtPacket.tearStrip.visible = false
+          this.packetTearAnimating = false
+          this.packetTorn = true
+          this.stepProgress = 1
+          this.callbacks.onStepProgress?.(1, 2)
+        }
+      } else if (this.packetTorn) {
+        const distToPot = Math.hypot(p.position.x - this.pourPotCenter.x, p.position.z - this.pourPotCenter.y)
+        const shouldPour = this.isDragging && distToPot < 1.35
+        p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, shouldPour ? -1.9 : 0, 0.16)
+        p.updateMatrixWorld(true)
+
+        if (shouldPour && p.rotation.z < -1.15) {
+          this.builtPacket.mouth.getWorldPosition(this.packetMouthWorld)
+          this.powderTimer -= dt
+          if (this.powderTimer <= 0) {
+            this.powderTimer = 0.032
+            const grainGeo = new THREE.SphereGeometry(0.036, 6, 6)
+            const grainMat = clayMat(Math.random() > 0.4 ? '#e0b777' : '#d69747', 0.9)
+            for (let i = 0; i < 3; i++) {
+              const g = new THREE.Mesh(grainGeo, grainMat)
+              g.position.set(
+                this.packetMouthWorld.x + (Math.random() - 0.5) * 0.14,
+                this.packetMouthWorld.y,
+                this.packetMouthWorld.z + (Math.random() - 0.5) * 0.08,
+              )
+              this.activeGroup.add(g)
+              this.particles.push({
+                mesh: g,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 0.25, -0.5, (Math.random() - 0.5) * 0.22),
+                life: 0,
+                maxLife: 0.55,
+                gravity: 6.2,
+                scale0: 0.8 + Math.random() * 0.5,
+                fadeOut: false,
+              })
+            }
+          }
+          this.powderSfxTimer -= dt
+          if (this.powderSfxTimer <= 0) {
+            this.powderSfxTimer = 0.12
+            sfx.playPowder()
+          }
+          this.packetProgress = Math.min(1, this.packetProgress + dt * 0.52)
+          if (this.packetBrothMesh) {
+            const c = new THREE.Color('#dde6ea').lerp(new THREE.Color('#d59a4f'), this.packetProgress)
+            ;(this.packetBrothMesh.material as THREE.MeshPhysicalMaterial).color.copy(c)
+          }
+          if (this.packetProgress >= 1) {
+            this.stepProgress = 2
+            this.callbacks.onStepProgress?.(2, 2)
+            this.completeStep()
+          }
+        }
       }
     }
 
