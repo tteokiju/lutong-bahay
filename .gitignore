@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Locally installed agent skills (reproducible via skills-lock.json)
+.agents/

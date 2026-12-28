@@ -47,6 +47,17 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
           />
         </label>
 
+        <label className="settings-row">
+          <span className="settings-label">
+            Reduce motion
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.reducedMotion}
+            onChange={(e) => onChange({ ...settings, reducedMotion: e.target.checked })}
+          />
+        </label>
+
         <p className="settings-note">No accounts, no ads. Everything lives in your browser &amp; link.</p>
       </div>
     </div>

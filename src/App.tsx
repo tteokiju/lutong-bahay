@@ -85,6 +85,7 @@ export default function App() {
 
   useEffect(() => {
     sfx.muted = settings.muted
+    if (stageRef.current) stageRef.current.reducedMotion = settings.reducedMotion
     saveSettings(settings)
   }, [settings])
 

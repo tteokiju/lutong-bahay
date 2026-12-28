@@ -187,6 +187,11 @@ export class StageController {
   private biteBounce = 0
   private dishSpinTarget = 0
 
+  // Game-feel trauma micro-shake (respects reducedMotion accessibility setting)
+  private trauma = 0
+  private shakeClock = 0
+  public reducedMotion = false
+
   constructor(container: HTMLElement, callbacks: StageCallbacks) {
     this.container = container
     this.callbacks = callbacks
@@ -208,21 +213,22 @@ export class StageController {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.setSize(w, h)
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.04
+    this.renderer.toneMappingExposure = 1.02
     container.appendChild(this.renderer.domElement)
 
     // Studio RoomEnvironment reflection map — gives smooth toy-food clearcoat sheen!
     const pmrem = new THREE.PMREMGenerator(this.renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.65
+    this.scene.environmentIntensity = 0.72
     pmrem.dispose()
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c5d3de', 0.95)
+    // r188 PBR lighting: low hemisphere fill when IBL is active, crisp 2.2 key light for sculptural depth
+    const hemi = new THREE.HemisphereLight('#ffffff', '#b8c8d4', 0.36)
     this.scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fffaf2', 1.35)
+    const key = new THREE.DirectionalLight('#fff9ef', 2.15)
     key.position.set(-4.6, 8.2, 4.8)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
@@ -955,6 +961,7 @@ export class StageController {
     }
 
     this.spawnBurst(worldPos, crumbCol, 8)
+    this.addTrauma(0.18)
     sfx.bite(dish.biteSound)
     if (isFinal) {
       this.steamActive = false
@@ -1011,6 +1018,7 @@ export class StageController {
     this.activeGroup.add(clone)
 
     this.spawnBurst(pos, '#f4ead6', 5)
+    this.addTrauma(0.14)
     this.stepProgress++
     this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
     if (this.stepProgress >= this.stepTarget) this.completeStep()
@@ -1028,7 +1036,13 @@ export class StageController {
     if (this.flipAnimating || this.stepCompleted) return
     this.flipAnimating = true
     this.flipProgress = 0
+    this.addTrauma(0.24)
     sfx.unmold()
+  }
+
+  private addTrauma(amount: number) {
+    if (this.reducedMotion) return
+    this.trauma = Math.min(1, this.trauma + Math.max(0, amount))
   }
 
   private spawnBurst(origin: THREE.Vector3, colorHex: string, count: number) {
@@ -1462,6 +1476,13 @@ export class StageController {
 
     this.camera.position.lerp(this.camPosTarget, Math.min(1, dt * 4.5))
     this.camLookCurrent.lerp(this.camLookTarget, Math.min(1, dt * 4.5))
+    if (this.trauma > 0 && !this.reducedMotion) {
+      this.trauma = Math.max(0, this.trauma - dt * 2.6)
+      this.shakeClock += dt * 34
+      const sq = this.trauma * this.trauma * 0.08
+      this.camera.position.x += Math.sin(this.shakeClock * 1.7) * sq
+      this.camera.position.y += Math.sin(this.shakeClock * 2.3) * sq
+    }
     this.camera.lookAt(this.camLookCurrent)
 
     if (this.mode === 'serve' && this.builtDish) {
