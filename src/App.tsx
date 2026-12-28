@@ -271,8 +271,9 @@ export default function App() {
     })
     stageRef.current = controller
 
-    const gift = decodeGiftFromHash()
-    if (gift) {
+    const openGiftFromHash = () => {
+      const gift = decodeGiftFromHash()
+      if (!gift) return
       setActiveGift(gift)
       setIsRecipientPreview(false)
       setIsFromOwnFridge(false)
@@ -285,7 +286,11 @@ export default function App() {
       backend.getCurrentUser().then((u) => validateIncomingGift(gift, u))
     }
 
+    openGiftFromHash()
+    window.addEventListener('hashchange', openGiftFromHash)
+
     return () => {
+      window.removeEventListener('hashchange', openGiftFromHash)
       controller.dispose()
       stageRef.current = null
     }
