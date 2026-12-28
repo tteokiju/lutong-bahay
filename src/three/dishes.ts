@@ -104,7 +104,7 @@ export function buildFinishedDish(
     biteParts.push(egg)
 
     const leaf = buildIngredient('bay-leaf')
-    leaf.position.set(0.28, 0.56, -0.1)
+    leaf.position.set(0.28, 0.18, -0.1)
     leaf.rotation.y = 0.7
     group.add(leaf)
 
@@ -811,13 +811,13 @@ export function buildFinishedDish(
   const isGlass = dishId === 'halo-halo'
   const isSizzling = dishId === 'sisig'
   const isFlan = dishId === 'leche-flan'
-  floorY = isGlass ? 1.88 : isBowl ? 0.88 : isSizzling ? 0.31 : 0.12
+  floorY = isGlass ? 1.88 : isBowl ? 0.88 : isSizzling ? 0.31 : dishId === 'adobo' ? 0.172 : 0.12
   const vesselCenterX = dishId === 'sinigang' ? -0.14 : dishId === 'kare-kare' ? -0.18 : 0
   const vesselCenterZ = dishId === 'sinigang' ? -0.08 : dishId === 'kare-kare' ? -0.06 : 0
 
   if (!isFlan && !isGlass) {
     for (const part of biteParts) {
-      clampInsideVesselXZ(part, vesselCenterX, vesselCenterZ, maxRadius + 0.18, 0.06)
+      clampInsideVesselXZ(part, vesselCenterX, vesselCenterZ, maxRadius, 0.08)
       if (!isBowl && dishId !== 'lumpia' && dishId !== 'turon') {
         groundObjectToY(part, floorY, 0.004)
       }

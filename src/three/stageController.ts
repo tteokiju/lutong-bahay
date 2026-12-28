@@ -286,7 +286,7 @@ export class StageController {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.toneMapping = THREE.AgXToneMapping
-    this.renderer.toneMappingExposure = 1.08
+    this.renderer.toneMappingExposure = 0.96
     container.appendChild(this.renderer.domElement)
 
     // Initialize shared Three.js r188 GLTFLoader + DRACO/KTX2/Meshopt decoders for CC0 food scans
@@ -296,13 +296,13 @@ export class StageController {
     // + low-intensity PMREM studio environment so matte crusts/wood stay genuinely matte!
     const pmrem = new THREE.PMREMGenerator(this.renderer)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.36
+    this.scene.environmentIntensity = 0.28
     pmrem.dispose()
 
-    const hemi = new THREE.HemisphereLight('#dceaf7', '#8f7e6c', 0.42)
+    const hemi = new THREE.HemisphereLight('#dceaf7', '#8f7e6c', 0.26)
     this.scene.add(hemi)
 
-    const key = new THREE.DirectionalLight('#fff6e6', 2.38)
+    const key = new THREE.DirectionalLight('#fff6e6', 2.75)
     key.position.set(-4.2, 8.8, 5.2)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
@@ -324,7 +324,7 @@ export class StageController {
 
     this.shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
-      new THREE.ShadowMaterial({ color: '#587182', opacity: 0.2 }),
+      new THREE.ShadowMaterial({ color: '#587182', opacity: 0.34 }),
     )
     this.shadowPlane.rotation.x = -Math.PI / 2
     this.shadowPlane.position.y = -0.005
@@ -1143,6 +1143,7 @@ export class StageController {
     })
     if (this.builtDish.liquidMesh && this.bitesTaken > 0) {
       this.builtDish.liquidMesh.position.y -= this.bitesTaken * 0.08
+      this.builtDish.floorY = Math.max(0.22, this.builtDish.floorY - this.bitesTaken * 0.08)
     }
 
     if (dishId === 'halo-halo') {
@@ -1269,7 +1270,7 @@ export class StageController {
       else m.scale.setScalar(targetSc)
       // Enforce flush support-surface contact so garnishes & table props never clip through dishes/table!
       if (isDishItem && this.builtDish) {
-        clampInsideVesselXZ(m, 0, 0, this.builtDish.maxRadius + 0.08, 0.04)
+        clampInsideVesselXZ(m, 0, 0, this.builtDish.maxRadius, 0.06)
       }
       groundObjectToY(m, targetY, 0.004)
     }
@@ -1341,6 +1342,7 @@ export class StageController {
 
     if (this.builtDish.liquidMesh) {
       this.builtDish.liquidMesh.position.y -= 0.08
+      this.builtDish.floorY = Math.max(0.22, this.builtDish.floorY - 0.08)
     }
 
     this.spawnBurst(worldPos, crumbCol, 8)

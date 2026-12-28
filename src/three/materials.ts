@@ -93,20 +93,21 @@ export function glassMat(tint: THREE.ColorRepresentation = '#ffffff', opacity = 
   })
 }
 
-/** Liquids: broths, sauces, milk. */
+/** Liquids: broths, sauces, milk — organic surface relief without self-lit plastic washout. */
 export function liquidMat(c: THREE.ColorRepresentation, opacity = 1) {
-  const m = new THREE.MeshPhysicalMaterial({
+  return new THREE.MeshPhysicalMaterial({
     color: c,
-    roughness: 0.08,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
+    roughness: 0.22,
+    metalness: 0,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.18,
+    bumpMap: getOrganicBump(),
+    bumpScale: 0.008,
     transparent: opacity < 1,
     opacity,
     depthWrite: opacity >= 0.95,
+    envMapIntensity: 0.55,
   })
-  m.emissive = new THREE.Color(c)
-  m.emissiveIntensity = 0.06
-  return m
 }
 
 /** Marks a material as cookable — fry/grill steps lerp it to `cooked`. */
