@@ -268,8 +268,11 @@ export class BowlMixtureState {
       metalness: 0,
       clearcoat: THREE.MathUtils.lerp(0.45, 0.32, this.mixProgress),
       clearcoatRoughness: 0.18,
-      transparent: !this.hasContents,
+      // Stay transparent so unwritten canvas regions reveal the clean white ceramic bowl
+      // instead of rendering as a dark charcoal circle around egg whites!
+      transparent: true,
       opacity: this.hasContents ? 1 : 0,
+      depthWrite: false,
       envMapIntensity: 0.45,
     })
     const liq = new THREE.Mesh(geo, mat)
@@ -325,8 +328,10 @@ export class BowlMixtureState {
     if (!this.liquidMesh || !this.liquidMat) return
     this.liquidMesh.visible = this.hasContents
     if (this.hasContents) {
-      this.liquidMat.transparent = false
+      // Keep transparent=true so alpha=0 canvas pixels never show dark RGB underneath egg whites!
+      this.liquidMat.transparent = true
       this.liquidMat.opacity = 1
+      this.liquidMat.depthWrite = this.fillLevel > 0.36
     }
     const baseH = Math.max(0.1, this.liquidTopY)
     const targetH = Math.max(0.1, (this.bowlTopY - this.bowlBottomY) * Math.max(0.14, this.fillLevel))

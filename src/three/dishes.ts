@@ -207,7 +207,7 @@ export function buildFinishedDish(
     }
     poolGeo.computeVertexNormals()
     const pool = mesh(poolGeo, caramelMat)
-    pool.position.y = 0.125
+    pool.position.y = 0.133
     group.add(pool)
 
     // Smooth oval llanera mold profile (soft beveled base -> slightly tapered walls -> rounded top dome!)
