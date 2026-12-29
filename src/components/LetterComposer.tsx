@@ -3,7 +3,7 @@ import { Send, Eraser, PenLine } from 'lucide-react'
 import { DEFAULT_LETTER_SUGGESTIONS, STAMPS } from '../data/recipes'
 import type { DishDef, DoodleStroke } from '../types'
 import { sfx } from '../audio/soundEngine'
-import { formatNoteTimestamp } from '../utils/share'
+import { formatNoteTimestamp, MAX_LETTER_CHARS } from '../utils/share'
 import { StampBadge } from './StampBadge'
 
 interface LetterComposerProps {
@@ -147,7 +147,7 @@ export const LetterComposer: React.FC<LetterComposerProps> = ({
 
         <textarea
           className="letter-textarea"
-          maxLength={380}
+          maxLength={MAX_LETTER_CHARS}
           rows={4}
           value={letterText}
           onChange={(e) => onChangeLetter(e.target.value)}

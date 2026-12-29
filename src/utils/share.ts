@@ -5,6 +5,7 @@ import type { DishId, DoodleStroke, GiftPayload, IngredientId, PlacedGarnish, Pl
 const LEGACY_HASH_PREFIX = '#gift='
 const COMPACT_HASH_PREFIX = '#g='
 const COMPACT_TOKEN_VERSION = '2'
+export const MAX_LETTER_CHARS = 1600
 
 /**
  * Shared compact ID dictionary (`ID_MAP`) mapping every dish, plate style, stamp,
@@ -119,7 +120,7 @@ function encodeCompactCode(payload: GiftPayload): string {
     sentMin36,
     payload.senderName.slice(0, 32),
     payload.recipientName.slice(0, 32),
-    payload.letterText.slice(0, 500),
+    payload.letterText.slice(0, MAX_LETTER_CHARS),
     compactGarnishes,
     compactDoodle,
   ]
@@ -192,7 +193,7 @@ function decodeCompactCode(code: string): GiftPayload | null {
       garnishes,
       senderName: (t[5] || 'A friend').slice(0, 32),
       recipientName: (t[6] || 'You').slice(0, 32),
-      letterText: (t[7] || '').slice(0, 500),
+      letterText: (t[7] || '').slice(0, MAX_LETTER_CHARS),
       doodle,
       stampId,
       sentAt,
@@ -281,7 +282,7 @@ function parseLegacyQueryGift(search: string): GiftPayload | null {
     garnishes,
     senderName: (params.get('from') || 'A friend').slice(0, 32),
     recipientName: (params.get('to') || 'You').slice(0, 32),
-    letterText: (params.get('note') || '').slice(0, 500),
+    letterText: (params.get('note') || '').slice(0, MAX_LETTER_CHARS),
     doodle: [],
     stampId: params.get('stamp') || 'sampaguita',
     sentAt: new Date().toISOString(),
@@ -348,7 +349,7 @@ export function decodeGiftFromHash(hash = window.location.hash): GiftPayload | n
       garnishes: Array.isArray(parsed.garnishes) ? parsed.garnishes.slice(0, 24) : [],
       senderName: (parsed.senderName || 'A friend').slice(0, 32),
       recipientName: (parsed.recipientName || 'You').slice(0, 32),
-      letterText: (parsed.letterText || '').slice(0, 500),
+      letterText: (parsed.letterText || '').slice(0, MAX_LETTER_CHARS),
       doodle: Array.isArray(parsed.doodle) ? parsed.doodle.slice(0, 40) : [],
       stampId: parsed.stampId || 'sampaguita',
       sentAt: parsed.sentAt || new Date().toISOString(),

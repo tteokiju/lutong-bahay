@@ -1253,6 +1253,9 @@
   line-height: 1.5;
   color: var(--ink-body);
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  max-height: 36vh;
+  overflow-y: auto;
 }
 .received-letter-foot {
   display: flex;
@@ -2089,6 +2092,7 @@
   line-height: 1.45;
   color: var(--ink);
   white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 .cork-doodle {
