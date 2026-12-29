@@ -2631,3 +2631,65 @@
   align-items: center;
   justify-content: space-between;
 }
+
+/* ── Admin-controlled announcement banner & maintenance overlay ── */
+.app-announce-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  max-width: min(520px, calc(100vw - 140px));
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid #d5e2ea;
+  box-shadow: 0 6px 18px rgba(42, 60, 74, 0.1);
+  color: #36566b;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-maintenance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(244, 246, 248, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.app-maintenance-card {
+  width: min(380px, 100%);
+  background: #ffffff;
+  border: 1px solid #dce4ec;
+  border-radius: 24px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(42, 60, 74, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-maintenance-card h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--ink);
+}
+
+.app-maintenance-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}

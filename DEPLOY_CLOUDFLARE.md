@@ -81,3 +81,15 @@ Shared `/g/<code>` gift links use the Open Graph & Twitter tags in `index.html` 
   - Uses compact numeric dictionary indices (`ID_MAP` in `src/utils/share.ts`) + quantized garnish coordinates + Base64url encoding.
 - **Backwards compatible:** Existing `/eat/<code>`, `#g=<code>`, legacy `#gift=<lz>` links, and legacy `?mode=gift&dish=...` query links all continue to decode and open cleanly.
 - **Future ultra-short 5–6 char links:** See the `createShortKvGiftLink` stub in `src/utils/share.ts` and the commented `[[kv_namespaces]]` binding in `wrangler.toml` if you later want 6-character Cloudflare KV/D1 links for long notes and doodles.
+
+---
+
+## 5. Private Admin Console (`/admin`) & Security Checklist
+
+- **Private URLs:** `/admin`, `/admin/analytics`, `/admin/gallery`, `/admin/settings` (all lazy-loaded in a separate chunk so regular players never download admin or 3D gallery code).
+- **Single-email lock:** Enforced in Postgres RLS (`public.is_lutong_admin()` checking `auth.jwt() ->> 'email' = 'jaeda.iral@gmail.com'`) AND in `AdminGuard.tsx`.
+- **Cloudflare Pages Environment Variables:**
+  1. Go to **Workers & Pages → `lutongbahay` → Settings → Environment variables**.
+  2. Add **`VITE_SUPABASE_URL`** and **`VITE_SUPABASE_ANON_KEY`** (public anon/publishable key ONLY).
+  3. **NEVER** add or paste the Supabase `service_role` key in Cloudflare Pages frontend env vars or Git commits.
+- **Database Migration:** `supabase/migrations/admin_analytics.sql` defines `game_sessions`, `analytics_events`, `app_settings`, clamped write-only RPCs (`log_session_heartbeat`, `log_analytics_event`), and admin-only `get_admin_dashboard_stats`.

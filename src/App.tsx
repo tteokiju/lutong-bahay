@@ -8,16 +8,17 @@ import { CornerNav } from './components/CornerNav'
 import { DishMenuModal } from './components/DishMenuModal'
 import { FridgeDrawer } from './components/FridgeDrawer'
 import { LetterComposer } from './components/LetterComposer'
-import { ModelsGallery } from './components/ModelsGallery'
 import { PlatingTray } from './components/PlatingTray'
 import { ReceiptHeader } from './components/ReceiptHeader'
 import { RecipientView } from './components/RecipientView'
 import { SettingsPopover } from './components/SettingsPopover'
 import { ShareModal } from './components/ShareModal'
 import { DEFAULT_LETTER_SUGGESTIONS, DISHES, DISH_LIST } from './data/recipes'
+import { fetchPublicAppSettings, initAnalytics, trackEvent, type PublicAppSettings } from './lib/analytics'
 import { backend, getClientId } from './lib/backend'
+import { isAdminEmail } from './lib/supabaseClient'
 import { StageController } from './three/stageController'
-import { ALL_FOOD_PRESETS, setGraphicsQuality } from './three/stylizedFoodMaterials'
+import { setGraphicsQuality } from './three/stylizedFoodMaterials'
 import type {
   AppMode,
   AppSettings,
@@ -42,8 +43,9 @@ import {
   saveSettings,
 } from './utils/storage'
 
-function pickRandomFourDishes(prev: DishId[]): DishId[] {
-  const all = DISH_LIST.map((d) => d.id)
+function pickRandomFourDishes(prev: DishId[], disabled: DishId[] = []): DishId[] {
+  const all = DISH_LIST.map((d) => d.id).filter((id) => !disabled.includes(id))
+  if (all.length <= 4) return all
   for (let attempt = 0; attempt < 6; attempt++) {
     const shuffled = [...all].sort(() => Math.random() - 0.5).slice(0, 4)
     if (shuffled.some((id) => !prev.includes(id))) return shuffled
@@ -65,6 +67,10 @@ export default function App() {
   const [magnets, setMagnets] = useState<FridgeMagnet[]>(() => loadMagnets())
   const [chalk, setChalk] = useState<DoodleStroke[]>(() => loadFridgeChalk())
   const [counterDishes, setCounterDishes] = useState<DishId[]>(['adobo', 'bulalo', 'leche-flan', 'halo-halo'])
+  const [publicConfig, setPublicConfig] = useState<PublicAppSettings | null>(null)
+  const dishStartedAtRef = useRef<number>(0)
+  const dishLoggedRef = useRef<boolean>(false)
+  const giftOpenedLoggedRef = useRef<Set<string>>(new Set())
 
   const [mode, setMode] = useState<AppMode>('hub')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -255,12 +261,22 @@ export default function App() {
     setIsRecipientPreview(false)
     setIsFromOwnFridge(false)
     setGiftBlockedReason(null)
+    dishStartedAtRef.current = Date.now()
+    dishLoggedRef.current = false
     clearGiftHash()
 
     const firstStep = DISHES[dId].steps[0]
     setStepProgress(0)
     setMode('cook')
     stageRef.current?.showCookingStep(dId, vId, firstStep)
+  }, [])
+
+  useEffect(() => {
+    const cleanupAnalytics = initAnalytics()
+    void fetchPublicAppSettings().then((cfg) => {
+      if (cfg) setPublicConfig(cfg)
+    })
+    return cleanupAnalytics
   }, [])
 
   useEffect(() => {
@@ -272,6 +288,13 @@ export default function App() {
       onStepProgress: (p, t) => {
         setStepProgress(p)
         setStepTarget(t)
+        const activeStep = DISHES[dishIdRef.current]?.steps[stepIndexRef.current]
+        if (activeStep?.action === 'chop' && p > 0) {
+          trackEvent('chop_action', {
+            dishId: dishIdRef.current,
+            dishName: DISHES[dishIdRef.current]?.name,
+          })
+        }
       },
       onStepComplete: () => advanceStep(),
       onGarnishSelect: (uid) => setSelectedGarnishUid(uid),
@@ -284,6 +307,10 @@ export default function App() {
         const gift = activeGiftRef.current
         if (taken >= total && gift?.shareId && !isPreviewRef.current && !isFromOwnFridgeRef.current) {
           void backend.markSharedDishEaten(gift.shareId)
+          trackEvent('eating_completed', {
+            dishId: gift.dishId,
+            dishName: DISHES[gift.dishId]?.name,
+          })
         }
       },
     })
@@ -301,18 +328,18 @@ export default function App() {
       setSavedCurrentToFridge(false)
       setPinnedCurrentNote(false)
       controller.showEatMode(gift.dishId, gift.variantId, gift.garnishes, 0, gift.plateStyle)
+      const openKey = gift.shareId || `${gift.dishId}-${gift.sentAt}`
+      if (!giftOpenedLoggedRef.current.has(openKey)) {
+        giftOpenedLoggedRef.current.add(openKey)
+        trackEvent('gift_link_opened', {
+          dishId: gift.dishId,
+          dishName: DISHES[gift.dishId]?.name,
+        })
+      }
       backend.getCurrentUser().then((u) => validateIncomingGift(gift, u))
     }
 
     openGiftFromUrl()
-    const debugParam = new URLSearchParams(window.location.search).get('debug')
-    if (debugParam === 'materials') {
-      setMode('debug')
-      controller.showMaterialDebug()
-    } else if (debugParam === 'models' || debugParam === 'filipino') {
-      setMode('gallery')
-      controller.setPaused(true)
-    }
     window.addEventListener('hashchange', openGiftFromUrl)
     window.addEventListener('popstate', openGiftFromUrl)
 
@@ -388,7 +415,8 @@ export default function App() {
 
   const handleRefreshCounter = () => {
     sfx.clink()
-    const next = pickRandomFourDishes(counterDishes)
+    trackEvent('reroll_triggered')
+    const next = pickRandomFourDishes(counterDishes, publicConfig?.disabled_dishes || [])
     setCounterDishes(next)
     stageRef.current?.refreshCounterDishes(next)
   }
@@ -554,6 +582,11 @@ export default function App() {
       sentAt: new Date().toISOString(),
     }
     void backend.registerSharedDish(shareId, user?.id || null, clientId)
+    trackEvent('gift_link_created', {
+      dishId,
+      dishName: DISHES[dishId].name,
+      toppingsCount: garnishes.length,
+    })
     const url = encodeGiftLink(payload)
     setSharePayload(payload)
     setShareUrl(url)
@@ -689,6 +722,22 @@ export default function App() {
 
       {toastMsg && <div className="app-toast">{toastMsg}</div>}
 
+      {publicConfig?.announcement_banner && mode === 'hub' && (
+        <div className="app-announce-banner" role="status">
+          {publicConfig.announcement_banner}
+        </div>
+      )}
+
+      {publicConfig?.maintenance_mode && !isAdminEmail(user?.email) && (
+        <div className="app-maintenance-overlay" role="dialog" aria-modal="true">
+          <div className="app-maintenance-card">
+            <BrandLogo showTagline={false} compact />
+            <h2>Kitchen is resting</h2>
+            <p>We&apos;re tidying up the stove and polishing new recipes. Check back soon!</p>
+          </div>
+        </div>
+      )}
+
       {mode === 'hub' && (
         <>
           <header className="hub-top">
@@ -762,6 +811,18 @@ export default function App() {
             onRemoveSelected={handleRemoveSelected}
             onSaveForLater={handleSavePlatedForLater}
             onDonePlating={() => {
+              if (!dishLoggedRef.current) {
+                dishLoggedRef.current = true
+                const elapsedSec = dishStartedAtRef.current
+                  ? Math.round((Date.now() - dishStartedAtRef.current) / 1000)
+                  : undefined
+                trackEvent('dish_created', {
+                  dishId,
+                  dishName: DISHES[dishId].name,
+                  durationSeconds: elapsedSec,
+                  toppingsCount: garnishes.length,
+                })
+              }
               setMode('letter')
               stageRef.current?.showServePreview(dishId, variantId, garnishes, plateStyle)
             }}
@@ -879,7 +940,13 @@ export default function App() {
         </>
       )}
 
-      {menuOpen && <DishMenuModal onClose={() => setMenuOpen(false)} onStartDish={startDish} />}
+      {menuOpen && (
+        <DishMenuModal
+          disabledDishes={publicConfig?.disabled_dishes || []}
+          onClose={() => setMenuOpen(false)}
+          onStartDish={startDish}
+        />
+      )}
 
       {fridgeOpen && (
         <FridgeDrawer
@@ -923,55 +990,6 @@ export default function App() {
         />
       )}
 
-      {mode === 'gallery' && (
-        <ModelsGallery
-          initialCategory={
-            new URLSearchParams(window.location.search).get('debug') === 'filipino' ? 'upgraded' : 'all'
-          }
-          graphicsQuality={settings.graphicsQuality}
-          onChangeQuality={(q) => setSettings((s) => ({ ...s, graphicsQuality: q }))}
-          onClose={() => {
-            if (window.location.search.includes('debug=')) {
-              history.replaceState(null, '', window.location.pathname + window.location.hash)
-            }
-            setMode('hub')
-            stageRef.current?.setPaused(false)
-            stageRef.current?.showHub()
-          }}
-        />
-      )}
-
-      {mode === 'debug' && (
-        <div className="debug-studio-bar">
-          <div className="debug-studio-head">
-            <strong>Material Studio</strong>
-            <div className="quality-toggle">
-              <button
-                type="button"
-                className={settings.graphicsQuality === 'high' ? 'active' : ''}
-                onClick={() => setSettings((s) => ({ ...s, graphicsQuality: 'high' }))}
-              >
-                High PBR
-              </button>
-              <button
-                type="button"
-                className={settings.graphicsQuality === 'medium' ? 'active' : ''}
-                onClick={() => setSettings((s) => ({ ...s, graphicsQuality: 'medium' }))}
-              >
-                Medium
-              </button>
-            </div>
-          </div>
-          <div className="debug-preset-chips">
-            {ALL_FOOD_PRESETS.map((p) => (
-              <span key={p.preset} className="debug-chip">
-                {p.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
       {settingsOpen && (
         <SettingsPopover
           settings={settings}
@@ -981,17 +999,6 @@ export default function App() {
             setUser(u)
             setSenderName(u.username)
             showToast(`Username updated to @${u.username}`)
-          }}
-          onOpenModelsGallery={() => {
-            setSettingsOpen(false)
-            setMode('gallery')
-            stageRef.current?.setPaused(true)
-          }}
-          onOpenMaterialStudio={() => {
-            setSettingsOpen(false)
-            setMode('debug')
-            stageRef.current?.setPaused(false)
-            stageRef.current?.showMaterialDebug()
           }}
           onSignIn={() => {
             setSettingsOpen(false)

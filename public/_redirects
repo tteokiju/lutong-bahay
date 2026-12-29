@@ -1,5 +1,7 @@
-# Cloudflare Pages SPA fallback so direct visits to /g/<code> and /eat/<code>
-# never return a 404 and always boot the Vite SPA cleanly.
-/g/*    /index.html   200
-/eat/*  /index.html   200
-/*      /index.html   200
+# Cloudflare Pages SPA fallback so direct visits to /g/<code>, /eat/<code>,
+# and /admin/* never return a 404 and always boot the Vite SPA cleanly.
+/g/*      /index.html   200
+/eat/*    /index.html   200
+/admin    /index.html   200
+/admin/*  /index.html   200
+/*        /index.html   200

@@ -6,15 +6,17 @@ import { sfx } from '../audio/soundEngine'
 import { DishIcon } from './ToppingIcon'
 
 interface DishMenuModalProps {
+  disabledDishes?: DishId[]
   onClose: () => void
   onStartDish: (dishId: DishId, variantId: string) => void
 }
 
-export const DishMenuModal: React.FC<DishMenuModalProps> = ({ onClose, onStartDish }) => {
+export const DishMenuModal: React.FC<DishMenuModalProps> = ({ disabledDishes = [], onClose, onStartDish }) => {
   const [category, setCategory] = useState<'all' | DishCategory>('all')
 
+  const available = DISH_LIST.filter((d) => !disabledDishes.includes(d.id))
   const filtered =
-    category === 'all' ? DISH_LIST : DISH_LIST.filter((d) => d.category === category)
+    category === 'all' ? available : available.filter((d) => d.category === category)
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
