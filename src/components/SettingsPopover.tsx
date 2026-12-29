@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
-import { Volume2, VolumeX, Sparkles, X, LogIn, LogOut, User, Check } from 'lucide-react'
+import { Volume2, VolumeX, Sparkles, X, LogIn, LogOut, User, Check, ShieldCheck } from 'lucide-react'
 import type { AppSettings, UserAccount } from '../types'
 import { backend, sanitizeUsername } from '../lib/backend'
+import { isAdminEmail } from '../lib/supabaseClient'
 import { sfx } from '../audio/soundEngine'
 
 interface SettingsPopoverProps {
@@ -183,6 +184,17 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
             onChange={(e) => onChange({ ...settings, reducedMotion: e.target.checked })}
           />
         </label>
+
+        {isAdminEmail(user?.email) && (
+          <a
+            href="/admin"
+            className="soft-pill-btn compact"
+            style={{ width: '100%', marginTop: 8, textDecoration: 'none', justifyContent: 'center' }}
+            onClick={() => sfx.tap()}
+          >
+            <ShieldCheck size={15} /> Admin Dashboard
+          </a>
+        )}
 
         <p className="settings-note">
           {backend.isCloud

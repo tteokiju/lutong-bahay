@@ -119,6 +119,38 @@ export const backend = {
     return () => {}
   },
 
+  onPasswordRecovery(cb: () => void): () => void {
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange((ev) => {
+        if (ev === 'PASSWORD_RECOVERY') cb()
+      })
+      return () => data.subscription.unsubscribe()
+    }
+    return () => {}
+  },
+
+  async resetPassword(email: string): Promise<{ notice?: string; error?: string }> {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail.includes('@')) return { error: 'Enter a valid email address.' }
+    if (!supabase) return { notice: 'Local mode does not support email password resets.' }
+    const redirectUrl = `${window.location.origin}/`
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: redirectUrl,
+    })
+    if (error) return { error: 'Could not send reset email right now. Please try again shortly.' }
+    return {
+      notice: `If an account exists for ${cleanEmail}, a password reset link has been sent. Check your inbox (and spam folder).`,
+    }
+  },
+
+  async updatePassword(newPassword: string): Promise<{ ok?: boolean; error?: string }> {
+    if (newPassword.length < 6) return { error: 'Password must be at least 6 characters.' }
+    if (!supabase) return { error: 'Password updates require Supabase cloud auth.' }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) return { error: 'Could not update password. Your reset link may have expired.' }
+    return { ok: true }
+  },
+
   async signUp(
     email: string,
     password: string,

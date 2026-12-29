@@ -60,7 +60,9 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
   const [user, setUser] = useState<UserAccount | null>(null)
   const [authReason, setAuthReason] = useState<string | null>(null)
+  const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>('signin')
   const pendingAuthActionRef = useRef<((u: UserAccount) => Promise<void> | void) | null>(null)
+  const postLoginNextRef = useRef<string | null>(null)
 
   const [fridgeEntries, setFridgeEntries] = useState<FridgeEntry[]>([])
   const [corkboardNotes, setCorkboardNotes] = useState<CorkboardNote[]>([])
@@ -188,11 +190,32 @@ export default function App() {
     const unsub = backend.onAuthChange((u) => {
       void syncUser(u)
       // Clean up Supabase email-confirmation hash (#access_token=...) without touching #gift= links
-      if (u && window.location.hash.includes('access_token=')) {
+      if (u && window.location.hash.includes('access_token=') && !window.location.hash.includes('type=recovery')) {
         history.replaceState(null, '', window.location.pathname + window.location.search)
-        showToast(`Email confirmed! Welcome, @${u.username}`)
+        showToast(isAdminEmail(u.email) ? `Welcome back, Admin (@${u.username})!` : `Email confirmed! Welcome, @${u.username}`)
       }
     })
+    const unsubRecovery = backend.onPasswordRecovery(() => {
+      setAuthInitialMode('recovery')
+      setAuthReason('Choose a new password.')
+    })
+
+    // Detect ?signin=1&next=/admin redirect so there is only ONE unified sign-in modal
+    const sp = new URLSearchParams(window.location.search)
+    if (sp.get('signin') === '1') {
+      const nextParam = sp.get('next')
+      if (nextParam && /^\/admin(?:\/|$)/.test(nextParam)) {
+        postLoginNextRef.current = nextParam
+      }
+      setAuthInitialMode('signin')
+      setAuthReason('Sign in to your Lutong Bahay account.')
+      history.replaceState(null, '', window.location.pathname + window.location.hash)
+    }
+    if (window.location.hash.includes('type=recovery')) {
+      setAuthInitialMode('recovery')
+      setAuthReason('Choose a new password.')
+    }
+
     // Surface any Supabase email-verification error cleanly if present in the URL hash
     if (window.location.hash.includes('error_description=')) {
       const params = new URLSearchParams(window.location.hash.slice(1))
@@ -203,6 +226,7 @@ export default function App() {
     return () => {
       active = false
       unsub()
+      unsubRecovery()
     }
   }, [validateIncomingGift, showToast])
 
@@ -212,6 +236,7 @@ export default function App() {
         action(user)
       } else {
         pendingAuthActionRef.current = action
+        setAuthInitialMode('signin')
         setAuthReason(reason)
       }
     },
@@ -1012,8 +1037,10 @@ export default function App() {
       {authReason !== null && (
         <AuthModal
           reason={authReason}
+          initialMode={authInitialMode}
           onSuccess={async (u) => {
             setAuthReason(null)
+            setAuthInitialMode('signin')
             setUser(u)
             const [f, c] = await Promise.all([
               backend.listFridgeDishes(u.id),
@@ -1022,14 +1049,31 @@ export default function App() {
             setFridgeEntries(f)
             setCorkboardNotes(c)
             setSenderName((prev) => prev || u.username || u.name)
+
+            const nextAdminPath = postLoginNextRef.current
+            postLoginNextRef.current = null
+            if (nextAdminPath && isAdminEmail(u.email)) {
+              window.location.assign(nextAdminPath)
+              return
+            }
+
             const fn = pendingAuthActionRef.current
             pendingAuthActionRef.current = null
             if (fn) await fn(u)
+            else if (isAdminEmail(u.email)) showToast(`Welcome back, Admin (@${u.username})!`)
             else showToast(`Welcome, @${u.username}!`)
+          }}
+          onPasswordUpdated={() => {
+            setAuthReason(null)
+            setAuthInitialMode('signin')
+            history.replaceState(null, '', window.location.pathname + window.location.search)
+            showToast('Password updated! You are signed in.')
           }}
           onClose={() => {
             setAuthReason(null)
+            setAuthInitialMode('signin')
             pendingAuthActionRef.current = null
+            postLoginNextRef.current = null
           }}
         />
       )}
