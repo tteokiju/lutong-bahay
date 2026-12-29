@@ -18,6 +18,7 @@ interface PlatingTrayProps {
   onRemoveSelected: () => void
   onSaveForLater: () => void
   onDonePlating: () => void
+  onHoverIngredient?: (info: { id: IngredientId; x: number; y: number } | null) => void
 }
 
 const TABS: Array<{ id: PlatingTab; label: string }> = [
@@ -38,6 +39,7 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
   onRemoveSelected,
   onSaveForLater,
   onDonePlating,
+  onHoverIngredient,
 }) => {
   const [tab, setTab] = useState<PlatingTab>('extra')
 
@@ -113,6 +115,11 @@ export const PlatingTray: React.FC<PlatingTrayProps> = ({
                     key={g.id}
                     className={`garnish-sticker side ${disabled ? 'disabled' : ''}`}
                     disabled={disabled}
+                    onMouseEnter={(ev) => {
+                      const rect = ev.currentTarget.getBoundingClientRect()
+                      onHoverIngredient?.({ id: g.id, x: rect.left + rect.width / 2, y: rect.top })
+                    }}
+                    onMouseLeave={() => onHoverIngredient?.(null)}
                     onClick={() => {
                       sfx.clink()
                       onAddGarnish(g)

@@ -2693,3 +2693,14 @@
   color: var(--ink-soft);
   line-height: 1.45;
 }
+
+/* Soft warm lift & glow on plating tray ingredient hover */
+.garnish-sticker.side {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.garnish-sticker.side:not(:disabled):hover {
+  transform: translateY(-4px);
+  border-color: #e4a96b;
+  box-shadow: 0 8px 18px rgba(212, 134, 72, 0.22), 0 0 0 2px rgba(232, 156, 82, 0.24);
+}

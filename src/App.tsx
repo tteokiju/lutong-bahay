@@ -7,13 +7,15 @@ import { CorkboardModal } from './components/CorkboardModal'
 import { CornerNav } from './components/CornerNav'
 import { DishMenuModal } from './components/DishMenuModal'
 import { FridgeDrawer } from './components/FridgeDrawer'
+import { IngredientHoverLabel } from './components/IngredientHoverLabel'
 import { LetterComposer } from './components/LetterComposer'
 import { PlatingTray } from './components/PlatingTray'
 import { ReceiptHeader } from './components/ReceiptHeader'
+import { RecipeBooklet } from './components/RecipeBooklet'
 import { RecipientView } from './components/RecipientView'
 import { SettingsPopover } from './components/SettingsPopover'
 import { ShareModal } from './components/ShareModal'
-import { DEFAULT_LETTER_SUGGESTIONS, DISHES, DISH_LIST } from './data/recipes'
+import { DEFAULT_LETTER_SUGGESTIONS, DISHES, DISH_LIST, rollDishBiteCount } from './data/recipes'
 import { fetchPublicAppSettings, initAnalytics, trackEvent, type PublicAppSettings } from './lib/analytics'
 import { backend, getClientId } from './lib/backend'
 import { isAdminEmail } from './lib/supabaseClient'
@@ -29,6 +31,7 @@ import type {
   FridgeMagnet,
   GarnishDef,
   GiftPayload,
+  IngredientId,
   PlacedGarnish,
   PlateStyleId,
   UserAccount,
@@ -108,6 +111,9 @@ export default function App() {
   const [giftBlockedReason, setGiftBlockedReason] = useState<'eaten' | 'self' | null>(null)
   const [envelopeOpened, setEnvelopeOpened] = useState(false)
   const [bitesTaken, setBitesTaken] = useState(0)
+  const [eatTotalBites, setEatTotalBites] = useState(5)
+  const [bookletOpen, setBookletOpen] = useState(false)
+  const [hoveredIng, setHoveredIng] = useState<{ id: IngredientId; x: number; y: number } | null>(null)
 
   const currentDish = DISHES[activeGift && mode === 'recipient' ? activeGift.dishId : dishId]
   const currentStep = currentDish.steps[stepIndex]
@@ -292,6 +298,8 @@ export default function App() {
 
     const firstStep = DISHES[dId].steps[0]
     setStepProgress(0)
+    setHoveredIng(null)
+    setBookletOpen(true)
     setMode('cook')
     stageRef.current?.showCookingStep(dId, vId, firstStep)
   }, [])
@@ -338,6 +346,7 @@ export default function App() {
           })
         }
       },
+      onIngredientHover: (info) => setHoveredIng(info),
     })
     stageRef.current = controller
 
@@ -350,9 +359,11 @@ export default function App() {
       setMode('recipient')
       setEnvelopeOpened(false)
       setBitesTaken(0)
+      const rolled = rollDishBiteCount(gift.dishId)
+      setEatTotalBites(rolled)
       setSavedCurrentToFridge(false)
       setPinnedCurrentNote(false)
-      controller.showEatMode(gift.dishId, gift.variantId, gift.garnishes, 0, gift.plateStyle)
+      controller.showEatMode(gift.dishId, gift.variantId, gift.garnishes, 0, gift.plateStyle, rolled)
       const openKey = gift.shareId || `${gift.dishId}-${gift.sentAt}`
       if (!giftOpenedLoggedRef.current.has(openKey)) {
         giftOpenedLoggedRef.current.add(openKey)
@@ -678,7 +689,9 @@ export default function App() {
     setMode('recipient')
     setEnvelopeOpened(true)
     const startBites = entry.bitesTaken || 0
+    const rolled = Math.max(startBites + 1, rollDishBiteCount(entry.payload.dishId))
     setBitesTaken(startBites)
+    setEatTotalBites(rolled)
     setSavedCurrentToFridge(true)
     setPinnedCurrentNote(false)
     stageRef.current?.showEatMode(
@@ -687,6 +700,7 @@ export default function App() {
       entry.payload.garnishes,
       startBites,
       entry.payload.plateStyle,
+      rolled,
     )
   }
 
@@ -798,16 +812,21 @@ export default function App() {
         <>
           <div className="receipt-wrap">
             <ReceiptHeader
-              title={currentStep.title}
-              instruction={
-                currentStep.action === 'packet' && stepProgress >= 1
-                  ? 'Drag over pot to pour'
-                  : currentStep.hint
-              }
+              title={`Step ${stepIndex + 1}`}
+              minimal
               progress={stepProgress}
               target={stepTarget}
             />
           </div>
+
+          <RecipeBooklet
+            key={currentDish.id}
+            dish={currentDish}
+            activeStepIndex={stepIndex}
+            isOpen={bookletOpen}
+            onCloseToTable={() => setBookletOpen(false)}
+            onReopen={() => setBookletOpen(true)}
+          />
 
           <div className="cook-bottom">
             {settings.showAssist && (
@@ -835,6 +854,7 @@ export default function App() {
             onRotateSelected={handleRotateSelected}
             onRemoveSelected={handleRemoveSelected}
             onSaveForLater={handleSavePlatedForLater}
+            onHoverIngredient={setHoveredIng}
             onDonePlating={() => {
               if (!dishLoggedRef.current) {
                 dishLoggedRef.current = true
@@ -885,12 +905,14 @@ export default function App() {
           shareUrl={shareUrl}
           savedToFridge={savedCurrentToFridge}
           onPreviewRecipient={() => {
+            const rolled = rollDishBiteCount(sharePayload.dishId)
             setActiveGift(sharePayload)
             setIsRecipientPreview(true)
             setIsFromOwnFridge(false)
             setGiftBlockedReason(null)
             setEnvelopeOpened(false)
             setBitesTaken(0)
+            setEatTotalBites(rolled)
             setSavedCurrentToFridge(false)
             setPinnedCurrentNote(false)
             setMode('recipient')
@@ -900,6 +922,7 @@ export default function App() {
               sharePayload.garnishes,
               0,
               sharePayload.plateStyle,
+              rolled,
             )
           }}
           onSaveToFridge={() => handleSaveGiftToFridge(sharePayload, 'sent', 0)}
@@ -913,56 +936,45 @@ export default function App() {
       )}
 
       {mode === 'recipient' && activeGift && (
-        <>
-          {envelopeOpened && !giftBlockedReason && (
-            <div className="receipt-wrap">
-              <ReceiptHeader
-                title={bitesTaken >= currentDish.totalBites ? 'Ubos na.' : currentDish.name}
-                instruction={
-                  bitesTaken >= currentDish.totalBites ? 'All done' : `Tap to take a ${currentDish.eatVerb}`
-                }
-                progress={bitesTaken}
-                target={currentDish.totalBites}
-              />
-            </div>
-          )}
-
-          <RecipientView
-            dish={currentDish}
-            payload={activeGift}
-            bitesTaken={bitesTaken}
-            opened={envelopeOpened}
-            isPreview={isRecipientPreview}
-            blockedReason={giftBlockedReason}
-            savedToFridge={savedCurrentToFridge}
-            pinnedNote={pinnedCurrentNote}
-            onOpenEnvelope={() => setEnvelopeOpened(true)}
-            onTakeBite={() => stageRef.current?.takeBite()}
-            onSaveToFridge={() => handleSaveGiftToFridge(activeGift, 'received', bitesTaken)}
-            onPinNote={() => handlePinNoteToCorkboard(activeGift)}
-            onBackToKitchen={() => {
-              if (isRecipientPreview && sharePayload) {
-                setIsRecipientPreview(false)
-                setActiveGift(null)
-                setMode('share')
-                stageRef.current?.showServePreview(
-                  sharePayload.dishId,
-                  sharePayload.variantId,
-                  sharePayload.garnishes,
-                  sharePayload.plateStyle,
-                )
-                return
-              }
-              clearGiftHash()
-              setActiveGift(null)
+        <RecipientView
+          dish={currentDish}
+          payload={activeGift}
+          bitesTaken={bitesTaken}
+          totalBites={eatTotalBites}
+          opened={envelopeOpened}
+          isPreview={isRecipientPreview}
+          blockedReason={giftBlockedReason}
+          savedToFridge={savedCurrentToFridge}
+          pinnedNote={pinnedCurrentNote}
+          onOpenEnvelope={() => setEnvelopeOpened(true)}
+          onSaveToFridge={() => handleSaveGiftToFridge(activeGift, 'received', bitesTaken)}
+          onPinNote={() => handlePinNoteToCorkboard(activeGift)}
+          onBackToKitchen={() => {
+            if (isRecipientPreview && sharePayload) {
               setIsRecipientPreview(false)
-              setIsFromOwnFridge(false)
-              setGiftBlockedReason(null)
-              setMode('hub')
-              stageRef.current?.showHub()
-            }}
-          />
-        </>
+              setActiveGift(null)
+              setMode('share')
+              stageRef.current?.showServePreview(
+                sharePayload.dishId,
+                sharePayload.variantId,
+                sharePayload.garnishes,
+                sharePayload.plateStyle,
+              )
+              return
+            }
+            clearGiftHash()
+            setActiveGift(null)
+            setIsRecipientPreview(false)
+            setIsFromOwnFridge(false)
+            setGiftBlockedReason(null)
+            setMode('hub')
+            stageRef.current?.showHub()
+          }}
+        />
+      )}
+
+      {hoveredIng && (mode === 'cook' || mode === 'plate') && (
+        <IngredientHoverLabel id={hoveredIng.id} x={hoveredIng.x} y={hoveredIng.y} />
       )}
 
       {menuOpen && (

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { MailOpen, Pin, Refrigerator, Sparkles, UtensilsCrossed } from 'lucide-react'
+import { MailOpen, Pin, Refrigerator } from 'lucide-react'
 import type { DishDef, GiftPayload } from '../types'
 import { sfx } from '../audio/soundEngine'
 import { formatNoteTimestamp } from '../utils/share'
@@ -9,13 +9,13 @@ interface RecipientViewProps {
   dish: DishDef
   payload: GiftPayload
   bitesTaken: number
+  totalBites: number
   opened: boolean
   isPreview?: boolean
   blockedReason?: 'eaten' | 'self' | null
   savedToFridge: boolean
   pinnedNote: boolean
   onOpenEnvelope: () => void
-  onTakeBite: () => void
   onSaveToFridge: () => void
   onPinNote: () => void
   onBackToKitchen: () => void
@@ -25,13 +25,13 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
   dish,
   payload,
   bitesTaken,
+  totalBites,
   opened,
   isPreview = false,
   blockedReason = null,
   savedToFridge,
   pinnedNote,
   onOpenEnvelope,
-  onTakeBite,
   onSaveToFridge,
   onPinNote,
   onBackToKitchen,
@@ -88,10 +88,7 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
     )
   }
 
-  const hasLeftovers = bitesTaken < dish.totalBites
-  const finished = !hasLeftovers
-  const toast =
-    bitesTaken > 0 ? dish.biteToastMessages[Math.min(bitesTaken - 1, dish.biteToastMessages.length - 1)] : null
+  const hasLeftovers = bitesTaken < totalBites
   const timestamp = formatNoteTimestamp(payload.sentAt)
 
   if (!opened) {
@@ -126,13 +123,6 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
 
   return (
     <div className="recipient-hud">
-      {toast && (
-        <div className={`bite-toast ${finished ? 'done' : ''}`}>
-          {finished ? <Sparkles size={14} /> : <UtensilsCrossed size={14} />}
-          {toast}
-        </div>
-      )}
-
       {showLetter && (
         <div className="received-letter-card">
           <div className="received-letter-head">
@@ -161,6 +151,8 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
       )}
 
       <div className="recipient-actions">
+        {hasLeftovers && <p className="eat-subtle-prompt">Click the dish to eat</p>}
+
         {!showLetter && (
           <button
             className="soft-pill-btn"
@@ -170,12 +162,6 @@ export const RecipientView: React.FC<RecipientViewProps> = ({
             }}
           >
             <MailOpen size={15} /> Read note
-          </button>
-        )}
-
-        {hasLeftovers && (
-          <button className="cta-blue full" onClick={onTakeBite}>
-            {dish.eatActionLabel} ({bitesTaken}/{dish.totalBites})
           </button>
         )}
 

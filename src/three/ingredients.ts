@@ -1377,10 +1377,20 @@ export function buildVessel(kind: VesselKind): BuiltVessel {
       new THREE.Vector2(0, 0.12),
     ]
     g.add(mesh(new THREE.LatheGeometry(pts, 48), castIron()))
-    const handle = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.45, 16), toy('#b87c4b', { rough: 0.55 }))
-    handle.rotation.z = Math.PI / 2 - 0.18
-    handle.position.set(r + 0.56, h + 0.12, 0)
-    g.add(handle)
+    if (isWok) {
+      // Authentic Filipino kawali twin side loop ears
+      for (const s of [-1, 1]) {
+        const ear = mesh(new THREE.TorusGeometry(0.24, 0.055, 10, 22, Math.PI), castIron())
+        ear.position.set(s * (r - 0.04), h - 0.04, 0)
+        ear.rotation.z = -s * Math.PI / 2
+        g.add(ear)
+      }
+    } else {
+      const handle = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.45, 16), toy('#b87c4b', { rough: 0.55 }))
+      handle.rotation.z = Math.PI / 2 - 0.18
+      handle.position.set(r + 0.56, h + 0.12, 0)
+      g.add(handle)
+    }
     return { group: shade(g), innerRadius: r * 0.78, baseY: 0.16, topY: h }
   }
 
@@ -1447,6 +1457,35 @@ export function buildVessel(kind: VesselKind): BuiltVessel {
     rim.position.y = 2.0
     g.add(rim)
     return { group: g, innerRadius: 0.68, baseY: 0.26, topY: 1.92 }
+  }
+
+  if (kind === 'steamer') {
+    // Authentic Filipino brushed aluminum steamer pot + perforated rack + seated oval llanera!
+    const potMat = metal('#cfd6dc', 0.34)
+    const pts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(1.26, 0),
+      new THREE.Vector2(1.36, 0.16),
+      new THREE.Vector2(1.4, 0.92),
+      new THREE.Vector2(1.46, 0.98),
+      new THREE.Vector2(1.3, 0.98),
+      new THREE.Vector2(1.26, 0.2),
+      new THREE.Vector2(0, 0.18),
+    ]
+    g.add(mesh(new THREE.LatheGeometry(pts, 48), potMat))
+    for (const s of [-1, 1]) {
+      const ear = mesh(new THREE.TorusGeometry(0.24, 0.055, 10, 22, Math.PI), potMat)
+      ear.position.set(s * 1.4, 0.76, 0)
+      ear.rotation.z = -s * Math.PI / 2
+      g.add(ear)
+    }
+    const rack = mesh(new THREE.CylinderGeometry(1.24, 1.24, 0.05, 36), metal('#b9c2ca', 0.38))
+    rack.position.y = 0.44
+    g.add(rack)
+    const tin = buildLlaneraTin(0.84)
+    tin.position.y = 0.47
+    g.add(tin)
+    return { group: shade(g), innerRadius: 0.78, baseY: 0.56, topY: 0.96 }
   }
 
   if (kind === 'llanera') {
@@ -1769,6 +1808,49 @@ export function buildWhisk(): THREE.Group {
     loop.position.y = 0.26
     g.add(loop)
   }
+  return shade(g)
+}
+
+export function buildTongs(): THREE.Group {
+  const g = new THREE.Group()
+  const steel = metal('#d3dae0', 0.28)
+  const gripMat = toy('#c77a47', { rough: 0.62 })
+  for (const s of [-1, 1]) {
+    const arm = mesh(new RoundedBoxGeometry(1.38, 0.055, 0.09, 2, 0.02), steel)
+    arm.position.set(0, 0.09, s * 0.12)
+    arm.rotation.y = s * -0.14
+    g.add(arm)
+    const tip = mesh(new THREE.SphereGeometry(0.11, 14, 10), steel)
+    tip.scale.set(1.25, 0.45, 0.72)
+    tip.position.set(-0.68, 0.09, s * 0.04)
+    g.add(tip)
+    const grip = mesh(new RoundedBoxGeometry(0.46, 0.075, 0.11, 2, 0.02), gripMat)
+    grip.position.set(0.32, 0.09, s * 0.15)
+    grip.rotation.y = s * -0.14
+    g.add(grip)
+  }
+  const hinge = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 16), steel)
+  hinge.position.set(0.68, 0.09, 0)
+  g.add(hinge)
+  return shade(g)
+}
+
+export function buildStrainer(): THREE.Group {
+  const g = new THREE.Group()
+  const rimMat = metal('#cfd6dc', 0.28)
+  const meshMat = metal('#a8b3bc', 0.48)
+  const rim = mesh(new THREE.TorusGeometry(0.56, 0.036, 12, 36), rimMat)
+  rim.rotation.x = Math.PI / 2
+  rim.position.y = 0.34
+  g.add(rim)
+  const basket = mesh(new THREE.SphereGeometry(0.55, 24, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), meshMat)
+  basket.scale.set(1, 0.62, 1)
+  basket.position.y = 0.34
+  g.add(basket)
+  const handle = mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.05, 14), toy('#b9824f', { rough: 0.58 }))
+  handle.rotation.z = Math.PI / 2 - 0.12
+  handle.position.set(1.02, 0.4, 0)
+  g.add(handle)
   return shade(g)
 }
 

@@ -1,0 +1,536 @@
+/* Mini Recipe Booklet — Opened spread, 3D page-flip, and left-table docking */
+
+.rb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(42, 56, 68, 0.28);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.32s ease;
+}
+
+.rb-backdrop.docking {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rb-book-wrap {
+  width: min(760px, 95vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  perspective: 1600px;
+  transform-origin: left bottom;
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0.22, 1), opacity 0.32s ease;
+}
+
+.rb-book-wrap.docking {
+  transform: translate(-38vw, 34vh) scale(0.18) rotate(-8deg);
+  opacity: 0;
+}
+
+.rb-book {
+  position: relative;
+  width: 100%;
+  min-height: 430px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 18px;
+  background: #fffcf6;
+  border: 2px solid #d5c7b4;
+  box-shadow:
+    0 24px 56px rgba(42, 54, 66, 0.22),
+    0 4px 0 #c9b9a3,
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+.rb-spine-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 28px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(
+    90deg,
+    rgba(92, 74, 56, 0) 0%,
+    rgba(92, 74, 56, 0.1) 46%,
+    rgba(68, 52, 38, 0.18) 50%,
+    rgba(92, 74, 56, 0.08) 54%,
+    rgba(92, 74, 56, 0) 100%
+  );
+}
+
+.rb-page {
+  position: relative;
+  padding: 22px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  backface-visibility: hidden;
+}
+
+/* LEFT PAGE — Clean aesthetic sans-serif */
+.rb-page-left {
+  font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
+  background: linear-gradient(180deg, #fffdf9 0%, #faf6ee 100%);
+  border-right: 1px solid #e6dccd;
+}
+
+.rb-left-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px dashed #e2d7c8;
+}
+
+.rb-dish-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f93a8;
+}
+
+.rb-dish-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2f3c47;
+  line-height: 1.15;
+}
+
+.rb-servings-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #edf4f8;
+  border: 1px solid #d4e3ec;
+  color: #3f6a82;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.rb-sec-label {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #82776b;
+}
+
+.rb-ing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rb-ing-item {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+  line-height: 1.32;
+  color: #36414b;
+}
+
+.rb-ing-amt {
+  font-weight: 700;
+  color: #466d84;
+  font-size: 11.5px;
+}
+
+.rb-ing-amt em {
+  display: block;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 10px;
+  color: #8a97a2;
+}
+
+.rb-ing-name {
+  font-weight: 500;
+}
+
+.rb-ing-fil {
+  font-style: italic;
+  font-weight: 400;
+  color: #8a95a0;
+}
+
+.rb-apparatus-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #ebe2d4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #7c8994;
+  text-transform: capitalize;
+}
+
+/* RIGHT PAGE — Handwritten instructions + hand-drawn step sketches */
+.rb-page-right {
+  font-family: 'Caveat', cursive;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 29px,
+      rgba(139, 168, 186, 0.14) 29px,
+      rgba(139, 168, 186, 0.14) 30px
+    ),
+    #fffdf8;
+  transform-origin: left center;
+  transition: transform 0.36s cubic-bezier(0.36, 0.66, 0.2, 1), opacity 0.22s ease;
+}
+
+.rb-page-right.page-curl-next {
+  transform: rotateY(-24deg) scaleX(0.96);
+  opacity: 0.72;
+}
+
+.rb-page-right.page-curl-prev {
+  transform: rotateY(22deg) scaleX(0.96);
+  opacity: 0.72;
+}
+
+.rb-right-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.rb-hand-title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  color: #36414b;
+  line-height: 1;
+}
+
+.rb-spread-pill {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7d8c;
+  background: #f1f5f8;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.rb-step-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.rb-step-row {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.rb-step-row.current {
+  background: rgba(235, 244, 249, 0.78);
+  border-color: #cde0ec;
+}
+
+.rb-step-sketch-box {
+  width: 58px;
+  height: 46px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px dashed #dcd2c4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rb-sketch {
+  width: 50px;
+  height: 38px;
+  display: block;
+}
+
+.rb-step-num-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.05;
+}
+
+.rb-step-badge {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: #c8723a;
+  background: #fdf0e4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.rb-step-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #2f3c47;
+}
+
+.rb-step-text {
+  margin: 2px 0 0;
+  font-size: 19.5px;
+  font-weight: 500;
+  line-height: 1.18;
+  color: #4b555f;
+}
+
+.rb-hand-note {
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 18px;
+  color: #b26330;
+  line-height: 1.15;
+}
+
+.rb-page-num {
+  position: absolute;
+  bottom: 9px;
+  right: 16px;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9ba5ae;
+}
+
+.rb-page-left .rb-page-num {
+  right: auto;
+  left: 16px;
+}
+
+.rb-controls {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 110px 1fr 110px;
+  align-items: center;
+  gap: 12px;
+}
+
+.rb-start-btn {
+  max-width: 240px;
+  width: 100%;
+  justify-self: center;
+}
+
+.rb-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #d5e0e8;
+  background: rgba(255, 255, 255, 0.94);
+  color: #3d5669;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(42, 56, 68, 0.1);
+}
+
+.rb-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ── Docked mini booklet prop on the LEFT side of the table ── */
+.rb-table-dock {
+  position: fixed;
+  left: 18px;
+  bottom: 24px;
+  z-index: 26;
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0;
+  border: 1.5px solid #d4c4af;
+  border-radius: 5px 12px 12px 5px;
+  background: #fffcf5;
+  box-shadow:
+    -3px 4px 0 #c9b59c,
+    0 10px 24px rgba(42, 56, 68, 0.18);
+  cursor: pointer;
+  overflow: hidden;
+  transform: rotate(-4deg);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.rb-table-dock:hover {
+  transform: translateY(-5px) rotate(-1.5deg) scale(1.04);
+  box-shadow:
+    -4px 6px 0 #c9b59c,
+    0 14px 28px rgba(42, 56, 68, 0.22);
+}
+
+.rb-dock-spine {
+  width: 11px;
+  background: linear-gradient(180deg, #6f93a8 0%, #52778e 100%);
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.rb-dock-cover {
+  padding: 9px 13px 9px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: #36414b;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.rb-dock-cover svg {
+  color: #c8723a;
+}
+
+.rb-dock-cover strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.rb-dock-cover span {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7b8a96;
+}
+
+/* ── Minimal Top Step Indicator ("Step 1", "Step 2", ...) ── */
+.step-pill-minimal {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(255, 254, 252, 0.94);
+  border: 1.5px solid #e1e8ee;
+  box-shadow: 0 6px 18px rgba(42, 56, 68, 0.1);
+}
+
+.step-pill-label {
+  font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #36414b;
+}
+
+.step-pill-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.step-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #dce4ea;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.step-pill-dot.done {
+  background: #6f93a8;
+  transform: scale(1.18);
+}
+
+/* ── Ingredient Hover Label (English + italic lighter Filipino) ── */
+.ing-hover-tooltip {
+  position: fixed;
+  z-index: 44;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 254, 252, 0.96);
+  border: 1.5px solid #dce6ee;
+  box-shadow: 0 8px 22px rgba(42, 56, 68, 0.16);
+  font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f3c47;
+  white-space: nowrap;
+  animation: ingTipPop 0.14s ease-out;
+}
+
+.ing-hover-fil {
+  font-style: italic;
+  font-weight: 400;
+  color: #8895a0;
+}
+
+@keyframes ingTipPop {
+  from { opacity: 0; transform: translate(-50%, -88%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+
+/* Subtle bottom eating prompt */
+.eat-subtle-prompt {
+  margin: 0 0 2px;
+  font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(54, 65, 75, 0.68);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 720px) {
+  .rb-book {
+    grid-template-columns: 1fr;
+    max-height: 74vh;
+    overflow-y: auto;
+  }
+  .rb-spine-shadow {
+    display: none;
+  }
+  .rb-page-left {
+    border-right: none;
+    border-bottom: 1.5px dashed #e2d7c8;
+  }
+  .rb-table-dock {
+    left: 12px;
+    bottom: 16px;
+  }
+}

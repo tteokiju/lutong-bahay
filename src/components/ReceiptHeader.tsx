@@ -2,31 +2,48 @@ import React from 'react'
 
 interface ReceiptHeaderProps {
   title: string
-  instruction: string
+  instruction?: string
   progress?: number
   target?: number
+  minimal?: boolean
 }
 
-/** Quiet, minimal torn-paper step header. */
+/**
+ * Minimal top step indicator (`"Step 1"`, `"Step 2"`, etc.) during cooking,
+ * or compact header for plating/note phases.
+ */
 export const ReceiptHeader: React.FC<ReceiptHeaderProps> = ({
   title,
   instruction,
   progress,
   target,
+  minimal = false,
 }) => {
   const showDots = typeof progress === 'number' && typeof target === 'number' && target > 1 && target <= 8
+
+  if (minimal) {
+    return (
+      <div className="step-pill-minimal" role="status" aria-live="polite">
+        <span className="step-pill-label">{title}</span>
+        {showDots && (
+          <span className="step-pill-dots" aria-hidden="true">
+            {Array.from({ length: target }).map((_, i) => (
+              <span key={i} className={`step-pill-dot ${i < progress ? 'done' : ''}`} />
+            ))}
+          </span>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="receipt-card" role="status" aria-live="polite">
       <h2 className="receipt-title">{title}</h2>
-      <div className="receipt-divider" />
-      <p className="receipt-instruction">{instruction}</p>
-      {showDots && (
-        <div className="receipt-dots" aria-label={`${progress} of ${target}`}>
-          {Array.from({ length: target }).map((_, i) => (
-            <span key={i} className={`receipt-dot ${i < progress ? 'done' : ''}`} />
-          ))}
-        </div>
+      {instruction && (
+        <>
+          <div className="receipt-divider" />
+          <p className="receipt-instruction">{instruction}</p>
+        </>
       )}
       <svg className="receipt-torn-edge" viewBox="0 0 360 12" preserveAspectRatio="none" aria-hidden="true">
         <path

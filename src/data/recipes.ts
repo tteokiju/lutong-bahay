@@ -10,6 +10,9 @@ import type {
   StampDef,
 } from '../types'
 
+import { DISH_BOOKLET_DATA } from './recipeBookletData'
+export { DISH_BOOKLET_DATA, rollDishBiteCount } from './recipeBookletData'
+
 export const DISH_CATEGORIES: Array<{ id: 'all' | DishCategory; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'mains', label: 'Mains' },
@@ -277,6 +280,19 @@ export const DISHES: Record<DishId, DishDef> = {
           toColor: '#9b3a12',
           level: 0.25,
           heatMode: 'caramelize',
+        },
+      },
+      {
+        id: 'steam-flan',
+        title: 'Steam custard',
+        hint: 'Drag dial right',
+        action: 'heat',
+        config: {
+          vessel: 'steamer',
+          liquid: '#f6d468',
+          toColor: '#f1c650',
+          level: 0.54,
+          heatMode: 'steam',
         },
       },
       {
@@ -1441,6 +1457,20 @@ export const DISHES: Record<DishId, DishDef> = {
       { id: 'cherry', label: 'Cherry', maxCount: 2, scale: 0.84 },
     ],
   },
+}
+
+// Hydrate every dish with researched serving yields, measured ingredients,
+// simplified booklet steps, apparatus list, and size-scaled bite profiles.
+for (const id of Object.keys(DISHES) as DishId[]) {
+  const meta = DISH_BOOKLET_DATA[id]
+  if (meta) {
+    DISHES[id].servingYield = meta.servingYield
+    DISHES[id].servingNote = meta.servingNote
+    DISHES[id].requiredApparatus = meta.requiredApparatus
+    DISHES[id].biteProfile = meta.biteProfile
+    DISHES[id].bookletIngredients = meta.bookletIngredients
+    DISHES[id].bookletSteps = meta.bookletSteps
+  }
 }
 
 export const DISH_LIST: DishDef[] = [

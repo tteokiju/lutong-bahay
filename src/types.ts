@@ -182,6 +182,67 @@ export type VesselKind =
   | 'bowl'
   | 'glass'
   | 'llanera'
+  | 'steamer'
+
+export type ApparatusId =
+  | 'kawali'
+  | 'kaldero'
+  | 'palayok'
+  | 'llanera'
+  | 'steamer'
+  | 'sizzling-plate'
+  | 'pan'
+  | 'grill'
+  | 'bowl'
+  | 'glass'
+  | 'cutting-board'
+  | 'knife'
+  | 'ladle'
+  | 'whisk'
+  | 'tongs'
+  | 'strainer'
+  | 'ice-shaver'
+
+export type StepIllustrationKind =
+  | 'chop'
+  | 'sear'
+  | 'pour'
+  | 'pot'
+  | 'simmer'
+  | 'stir'
+  | 'whisk'
+  | 'caramel'
+  | 'steam'
+  | 'grill'
+  | 'sizzle'
+  | 'shave'
+  | 'roll'
+  | 'chill'
+  | 'plate'
+
+export interface RecipeIngredientItem {
+  id?: IngredientId
+  englishName: string
+  filipinoName?: string
+  amount: string
+  metric: string
+  category: 'protein' | 'produce' | 'pantry' | 'dairy' | 'grain' | 'sweet'
+  prepRequired?: boolean
+}
+
+export interface BookletStepItem {
+  title: string
+  instruction: string
+  illustration: StepIllustrationKind
+}
+
+export interface BiteProfile {
+  minBites: number
+  maxBites: number
+  /** For multi-piece dishes (e.g., 3 lumpia × 2 bites = 6) */
+  pieces?: number
+  bitesPerPiece?: number
+}
 
 export interface PourDef {
   label: string
@@ -268,6 +329,12 @@ export interface DishDef {
   variants: DishVariant[]
   steps: CookingStepDef[]
   garnishes: GarnishDef[]
+  servingYield?: string
+  servingNote?: string
+  bookletIngredients?: RecipeIngredientItem[]
+  bookletSteps?: BookletStepItem[]
+  requiredApparatus?: ApparatusId[]
+  biteProfile?: BiteProfile
 }
 
 export interface DoodleStroke {
