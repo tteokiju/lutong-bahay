@@ -184,19 +184,15 @@ function ensureSession(): Promise<boolean> {
   const deviceType = detectDeviceType()
 
   sessionReadyPromise = Promise.resolve(
-    supabase.from('game_sessions').upsert(
-      {
-        id,
-        visitor_id: visitorId,
-        device_type: deviceType,
-        viewport_w: Math.max(100, Math.min(window.innerWidth || 1280, 10000)),
-        viewport_h: Math.max(100, Math.min(window.innerHeight || 720, 10000)),
-        referrer_host: getReferrerHost(),
-        entry_path: getEntryPath(),
-        duration_seconds: 0,
-      },
-      { onConflict: 'id', ignoreDuplicates: true },
-    ),
+    supabase.rpc('log_session_start', {
+      p_session_id: id,
+      p_visitor_id: visitorId,
+      p_device_type: deviceType,
+      p_viewport_w: Math.max(100, Math.min(window.innerWidth || 1280, 10000)),
+      p_viewport_h: Math.max(100, Math.min(window.innerHeight || 720, 10000)),
+      p_referrer_host: getReferrerHost(),
+      p_entry_path: getEntryPath(),
+    }),
   )
     .then(({ error }) => {
       // If table isn't migrated yet or network blocked, fail silently without disrupting gameplay

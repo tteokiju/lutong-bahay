@@ -1,7 +1,6 @@
 # Cloudflare Pages SPA fallback so direct visits to /g/<code>, /eat/<code>,
-# and /admin/* never return a 404 and always boot the Vite SPA cleanly.
+# and /admin/* (including /admin with no trailing slash) return HTTP 200 index.html.
 /g/*      /index.html   200
 /eat/*    /index.html   200
-/admin    /index.html   200
 /admin/*  /index.html   200
 /*        /index.html   200

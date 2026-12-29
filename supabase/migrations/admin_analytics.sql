@@ -159,7 +159,55 @@ create policy "app_settings_admin_delete"
   on public.app_settings for delete to authenticated
   using (public.is_lutong_admin());
 
--- ── 4. Safe clamped heartbeat RPC (anon cannot UPDATE rows directly) ────────
+-- ── 4. Safe session start & clamped heartbeat RPCs (anon cannot SELECT/UPDATE) ──
+create or replace function public.log_session_start(
+  p_session_id uuid,
+  p_visitor_id text,
+  p_device_type text,
+  p_viewport_w integer default null,
+  p_viewport_h integer default null,
+  p_referrer_host text default null,
+  p_entry_path text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_session_id is null or p_visitor_id is null or char_length(p_visitor_id) not between 6 and 64 then
+    return;
+  end if;
+  if p_visitor_id !~ '^[a-zA-Z0-9._-]+$' then
+    return;
+  end if;
+
+  insert into public.game_sessions (
+    id,
+    visitor_id,
+    device_type,
+    viewport_w,
+    viewport_h,
+    referrer_host,
+    entry_path,
+    duration_seconds
+  ) values (
+    p_session_id,
+    p_visitor_id,
+    case when p_device_type in ('desktop', 'mobile', 'tablet') then p_device_type else 'desktop' end,
+    case when p_viewport_w is null then null else greatest(100, least(p_viewport_w, 10000)) end,
+    case when p_viewport_h is null then null else greatest(100, least(p_viewport_h, 10000)) end,
+    left(nullif(trim(coalesce(p_referrer_host, '')), ''), 120),
+    left(nullif(trim(coalesce(p_entry_path, '')), ''), 120),
+    0
+  )
+  on conflict (id) do nothing;
+end;
+$$;
+
+revoke all on function public.log_session_start(uuid, text, text, integer, integer, text, text) from public;
+grant execute on function public.log_session_start(uuid, text, text, integer, integer, text, text) to anon, authenticated;
+
 create or replace function public.log_session_heartbeat(
   p_session_id uuid,
   p_visitor_id text,
