@@ -141,7 +141,8 @@ export const backend = {
         return { error: `@${cleanUsername} is already taken. Try another username.` }
       }
 
-      const redirectUrl = `${window.location.origin}${window.location.pathname}`
+      const cleanBasePath = window.location.pathname.replace(/\/(?:g|eat)\/[A-Za-z0-9_-]+\/?$/, '/') || '/'
+      const redirectUrl = `${window.location.origin}${cleanBasePath}`
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,

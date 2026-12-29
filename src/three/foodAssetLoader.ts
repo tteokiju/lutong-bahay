@@ -142,8 +142,9 @@ export async function loadCC0FoodScan(id: string): Promise<THREE.Group | null> {
 
   let promise = pendingLoads.get(id)
   if (!promise) {
+    const resolvedUrl = entry.url.replace(/^\.\//, import.meta.env.BASE_URL)
     promise = getLoader()
-      .loadAsync(entry.url)
+      .loadAsync(resolvedUrl)
       .then((gltf) => {
         const normalized = normalizeImportedFoodScan(gltf.scene, entry)
         loadedScanCache.set(id, normalized)

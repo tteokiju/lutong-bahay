@@ -9,16 +9,18 @@
 type SampleKey = 'chop' | 'boil' | 'fry' | 'pour' | 'crunch' | 'clink' | 'paper' | 'splash' | 'egg'
 export type LoopName = 'sizzle' | 'bubbles' | 'pour' | 'thickPour' | 'powder' | 'swish' | 'whisk' | 'scrape' | 'flame'
 
+const AUDIO_BASE = `${import.meta.env.BASE_URL}audio/`
+
 const SAMPLE_URLS: Record<SampleKey, string> = {
-  chop: './audio/chop.mp3',
-  boil: './audio/boil.mp3',
-  fry: './audio/fry.mp3',
-  pour: './audio/pour.mp3',
-  crunch: './audio/crunch.mp3',
-  clink: './audio/clink.mp3',
-  paper: './audio/paper.mp3',
-  splash: './audio/splash.mp3',
-  egg: './audio/egg.mp3',
+  chop: `${AUDIO_BASE}chop.mp3`,
+  boil: `${AUDIO_BASE}boil.mp3`,
+  fry: `${AUDIO_BASE}fry.mp3`,
+  pour: `${AUDIO_BASE}pour.mp3`,
+  crunch: `${AUDIO_BASE}crunch.mp3`,
+  clink: `${AUDIO_BASE}clink.mp3`,
+  paper: `${AUDIO_BASE}paper.mp3`,
+  splash: `${AUDIO_BASE}splash.mp3`,
+  egg: `${AUDIO_BASE}egg.mp3`,
 }
 
 const LOOP_TO_SAMPLE: Partial<Record<LoopName, SampleKey>> = {
@@ -149,7 +151,7 @@ class SoundEngine {
     if (!this.bgmEl && wantPlay && typeof window !== 'undefined') {
       const ctx = this.ensure()
       if (!ctx || !this.musicBus) return
-      const el = new Audio('./audio/bgm.mp3')
+      const el = new Audio(`${AUDIO_BASE}bgm.mp3`)
       el.loop = true
       el.crossOrigin = 'anonymous'
       el.preload = 'auto'

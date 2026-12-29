@@ -32,7 +32,7 @@ import type {
   PlateStyleId,
   UserAccount,
 } from './types'
-import { clearGiftHash, decodeGiftFromHash, encodeGiftLink } from './utils/share'
+import { clearGiftHash, decodeGiftFromLocation, encodeGiftLink } from './utils/share'
 import {
   loadFridgeChalk,
   loadMagnets,
@@ -289,8 +289,8 @@ export default function App() {
     })
     stageRef.current = controller
 
-    const openGiftFromHash = () => {
-      const gift = decodeGiftFromHash()
+    const openGiftFromUrl = () => {
+      const gift = decodeGiftFromLocation()
       if (!gift) return
       setActiveGift(gift)
       setIsRecipientPreview(false)
@@ -304,7 +304,7 @@ export default function App() {
       backend.getCurrentUser().then((u) => validateIncomingGift(gift, u))
     }
 
-    openGiftFromHash()
+    openGiftFromUrl()
     const debugParam = new URLSearchParams(window.location.search).get('debug')
     if (debugParam === 'materials') {
       setMode('debug')
@@ -313,10 +313,12 @@ export default function App() {
       setMode('gallery')
       controller.setPaused(true)
     }
-    window.addEventListener('hashchange', openGiftFromHash)
+    window.addEventListener('hashchange', openGiftFromUrl)
+    window.addEventListener('popstate', openGiftFromUrl)
 
     return () => {
-      window.removeEventListener('hashchange', openGiftFromHash)
+      window.removeEventListener('hashchange', openGiftFromUrl)
+      window.removeEventListener('popstate', openGiftFromUrl)
       controller.dispose()
       stageRef.current = null
     }

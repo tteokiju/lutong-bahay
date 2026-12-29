@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Relative base ensures the app works smoothly on GitHub Pages subpaths
-// (https://<username>.github.io/<repo>/) and root domains alike.
+// Defaults to root `/` for Cloudflare Pages (`lutongbahay.pages.dev` & custom domains)
+// so nested SPA routes like `/g/<code>` resolve `/assets/*` cleanly.
+// Set `VITE_BASE_PATH=./` (as in GitHub Pages workflow) for subpath hosting.
 export default defineConfig({
-  base: './',
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [react()],
   build: {
+    outDir: 'dist',
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {

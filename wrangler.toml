@@ -1,0 +1,10 @@
+# Cloudflare Pages configuration for Lutong Bahay
+# Supports CLI deploys via: npx wrangler pages deploy dist --project-name lutongbahay
+name = "lutongbahay"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+# Optional future upgrade: uncomment to back 5-6 char gift links with Cloudflare KV
+# [[kv_namespaces]]
+# binding = "GIFTS_KV"
+# id = "<your-kv-namespace-id>"
