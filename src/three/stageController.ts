@@ -17,7 +17,6 @@ import {
   buildSinigangPacket,
   buildSingleBurner,
   buildVessel,
-  buildWhisk,
   buildWoodenSpoon,
   type BuiltPacket,
   type BuiltPourContainer,
@@ -25,6 +24,7 @@ import {
 } from './ingredients'
 import { ChopPhysicsWorld } from './chopPhysics'
 import { CrumbPool } from './crumbPool'
+import { EggCrackController } from './eggCrackController'
 import { initFoodAssetLoader } from './foodAssetLoader'
 import { clampInsideVesselXZ, groundObjectToY } from './grounding'
 import { LiquidSloshController } from './liquidSlosh'
@@ -32,6 +32,7 @@ import { glossy, liquidMat, matte, mesh, toy } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels, type BuiltCornCob } from './proceduralGeometry'
 import { ALL_FOOD_PRESETS, createRealisticFoodMaterial } from './stylizedFoodMaterials'
 import { createShadowCircleTexture, createShavedIceTexture, createSteamSpriteTexture } from './textures'
+import { WhiskController, type WhiskMixPalette } from './whiskController'
 
 export type StageViewMode = 'hub' | 'cook' | 'plate' | 'serve' | 'eat' | 'debug'
 
@@ -250,7 +251,9 @@ export class StageController {
   private flipAnimating = false
   private wobbleTime = 0
 
-  // New realistic step handles: crack, skim, shave, roll, squeeze!
+  // New realistic step handles: crack, whisk, skim, shave, roll, squeeze!
+  private eggCrackCtrl: EggCrackController | null = null
+  private whiskCtrl: WhiskController | null = null
   private crackEggs: THREE.Group[] = []
   private skimFoams: THREE.Mesh[] = []
   private shaveCrank: THREE.Group | null = null
@@ -457,6 +460,14 @@ export class StageController {
     this.stoveDial = null
     this.stoveRing = null
     this.flipGroup = null
+    if (this.eggCrackCtrl) {
+      this.eggCrackCtrl.dispose()
+      this.eggCrackCtrl = null
+    }
+    if (this.whiskCtrl) {
+      this.whiskCtrl.dispose()
+      this.whiskCtrl = null
+    }
     this.crackEggs = []
     this.skimFoams = []
     this.shaveCrank = null
@@ -575,7 +586,12 @@ export class StageController {
   /** Places the physical 3D recipe booklet flush on the left side of the counter during cooking. */
   private mountCounterBooklet() {
     const book = buildRecipeBooklet3D()
-    book.position.set(-2.92, 0.002, 1.12)
+    // Give extra horizontal breathing room during pour steps so the left milk can never clips the booklet
+    if (this.currentStep?.action === 'pour') {
+      book.position.set(-3.18, 0.002, 1.38)
+    } else {
+      book.position.set(-2.92, 0.002, 1.12)
+    }
     book.rotation.y = 0.22
     book.userData.isCounterBooklet = true
     this.activeGroup.add(book)
@@ -841,11 +857,28 @@ export class StageController {
       this.vesselLiquid = fill
     }
 
+    // Measure exact bowl outer XZ radius so adjacent cans/bottles never clip into the bowl wall!
+    v.group.updateMatrixWorld(true)
+    const bowlBox = new THREE.Box3().setFromObject(v.group)
+    const bowlSize = new THREE.Vector3()
+    bowlBox.getSize(bowlSize)
+    const bowlOuterR = Math.max(v.innerRadius + 0.16, Math.max(bowlSize.x, bowlSize.z) * 0.5)
+
     pours.forEach((def, idx) => {
       const c = buildPourContainer(def)
-      const x = idx === 0 ? -1.48 : 1.52
-      c.group.position.set(x, isGlass ? 0.75 : 0.2, 0.28)
+      c.group.updateMatrixWorld(true)
+      const canBox = new THREE.Box3().setFromObject(c.group)
+      const canSize = new THREE.Vector3()
+      canBox.getSize(canSize)
+      const canRadius = Math.max(0.4, Math.max(canSize.x, canSize.z) * 0.5)
+      // Strict mandatory clearance gap >= 0.24 world units between bowl outer rim and each can!
+      const placeDist = bowlOuterR + canRadius + 0.24
+      const x = pours.length === 1 ? placeDist : idx === 0 ? -placeDist : placeDist
+      c.group.position.set(x, isGlass ? 0.75 : 0.004, 0.24)
       this.activeGroup.add(c.group)
+      if (!isGlass) {
+        groundObjectToY(c.group, 0.004, 0.002)
+      }
       this.pourContainers.push(c)
     })
 
@@ -868,8 +901,8 @@ export class StageController {
       this.camPosTarget.set(0, 4.55, 8.0)
       this.camLookTarget.set(0, 1.45, 0.15)
     } else {
-      this.camPosTarget.set(0, 5.15, 7.55)
-      this.camLookTarget.set(0, 0.95, 0.18)
+      this.camPosTarget.set(-0.1, 5.45, 8.15)
+      this.camLookTarget.set(-0.1, 0.85, 0.22)
     }
     this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, dragY, 0))
   }
@@ -934,18 +967,61 @@ export class StageController {
   }
 
   private buildStirScene(step: CookingStepDef) {
-    const { v, contentGroup } = this.setupVessel(step, new THREE.Vector3(0, 0, 0))
+    const bowlCenter = new THREE.Vector3(0, 0, 0.05)
+    const { v, contentGroup } = this.setupVessel(step, bowlCenter)
     this.stirContent = contentGroup
-    this.stepTarget = 3 // 3 full circles (3 * 2π radians)
-    this.stirAngleAccum = 0
+    // Hide static vesselLiquid so WhiskController's deformable sloshing liquid mesh has zero z-fighting!
+    if (this.vesselLiquid) this.vesselLiquid.visible = false
+
+    v.group.updateMatrixWorld(true)
+    const bowlBox = new THREE.Box3().setFromObject(v.group)
+    const bowlSize = new THREE.Vector3()
+    bowlBox.getSize(bowlSize)
+    const bowlOuterR = Math.max(v.innerRadius + 0.16, Math.max(bowlSize.x, bowlSize.z) * 0.5)
+
     const isWhisk = step.action === 'whisk'
-    const tool = isWhisk ? buildWhisk() : buildWoodenSpoon(false)
-    tool.position.set(0.32, v.topY * 0.72, 0.12)
-    this.activeGroup.add(tool)
-    this.stirTool = tool
+    const baseHex = step.config.liquid || '#f5d263'
+    const level = step.config.level ?? 0.6
+    const liquidSurfaceY = v.baseY + (v.topY - v.baseY) * level
+
+    const palette: WhiskMixPalette = isWhisk
+      ? {
+          unmixedBase: '#f6dfa0',
+          streakA: '#f2a418',
+          streakB: '#fff9ec',
+          mixedUniform: baseHex,
+        }
+      : {
+          unmixedBase: baseHex,
+          streakA: new THREE.Color(baseHex).offsetHSL(0.02, 0.08, -0.14).getStyle(),
+          streakB: new THREE.Color(baseHex).offsetHSL(-0.01, -0.05, 0.12).getStyle(),
+          mixedUniform: baseHex,
+        }
+
+    const ctrl = new WhiskController({
+      bowlCenter,
+      bowlInnerRadius: v.innerRadius,
+      bowlOuterRadius: bowlOuterR,
+      bowlBottomY: v.baseY + 0.02,
+      liquidSurfaceY,
+      isWhisk,
+      palette,
+      onProgress: (done, target) => {
+        this.stepProgress = done
+        this.stepTarget = target
+        this.callbacks.onStepProgress?.(done, target)
+      },
+      onComplete: () => this.completeStep(),
+      onTrauma: (amt) => this.addTrauma(amt),
+    })
+    this.activeGroup.add(ctrl.group)
+    this.whiskCtrl = ctrl
+    this.stepTarget = ctrl.getProgress().target
     this.steamActive = !isWhisk
-    this.steamOrigin.set(0, v.topY + 0.2, 0)
-    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, v.topY * 0.76, 0))
+    this.steamOrigin.set(0, v.topY + 0.2, 0.05)
+    this.camPosTarget.set(0.18, 5.25, 7.65)
+    this.camLookTarget.set(0.18, 0.58, 0.08)
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, liquidSurfaceY + 0.12, 0))
   }
 
   private buildHeatScene(step: CookingStepDef) {
@@ -980,23 +1056,47 @@ export class StageController {
   }
 
   private buildCrackScene(step: CookingStepDef) {
-    const { v } = this.setupVessel(step, new THREE.Vector3(0, 0, 0.15))
+    const bowlCenter = new THREE.Vector3(0, 0, -0.05)
+    const { v } = this.setupVessel(step, bowlCenter)
     const count = step.config.count || 3
     this.stepTarget = count
-    for (let i = 0; i < count; i++) {
-      const egg = buildIngredient('egg')
-      egg.scale.setScalar(1.35)
-      const x = count === 1 ? 0 : (i - (count - 1) / 2) * 0.92
-      egg.position.set(x, v.topY + 0.72, 0.15)
-      egg.userData.cracked = false
-      this.activeGroup.add(egg)
-      this.crackEggs.push(egg)
-    }
+
+    v.group.updateMatrixWorld(true)
+    const bowlBox = new THREE.Box3().setFromObject(v.group)
+    const bowlSize = new THREE.Vector3()
+    bowlBox.getSize(bowlSize)
+    const bowlOuterR = Math.max(v.innerRadius + 0.16, Math.max(bowlSize.x, bowlSize.z) * 0.5)
+
+    const ctrl = new EggCrackController({
+      bowlCenter,
+      bowlInnerRadius: v.innerRadius,
+      bowlOuterRadius: bowlOuterR,
+      bowlBottomY: v.baseY + 0.02,
+      bowlTopY: v.topY,
+      count,
+      sunnyMode: step.config.vessel === 'sizzling',
+      crumbPool: this.crumbPool,
+      onProgress: (done, target) => {
+        this.stepProgress = done
+        this.stepTarget = target
+        this.callbacks.onStepProgress?.(done, target)
+      },
+      onComplete: () => this.completeStep(),
+      onSplash: (pos, color) => this.spawnLiquidRipple(pos.x, pos.y + 0.04, pos.z, color),
+      onTrauma: (amt) => this.addTrauma(amt),
+    })
+    this.activeGroup.add(ctrl.group)
+    this.eggCrackCtrl = ctrl
+
     if (step.config.vessel === 'sizzling') {
       this.steamActive = true
-      this.steamOrigin.set(0, 0.75, 0.15)
+      this.steamOrigin.set(0, 0.75, -0.05)
       sfx.loop('sizzle').level(0.32)
     }
+
+    this.camPosTarget.set(0.12, 5.55, 8.25)
+    this.camLookTarget.set(0.12, 0.42, 0.48)
+    this.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, v.topY + 0.15, 0))
   }
 
   private buildSkimScene(step: CookingStepDef) {
@@ -1437,6 +1537,10 @@ export class StageController {
           this.performChopOnActive()
         }
       }
+    } else if (a === 'crack' && this.eggCrackCtrl) {
+      this.eggCrackCtrl.autoCompleteAll()
+    } else if ((a === 'stir' || a === 'whisk') && this.whiskCtrl) {
+      this.whiskCtrl.autoComplete()
     } else if (a === 'flip') {
       this.triggerFlip()
     } else if (a === 'packet') {
@@ -1829,7 +1933,17 @@ export class StageController {
           sfx.tap()
         }
       }
-    } else if ((action === 'stir' || action === 'whisk' || action === 'skim') && this.stirTool) {
+    } else if (action === 'crack' && this.eggCrackCtrl) {
+      if (this.eggCrackCtrl.tryGrab(this.raycaster)) {
+        this.setHoveredTarget(null, null)
+        this.isDragging = true
+      }
+    } else if ((action === 'stir' || action === 'whisk') && this.whiskCtrl) {
+      if (this.whiskCtrl.tryGrab(this.raycaster)) {
+        this.isDragging = true
+        this.whiskCtrl.movePointerTo(this.lastHitPoint)
+      }
+    } else if (action === 'skim' && this.stirTool) {
       this.isDragging = true
       this.stirLastAngle = Math.atan2(this.lastHitPoint.z, this.lastHitPoint.x)
       this.moveStirToolTo(this.lastHitPoint.x, this.lastHitPoint.z)
@@ -1841,24 +1955,6 @@ export class StageController {
       else sfx.click()
     } else if (action === 'flip') {
       this.triggerFlip()
-    } else if (action === 'crack') {
-      const next = this.crackEggs.find((e) => !e.userData.cracked)
-      if (next && this.vessel) {
-        next.userData.cracked = true
-        next.visible = false
-        sfx.crack(true)
-        const yolk = buildIngredient(this.currentStep.config.vessel === 'sizzling' ? 'egg-sunny' : 'egg-yolk')
-        yolk.position.set(
-          next.position.x * 0.45,
-          this.vessel.baseY + (this.currentStep.config.vessel === 'sizzling' ? 0.14 : 0.06),
-          0.15 + (Math.random() - 0.5) * 0.25,
-        )
-        this.activeGroup.add(yolk)
-        this.spawnBurst(next.position.clone(), '#f7f1e3', 6)
-        this.stepProgress++
-        this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
-        if (this.stepProgress >= this.stepTarget) this.completeStep()
-      }
     } else if (action === 'shave') {
       this.isDragging = true
       this.shaveLastAngle = Math.atan2(this.pointer.y, this.pointer.x)
@@ -2036,6 +2132,10 @@ export class StageController {
         for (const dp of this.dropPieces) {
           if (!dp.dropped) candidates.push({ obj: dp.obj, id: dp.ingId })
         }
+      } else if (this.currentStep.action === 'crack' && this.eggCrackCtrl) {
+        for (const eggObj of this.eggCrackCtrl.getHoverCandidates()) {
+          candidates.push({ obj: eggObj, id: 'egg' })
+        }
       }
     } else if (this.mode === 'plate') {
       for (const m of this.garnishMeshes.values()) {
@@ -2106,6 +2206,36 @@ export class StageController {
         }
       } else {
         this.knifeHovered = false
+      }
+      this.updateIngredientHover(ev)
+      return
+    }
+
+    if (this.mode === 'cook' && this.currentStep?.action === 'crack' && this.eggCrackCtrl && !this.stepCompleted) {
+      if (this.eggCrackCtrl.isDragging()) {
+        this.eggCrackCtrl.dragTo(this.lastHitPoint)
+        return
+      }
+      this.updateIngredientHover(ev)
+      return
+    }
+
+    if (
+      this.mode === 'cook' &&
+      (this.currentStep?.action === 'whisk' || this.currentStep?.action === 'stir') &&
+      this.whiskCtrl &&
+      !this.stepCompleted
+    ) {
+      if (this.whiskCtrl.isGrabbed()) {
+        this.whiskCtrl.movePointerTo(this.lastHitPoint)
+        this.renderer.domElement.style.cursor = 'grabbing'
+        return
+      }
+      const overWhisk = this.whiskCtrl.checkHover(this.raycaster)
+      if (overWhisk) {
+        this.setHoveredTarget(null, null)
+        this.renderer.domElement.style.cursor = 'pointer'
+        return
       }
       this.updateIngredientHover(ev)
       return
@@ -2336,6 +2466,17 @@ export class StageController {
   }
 
   private onPointerUp = () => {
+    if (this.eggCrackCtrl && this.eggCrackCtrl.isDragging()) {
+      this.eggCrackCtrl.release()
+      this.isDragging = false
+      this.dragTarget = null
+      return
+    }
+    if (this.whiskCtrl && this.whiskCtrl.isGrabbed()) {
+      this.whiskCtrl.releasePointer()
+      this.isDragging = false
+      return
+    }
     if (!this.isDragging) return
     sfx.loop('pour').level(0)
     sfx.loop('thickPour').level(0)
@@ -2578,6 +2719,10 @@ export class StageController {
       const s = 1 + Math.sin(this.biteBounce * Math.PI) * 0.07
       this.builtDish.group.scale.set(s, 1 / Math.sqrt(s), s)
     }
+
+    // Update dedicated tactile cooking controllers
+    this.eggCrackCtrl?.update(dt)
+    this.whiskCtrl?.update(dt)
 
     this.stepHoverAnims(dt)
 

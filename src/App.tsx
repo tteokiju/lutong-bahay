@@ -813,7 +813,7 @@ export default function App() {
         <>
           <div className="receipt-wrap">
             <ReceiptHeader
-              title={`Step ${stepIndex + 1}`}
+              title={`Step ${stepIndex + 1} — ${currentStep.title}`}
               minimal
               progress={stepProgress}
               target={stepTarget}

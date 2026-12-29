@@ -297,6 +297,142 @@ class SoundEngine {
     }
   }
 
+  /**
+   * Layered Cooking Mama–style eggshell rim crack:
+   * crisp ceramic rim tick + sharp dual high-frequency shell fracture snap.
+   */
+  eggCrack() {
+    if (this._muted) return
+    const played = this.playSample('egg', {
+      gain: 0.86,
+      dur: 0.34,
+      offsetMax: 0.55,
+      pitchMin: 0.96,
+      pitchMax: 1.12,
+    })
+    const ctx = this.ensure()
+    if (!ctx || !this.sfxBus) {
+      if (!played) this.fallbackPop(1180, 0.05, 0.16)
+      return
+    }
+    const now = ctx.currentTime
+
+    // Subtle ceramic bowl rim tick
+    const tick = ctx.createOscillator()
+    const tickG = ctx.createGain()
+    tick.type = 'triangle'
+    tick.frequency.setValueAtTime(rand(1950, 2320), now)
+    tick.frequency.exponentialRampToValueAtTime(rand(620, 780), now + 0.045)
+    tickG.gain.setValueAtTime(0.001, now)
+    tickG.gain.linearRampToValueAtTime(0.14, now + 0.003)
+    tickG.gain.exponentialRampToValueAtTime(0.001, now + 0.055)
+    tick.connect(tickG).connect(this.sfxBus)
+    tick.start(now)
+    tick.stop(now + 0.06)
+
+    // Dual sharp bandpass noise fracture bursts (initial crack + tiny secondary chip)
+    const bursts = [
+      { delay: 0.008, dur: 0.032, freq: rand(2600, 3400), gain: played ? 0.15 : 0.28 },
+      { delay: 0.055, dur: 0.026, freq: rand(3100, 4100), gain: played ? 0.09 : 0.18 },
+    ]
+    for (const b of bursts) {
+      const frames = Math.max(1, Math.floor(ctx.sampleRate * b.dur))
+      const buf = ctx.createBuffer(1, frames, ctx.sampleRate)
+      const ch = buf.getChannelData(0)
+      for (let i = 0; i < frames; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frames, 1.8)
+      }
+      const src = ctx.createBufferSource()
+      src.buffer = buf
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = b.freq
+      bp.Q.value = 1.6
+      const g = ctx.createGain()
+      g.gain.value = b.gain
+      src.connect(bp).connect(g).connect(this.sfxBus)
+      src.start(now + b.delay)
+    }
+  }
+
+  /** Soft wet plop as egg yolk & translucent albumen drop into the mixing bowl. */
+  eggPlop() {
+    if (this._muted) return
+    const played = this.playSample('splash', {
+      gain: 0.54,
+      dur: 0.34,
+      offsetMax: 0.28,
+      pitchMin: 0.78,
+      pitchMax: 0.96,
+    })
+    const ctx = this.ensure()
+    if (!ctx || !this.sfxBus) {
+      if (!played) this.fallbackPop(260, 0.09, 0.14)
+      return
+    }
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(rand(290, 340), now)
+    osc.frequency.exponentialRampToValueAtTime(rand(115, 145), now + 0.075)
+    osc.frequency.exponentialRampToValueAtTime(rand(195, 225), now + 0.12)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(played ? 0.14 : 0.24, now + 0.008)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15)
+    osc.connect(g).connect(this.sfxBus)
+    osc.start(now)
+    osc.stop(now + 0.16)
+  }
+
+  /** Delicate metallic-against-ceramic tick when whisk wires graze the inner bowl wall. */
+  rimClink() {
+    if (this._muted) return
+    const played = this.playSample('clink', {
+      gain: 0.22,
+      dur: 0.16,
+      offsetMax: 0.3,
+      pitchMin: 1.28,
+      pitchMax: 1.48,
+    })
+    if (!played) {
+      this.fallbackPop(rand(1750, 2150), 0.045, 0.06)
+    }
+  }
+
+  /**
+   * Velocity-scaled wet whisking Foley swish — call periodically while wires move
+   * inside the custard/batter (pass speed01 in [0, 1]).
+   */
+  whiskSwish(speed01: number) {
+    if (this._muted || speed01 <= 0.08) return
+    const ctx = this.ensure()
+    if (!ctx || !this.sfxBus) return
+    const s = Math.min(1, Math.max(0.08, speed01))
+    const now = ctx.currentTime
+    const dur = rand(0.085, 0.13)
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * dur))
+    const buf = ctx.createBuffer(1, frames, ctx.sampleRate)
+    const ch = buf.getChannelData(0)
+    for (let i = 0; i < frames; i++) {
+      const env = Math.sin((i / frames) * Math.PI)
+      ch[i] = (Math.random() * 2 - 1) * env
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(520 + s * 680 + rand(-90, 90), now)
+    bp.frequency.exponentialRampToValueAtTime(980 + s * 840, now + dur * 0.65)
+    bp.Q.value = 1.45
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.045 + s * 0.095, now + dur * 0.35)
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur)
+    src.connect(bp).connect(g).connect(this.sfxBus)
+    src.start(now)
+  }
+
   tear() {
     if (!this.playSample('paper', { gain: 0.82, dur: 0.55, offsetMax: 2.5, pitchMin: 1.18, pitchMax: 1.35 })) {
       this.fallbackPop(1400, 0.1, 0.1)
