@@ -1,4 +1,4 @@
-/* Mini Recipe Booklet — Opened spread, 3D page-flip, and left-table docking */
+/* Mini Recipe Booklet — Corner-click full 3D page turn, black ink doodles, and fold-to-3D-counter transition */
 
 .rb-backdrop {
   position: fixed;
@@ -10,7 +10,7 @@
   padding: 20px;
   background: rgba(42, 56, 68, 0.28);
   backdrop-filter: blur(4px);
-  transition: opacity 0.32s ease;
+  transition: opacity 0.34s ease;
 }
 
 .rb-backdrop.docking {
@@ -19,25 +19,31 @@
 }
 
 .rb-book-wrap {
-  width: min(760px, 95vw);
+  width: min(760px, 94vw);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  perspective: 1600px;
   transform-origin: left bottom;
-  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0.22, 1), opacity 0.32s ease;
+  transition: transform 0.36s cubic-bezier(0.32, 0.72, 0.22, 1), opacity 0.32s ease;
 }
 
+/* Glides & folds smoothly toward the 3D recipe booklet resting on the left side of the counter */
 .rb-book-wrap.docking {
-  transform: translate(-38vw, 34vh) scale(0.18) rotate(-8deg);
+  transform: translate(-34vw, 24vh) scale(0.16) rotateX(42deg) rotate(-10deg);
   opacity: 0;
+}
+
+.rb-book-stage {
+  position: relative;
+  width: 100%;
+  perspective: 1900px;
 }
 
 .rb-book {
   position: relative;
   width: 100%;
-  min-height: 430px;
+  min-height: 438px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-radius: 18px;
@@ -47,7 +53,6 @@
     0 24px 56px rgba(42, 54, 66, 0.22),
     0 4px 0 #c9b9a3,
     inset 0 0 0 1px rgba(255, 255, 255, 0.7);
-  overflow: hidden;
   transform-style: preserve-3d;
 }
 
@@ -72,11 +77,12 @@
 
 .rb-page {
   position: relative;
-  padding: 22px 24px 28px;
+  padding: 24px 24px 30px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   backface-visibility: hidden;
+  min-height: 434px;
 }
 
 /* LEFT PAGE — Clean aesthetic sans-serif */
@@ -84,27 +90,20 @@
   font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
   background: linear-gradient(180deg, #fffdf9 0%, #faf6ee 100%);
   border-right: 1px solid #e6dccd;
+  border-radius: 16px 0 0 16px;
 }
 
 .rb-left-head {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   padding-bottom: 10px;
   border-bottom: 1.5px dashed #e2d7c8;
 }
 
-.rb-dish-kicker {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #6f93a8;
-}
-
 .rb-dish-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   color: #2f3c47;
   line-height: 1.15;
@@ -115,7 +114,6 @@
   align-items: center;
   gap: 5px;
   align-self: flex-start;
-  margin-top: 3px;
   padding: 3px 10px;
   border-radius: 999px;
   background: #edf4f8;
@@ -189,7 +187,7 @@
   text-transform: capitalize;
 }
 
-/* RIGHT PAGE — Handwritten instructions + hand-drawn step sketches */
+/* RIGHT PAGE — Editorial sans-serif step headers + handwritten step body + monochrome black ink doodles */
 .rb-page-right {
   font-family: 'Caveat', cursive;
   background:
@@ -201,58 +199,37 @@
       rgba(139, 168, 186, 0.14) 30px
     ),
     #fffdf8;
-  transform-origin: left center;
-  transition: transform 0.36s cubic-bezier(0.36, 0.66, 0.2, 1), opacity 0.22s ease;
-}
-
-.rb-page-right.page-curl-next {
-  transform: rotateY(-24deg) scaleX(0.96);
-  opacity: 0.72;
-}
-
-.rb-page-right.page-curl-prev {
-  transform: rotateY(22deg) scaleX(0.96);
-  opacity: 0.72;
+  border-radius: 0 16px 16px 0;
 }
 
 .rb-right-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
   padding-bottom: 4px;
 }
 
 .rb-hand-title {
   margin: 0;
+  font-family: 'Caveat', cursive;
   font-size: 27px;
   font-weight: 700;
   color: #36414b;
   line-height: 1;
 }
 
-.rb-spread-pill {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  color: #6b7d8c;
-  background: #f1f5f8;
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
 .rb-step-list {
   list-style: none;
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
 }
 
 .rb-step-row {
   display: grid;
-  grid-template-columns: 58px 1fr;
+  grid-template-columns: 54px 1fr;
   gap: 10px;
   align-items: center;
   padding: 7px 9px;
@@ -262,22 +239,19 @@
 }
 
 .rb-step-row.current {
-  background: rgba(235, 244, 249, 0.78);
-  border-color: #cde0ec;
+  background: rgba(235, 244, 249, 0.72);
+  border-color: #d2e2ed;
 }
 
-.rb-step-sketch-box {
-  width: 58px;
-  height: 46px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px dashed #dcd2c4;
+.rb-step-doodle-box {
+  width: 54px;
+  height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.rb-sketch {
+.rb-doodle {
   width: 50px;
   height: 38px;
   display: block;
@@ -285,9 +259,10 @@
 
 .rb-step-num-line {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  line-height: 1.05;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  line-height: 1.2;
 }
 
 .rb-step-badge {
@@ -296,24 +271,29 @@
   font-weight: 700;
   color: #c8723a;
   background: #fdf0e4;
-  padding: 1px 6px;
+  padding: 1.5px 6.5px;
   border-radius: 999px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
+/* Clean bold editorial sans-serif step title */
 .rb-step-title {
-  font-size: 22px;
+  font-family: 'Plus Jakarta Sans', 'Figtree', system-ui, sans-serif;
+  font-size: 14px;
   font-weight: 700;
-  color: #2f3c47;
+  letter-spacing: -0.01em;
+  color: #27333d;
 }
 
+/* Handwritten step body beneath */
 .rb-step-text {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
+  font-family: 'Caveat', cursive;
   font-size: 19.5px;
   font-weight: 500;
   line-height: 1.18;
-  color: #4b555f;
+  color: #4f5963;
 }
 
 .rb-hand-note {
@@ -326,8 +306,8 @@
 
 .rb-page-num {
   position: absolute;
-  bottom: 9px;
-  right: 16px;
+  bottom: 10px;
+  right: 44px;
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 10.5px;
   font-weight: 600;
@@ -336,105 +316,189 @@
 
 .rb-page-left .rb-page-num {
   right: auto;
-  left: 16px;
+  left: 44px;
 }
 
-.rb-controls {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 110px 1fr 110px;
+/* ── Tactile Interactive Corner Curl Hitboxes ── */
+.rb-corner-hit {
+  position: absolute;
+  bottom: 0;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 6;
+}
+
+.rb-corner-right {
+  right: 0;
+  border-radius: 0 0 16px 0;
+}
+
+.rb-corner-left {
+  left: 0;
+  border-radius: 0 0 0 16px;
+}
+
+.rb-dog-ear {
+  position: absolute;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  transition: width 0.2s ease, height 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rb-dog-ear.right {
+  right: 0;
+  border-radius: 10px 0 16px 0;
+  background: linear-gradient(135deg, #f3ebdd 0%, #e7dcc9 48%, #d4c6b0 52%, rgba(255, 252, 246, 0) 53%);
+  box-shadow: -3px -3px 8px rgba(72, 56, 40, 0.14);
+}
+
+.rb-dog-ear.left {
+  left: 0;
+  border-radius: 0 10px 0 16px;
+  background: linear-gradient(225deg, #f3ebdd 0%, #e7dcc9 48%, #d4c6b0 52%, rgba(255, 252, 246, 0) 53%);
+  box-shadow: 3px -3px 8px rgba(72, 56, 40, 0.14);
+}
+
+.rb-corner-hit:hover .rb-dog-ear {
+  width: 40px;
+  height: 40px;
+}
+
+/* ── Realistic Full-Page 3D Turn Leaf across the Center Spine ── */
+.rb-turn-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transform-style: preserve-3d;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.rb-turn-leaf.dir-next {
+  left: 50%;
+  transform-origin: left center;
+  animation: rbTurnNext 0.58s cubic-bezier(0.45, 0.05, 0.28, 1) forwards;
+}
+
+.rb-turn-leaf.dir-prev {
+  left: 0;
+  transform-origin: right center;
+  animation: rbTurnPrev 0.58s cubic-bezier(0.45, 0.05, 0.28, 1) forwards;
+}
+
+.rb-turn-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.rb-turn-back {
+  transform: rotateY(180deg);
+}
+
+.rb-turn-leaf.dir-next .rb-turn-front {
+  border-radius: 0 16px 16px 0;
+  box-shadow: -8px 0 22px rgba(42, 34, 24, 0.16);
+}
+
+.rb-turn-leaf.dir-next .rb-turn-back {
+  border-radius: 16px 0 0 16px;
+  box-shadow: 8px 0 22px rgba(42, 34, 24, 0.16);
+}
+
+.rb-turn-leaf.dir-prev .rb-turn-front {
+  border-radius: 16px 0 0 16px;
+  box-shadow: 8px 0 22px rgba(42, 34, 24, 0.16);
+}
+
+.rb-turn-leaf.dir-prev .rb-turn-back {
+  border-radius: 0 16px 16px 0;
+  box-shadow: -8px 0 22px rgba(42, 34, 24, 0.16);
+}
+
+@keyframes rbTurnNext {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(-92deg); }
+  100% { transform: rotateY(-180deg); }
+}
+
+@keyframes rbTurnPrev {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(92deg); }
+  100% { transform: rotateY(180deg); }
+}
+
+/* Sweeping ambient shadow across underneath page during turn */
+.rb-turn-cast {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  pointer-events: none;
+  z-index: 8;
+  animation: rbCastFade 0.58s ease forwards;
+}
+
+.rb-turn-cast.dir-next {
+  left: 50%;
+  background: linear-gradient(90deg, rgba(46, 36, 26, 0.24) 0%, rgba(46, 36, 26, 0) 65%);
+}
+
+.rb-turn-cast.dir-prev {
+  left: 0;
+  background: linear-gradient(270deg, rgba(46, 36, 26, 0.24) 0%, rgba(46, 36, 26, 0) 65%);
+}
+
+@keyframes rbCastFade {
+  0% { opacity: 0.7; }
+  50% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+/* ── External "Flip to next page" floating prompt OUTSIDE the bottom-right edge of the booklet ── */
+.rb-external-flip-hint {
+  position: absolute;
+  left: calc(100% + 14px);
+  bottom: 10px;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 5px;
+  padding: 5px 10px 5px 6px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 254, 251, 0.9);
+  color: #3a5466;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(34, 46, 56, 0.14);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.rb-external-flip-hint:hover {
+  transform: translateX(-3px);
+  background: #ffffff;
+}
+
+.rb-controls-single {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 .rb-start-btn {
   max-width: 240px;
   width: 100%;
-  justify-self: center;
-}
-
-.rb-nav-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 9px 14px;
-  border-radius: 999px;
-  border: 1.5px solid #d5e0e8;
-  background: rgba(255, 255, 255, 0.94);
-  color: #3d5669;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(42, 56, 68, 0.1);
-}
-
-.rb-nav-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* ── Docked mini booklet prop on the LEFT side of the table ── */
-.rb-table-dock {
-  position: fixed;
-  left: 18px;
-  bottom: 24px;
-  z-index: 26;
-  display: inline-flex;
-  align-items: stretch;
-  padding: 0;
-  border: 1.5px solid #d4c4af;
-  border-radius: 5px 12px 12px 5px;
-  background: #fffcf5;
-  box-shadow:
-    -3px 4px 0 #c9b59c,
-    0 10px 24px rgba(42, 56, 68, 0.18);
-  cursor: pointer;
-  overflow: hidden;
-  transform: rotate(-4deg);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
-}
-
-.rb-table-dock:hover {
-  transform: translateY(-5px) rotate(-1.5deg) scale(1.04);
-  box-shadow:
-    -4px 6px 0 #c9b59c,
-    0 14px 28px rgba(42, 56, 68, 0.22);
-}
-
-.rb-dock-spine {
-  width: 11px;
-  background: linear-gradient(180deg, #6f93a8 0%, #52778e 100%);
-  border-right: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-.rb-dock-cover {
-  padding: 9px 13px 9px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  color: #36414b;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-}
-
-.rb-dock-cover svg {
-  color: #c8723a;
-}
-
-.rb-dock-cover strong {
-  font-size: 12.5px;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.rb-dock-cover span {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #7b8a96;
 }
 
 /* ── Minimal Top Step Indicator ("Step 1", "Step 2", ...) ── */
@@ -491,7 +555,7 @@
   font-weight: 600;
   color: #2f3c47;
   white-space: nowrap;
-  animation: ingTipPop 0.14s ease-out;
+  animation: ingTipPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ing-hover-fil {
@@ -516,21 +580,31 @@
   letter-spacing: 0.01em;
 }
 
+@media (max-width: 1080px) {
+  .rb-external-flip-hint {
+    left: auto;
+    right: 0;
+    bottom: -40px;
+  }
+}
+
 @media (max-width: 720px) {
   .rb-book {
     grid-template-columns: 1fr;
     max-height: 74vh;
     overflow-y: auto;
   }
-  .rb-spine-shadow {
+  .rb-spine-shadow,
+  .rb-turn-leaf,
+  .rb-turn-cast {
     display: none;
   }
   .rb-page-left {
     border-right: none;
     border-bottom: 1.5px dashed #e2d7c8;
+    border-radius: 16px 16px 0 0;
   }
-  .rb-table-dock {
-    left: 12px;
-    bottom: 16px;
+  .rb-page-right {
+    border-radius: 0 0 16px 16px;
   }
 }

@@ -14,7 +14,7 @@ interface IngredientHoverLabelProps {
  */
 export const IngredientHoverLabel: React.FC<IngredientHoverLabelProps> = ({ id, x, y }) => {
   const { englishName, filipinoName } = getIngredientLabel(id)
-  const clampedX = Math.max(90, Math.min(window.innerWidth - 90, x))
+  const clampedX = Math.max(136, Math.min(window.innerWidth - 136, x))
   const clampedY = Math.max(54, y - 16)
 
   return (

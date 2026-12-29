@@ -12,6 +12,7 @@ import {
   buildLlaneraTin,
   buildPourContainer,
   buildPrepTray,
+  buildRecipeBooklet3D,
   buildSidePrepBowl,
   buildSinigangPacket,
   buildSingleBurner,
@@ -44,6 +45,7 @@ export interface StageCallbacks {
   onGarnishMove?: (uid: string, x: number, z: number) => void
   onEatBite?: (bitesTaken: number, totalBites: number) => void
   onIngredientHover?: (info: { id: IngredientId; x: number; y: number } | null) => void
+  onOpenBooklet?: () => void
 }
 
 interface Particle {
@@ -181,7 +183,10 @@ export class StageController {
   private knifeObj: THREE.Group | null = null
   private knifeGrabbed = false
   private knifeHovered = false
-  private knifeRestPos = new THREE.Vector3(1.88, 0.24, -0.35)
+  // Rests completely flat on its side beside the right edge of the cutting board (clear gap, zero clipping!)
+  private knifeRestPos = new THREE.Vector3(2.58, 0.115, -0.18)
+  private knifeRestRot = new THREE.Euler(Math.PI / 2, 0, Math.PI / 2)
+  private counterBooklet: THREE.Group | null = null
   private chopItems: ChopItem[] = []
   private activeChopItem: ChopItem | null = null
   private draggingChopItem: ChopItem | null = null
@@ -191,12 +196,17 @@ export class StageController {
   private crumbPool = new CrumbPool(64)
   private debugGroup: THREE.Group | null = null
   private eatTotalBites = 5
-  private hoveredIng: {
-    obj: THREE.Object3D
-    id: IngredientId
-    baseY: number
-    originals: Map<string, { hex: number; intensity: number }>
-  } | null = null
+  private hoveredObj: THREE.Object3D | null = null
+  private hoverAnims = new Map<
+    THREE.Object3D,
+    {
+      baseY: number
+      target: number
+      t: number
+      lift: number
+      originals: Map<string, { hex: number; intensity: number }>
+    }
+  >()
 
   private fryPieces: FryPiece[] = []
 
@@ -427,7 +437,8 @@ export class StageController {
     this.knifeObj = null
     this.knifeGrabbed = false
     this.knifeHovered = false
-    this.clearHoveredIngredient()
+    this.counterBooklet = null
+    this.clearAllHoverAnims()
     this.chopItems = []
     this.activeChopItem = null
     this.draggingChopItem = null
@@ -557,7 +568,19 @@ export class StageController {
     else if (a === 'roll') this.buildRollScene(step)
     else if (a === 'squeeze') this.buildSqueezeScene(step)
 
+    this.mountCounterBooklet()
     this.callbacks.onStepProgress?.(0, this.stepTarget)
+  }
+
+  /** Places the physical 3D recipe booklet flush on the left side of the counter during cooking. */
+  private mountCounterBooklet() {
+    const book = buildRecipeBooklet3D()
+    book.position.set(-2.92, 0.002, 1.12)
+    book.rotation.y = 0.22
+    book.userData.isCounterBooklet = true
+    this.activeGroup.add(book)
+    groundObjectToY(book, 0.002, 0.002)
+    this.counterBooklet = book
   }
 
   private setupVessel(step: CookingStepDef, pos = new THREE.Vector3(0, 0, 0.15)) {
@@ -695,10 +718,12 @@ export class StageController {
     this.stepTarget = totalCuts
 
     const knife = buildKnife()
-    // Knife rests parked on the right side of the board — NEVER follows cursor until ingredient is on board AND knife is clicked!
+    // Knife rests completely flat on its side beside the right edge of the cutting board (zero wood clipping!)
     knife.position.copy(this.knifeRestPos)
-    knife.rotation.set(0.06, -0.25, 0)
+    knife.rotation.copy(this.knifeRestRot)
     this.activeGroup.add(knife)
+    groundObjectToY(knife, 0.004, 0.002)
+    this.knifeRestPos.y = knife.position.y
     this.knifeObj = knife
     this.knifeGrabbed = false
     this.knifeHovered = false
@@ -1695,6 +1720,17 @@ export class StageController {
     }
 
     if (this.mode !== 'cook' || !this.currentStep || this.stepCompleted) return
+
+    // Clicking the physical 3D recipe booklet resting on the left side of the counter re-opens the full booklet!
+    if (this.counterBooklet) {
+      const bHits = this.raycaster.intersectObject(this.counterBooklet, true)
+      if (bHits.length > 0) {
+        sfx.pageFlip()
+        this.callbacks.onOpenBooklet?.()
+        return
+      }
+    }
+
     const action = this.currentStep.action
 
     if (action === 'chop') {
@@ -1709,7 +1745,7 @@ export class StageController {
           if (o) {
             const item = this.chopItems[o.userData.chopIdx as number]
             if (item && item.state === 'dock') {
-              this.clearHoveredIngredient()
+              this.setHoveredTarget(null, null)
               item.state = 'dragging'
               item.returnHome = false
               this.draggingChopItem = item
@@ -1875,27 +1911,119 @@ export class StageController {
     }
   }
 
-  private clearHoveredIngredient() {
-    if (!this.hoveredIng) return
-    const { obj, baseY, originals } = this.hoveredIng
-    obj.position.y = baseY
-    obj.traverse((child) => {
-      const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-      if (m && m.emissive && originals.has(m.uuid)) {
-        const orig = originals.get(m.uuid)!
-        m.emissive.setHex(orig.hex)
-        m.emissiveIntensity = orig.intensity
-      }
-    })
-    this.hoveredIng = null
+  private clearAllHoverAnims() {
+    for (const [obj, anim] of this.hoverAnims.entries()) {
+      obj.position.y = anim.baseY
+      obj.traverse((child) => {
+        const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (m && m.emissive && anim.originals.has(m.uuid)) {
+          const orig = anim.originals.get(m.uuid)!
+          m.emissive.setHex(orig.hex)
+          m.emissiveIntensity = orig.intensity
+        }
+      })
+    }
+    this.hoverAnims.clear()
+    this.hoveredObj = null
+    this.renderer.domElement.style.cursor = ''
     this.callbacks.onIngredientHover?.(null)
+  }
+
+  /**
+   * Smoothly transitions hover lift (+Y) and a very slight full-model white glow
+   * via cubic ease-out in the animation loop (no abrupt snaps).
+   */
+  private setHoveredTarget(
+    obj: THREE.Object3D | null,
+    ingTooltip: { id: IngredientId; x: number; y: number } | null,
+    lift = 0.11,
+  ) {
+    if (this.hoveredObj && this.hoveredObj !== obj) {
+      const prev = this.hoverAnims.get(this.hoveredObj)
+      if (prev) prev.target = 0
+    }
+    this.hoveredObj = obj
+    if (obj) {
+      let anim = this.hoverAnims.get(obj)
+      if (!anim) {
+        const originals = new Map<string, { hex: number; intensity: number }>()
+        obj.traverse((child) => {
+          const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+          if (m && m.emissive && !originals.has(m.uuid)) {
+            originals.set(m.uuid, { hex: m.emissive.getHex(), intensity: m.emissiveIntensity ?? 1 })
+          }
+        })
+        anim = { baseY: obj.position.y, target: 1, t: 0, lift, originals }
+        this.hoverAnims.set(obj, anim)
+      } else {
+        anim.target = 1
+        anim.lift = lift
+      }
+      this.renderer.domElement.style.cursor = 'pointer'
+    } else if (!this.knifeHovered) {
+      this.renderer.domElement.style.cursor = ''
+    }
+    this.callbacks.onIngredientHover?.(ingTooltip)
+  }
+
+  private stepHoverAnims(dt: number) {
+    const rate = dt / 0.22 // ~220ms smooth cubic ease-out
+    const white = new THREE.Color('#ffffff')
+    const tmpCol = new THREE.Color()
+
+    for (const [obj, anim] of this.hoverAnims.entries()) {
+      // Skip Y override if the user started dragging this object
+      if (this.dragTarget === obj || (this.draggingChopItem && this.draggingChopItem.group === obj)) {
+        anim.target = 0
+      }
+
+      if (anim.target > anim.t) anim.t = Math.min(1, anim.t + rate)
+      else if (anim.target < anim.t) anim.t = Math.max(0, anim.t - rate * 1.15)
+
+      // Cubic ease-out for silky gentle lift & white glow fade
+      const ease = 1 - Math.pow(1 - anim.t, 3)
+
+      if (this.dragTarget !== obj && (!this.draggingChopItem || this.draggingChopItem.group !== obj)) {
+        obj.position.y = anim.baseY + ease * anim.lift
+      }
+
+      obj.traverse((child) => {
+        const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (m && m.emissive && anim.originals.has(m.uuid)) {
+          const orig = anim.originals.get(m.uuid)!
+          if (ease <= 0.001) {
+            m.emissive.setHex(orig.hex)
+            m.emissiveIntensity = orig.intensity
+          } else {
+            tmpCol.setHex(orig.hex).lerp(white, ease)
+            m.emissive.copy(tmpCol)
+            // Subtle, soft full-model white glow (~0.12 peak, never harsh)
+            m.emissiveIntensity = orig.intensity + (0.12 - orig.intensity) * ease
+          }
+        }
+      })
+
+      if (anim.t <= 0 && anim.target === 0) {
+        this.hoverAnims.delete(obj)
+      }
+    }
   }
 
   private updateIngredientHover(ev: PointerEvent) {
     if (this.isDragging) {
-      this.clearHoveredIngredient()
+      this.setHoveredTarget(null, null)
       return
     }
+
+    // Check 3D recipe booklet on the left side of the counter first during cooking
+    if (this.mode === 'cook' && this.counterBooklet) {
+      const bHits = this.raycaster.intersectObject(this.counterBooklet, true)
+      if (bHits.length > 0) {
+        this.setHoveredTarget(this.counterBooklet, null, 0.065)
+        return
+      }
+    }
+
     const candidates: Array<{ obj: THREE.Object3D; id: IngredientId }> = []
     if (this.mode === 'cook' && this.currentStep && !this.stepCompleted) {
       if (this.currentStep.action === 'chop') {
@@ -1918,7 +2046,7 @@ export class StageController {
     }
 
     if (candidates.length === 0) {
-      this.clearHoveredIngredient()
+      this.setHoveredTarget(null, null)
       return
     }
 
@@ -1927,7 +2055,7 @@ export class StageController {
       true,
     )
     if (hits.length === 0) {
-      this.clearHoveredIngredient()
+      this.setHoveredTarget(null, null)
       return
     }
 
@@ -1938,31 +2066,11 @@ export class StageController {
       cur = cur.parent
     }
     if (!matched) {
-      this.clearHoveredIngredient()
+      this.setHoveredTarget(null, null)
       return
     }
 
-    if (this.hoveredIng && this.hoveredIng.obj === matched.obj) {
-      this.callbacks.onIngredientHover?.({ id: matched.id, x: ev.clientX, y: ev.clientY })
-      return
-    }
-
-    this.clearHoveredIngredient()
-    const originals = new Map<string, { hex: number; intensity: number }>()
-    matched.obj.traverse((child) => {
-      const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
-      if (m && m.emissive) {
-        if (!originals.has(m.uuid)) {
-          originals.set(m.uuid, { hex: m.emissive.getHex(), intensity: m.emissiveIntensity ?? 1 })
-        }
-        m.emissive.set('#e89c52')
-        m.emissiveIntensity = 0.26
-      }
-    })
-    const baseY = matched.obj.position.y
-    matched.obj.position.y = baseY + 0.13
-    this.hoveredIng = { obj: matched.obj, id: matched.id, baseY, originals }
-    this.callbacks.onIngredientHover?.({ id: matched.id, x: ev.clientX, y: ev.clientY })
+    this.setHoveredTarget(matched.obj, { id: matched.id, x: ev.clientX, y: ev.clientY }, 0.11)
   }
 
   private onPointerMove = (ev: PointerEvent) => {
@@ -1980,17 +2088,22 @@ export class StageController {
       }
       // STRICT ACTIVATION GATE: Knife ONLY tracks cursor when BOTH ingredient is on board AND knife was clicked!
       if (this.activeChopItem && this.knifeGrabbed) {
-        this.clearHoveredIngredient()
+        this.setHoveredTarget(null, null)
         const tx = THREE.MathUtils.clamp(this.lastHitPoint.x + 0.36, -1.5, 1.9)
         const tz = THREE.MathUtils.clamp(this.lastHitPoint.z, -1.15, 0.85)
         this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, tx, 0.5)
         this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, tz, 0.5)
         return
       }
-      // Check hover on parked knife (subtle lift cue once ingredient is on the board)
+      // Check hover on parked flat knife (subtle lift cue once ingredient is on the board)
       if (this.activeChopItem && !this.knifeGrabbed) {
         const kHits = this.raycaster.intersectObject(this.knifeObj, true)
         this.knifeHovered = kHits.length > 0
+        if (this.knifeHovered) {
+          this.setHoveredTarget(null, null)
+          this.renderer.domElement.style.cursor = 'pointer'
+          return
+        }
       } else {
         this.knifeHovered = false
       }
@@ -2068,6 +2181,17 @@ export class StageController {
     }
 
     if (this.mode !== 'cook' || !this.currentStep || this.stepCompleted) return
+
+    // Clicking the physical 3D recipe booklet resting on the left side of the counter re-opens the full booklet!
+    if (this.counterBooklet) {
+      const bHits = this.raycaster.intersectObject(this.counterBooklet, true)
+      if (bHits.length > 0) {
+        sfx.pageFlip()
+        this.callbacks.onOpenBooklet?.()
+        return
+      }
+    }
+
     const action = this.currentStep.action
 
     if (action === 'pour' && this.dragTarget) {
@@ -2455,21 +2579,25 @@ export class StageController {
       this.builtDish.group.scale.set(s, 1 / Math.sqrt(s), s)
     }
 
+    this.stepHoverAnims(dt)
+
     if (this.knifeObj) {
       if (this.knifeSwing > 0) this.knifeSwing = Math.max(0, this.knifeSwing - dt * 5.2)
       const down = Math.sin(this.knifeSwing * Math.PI)
       if (this.knifeGrabbed && this.activeChopItem) {
         this.knifeObj.position.y = THREE.MathUtils.lerp(this.knifeObj.position.y, 1.05 - down * 0.62, 0.38)
-        this.knifeObj.rotation.x = THREE.MathUtils.lerp(this.knifeObj.rotation.x, 0.14, 0.25)
-        this.knifeObj.rotation.z = -0.08 - down * 0.28
+        this.knifeObj.rotation.x = THREE.MathUtils.lerp(this.knifeObj.rotation.x, 0.14, 0.24)
+        this.knifeObj.rotation.y = THREE.MathUtils.lerp(this.knifeObj.rotation.y, -0.25, 0.24)
+        this.knifeObj.rotation.z = THREE.MathUtils.lerp(this.knifeObj.rotation.z, -0.08 - down * 0.28, 0.35)
       } else {
-        // Parked safely at rest until ingredient is on board AND knife is explicitly clicked
-        const restY = this.knifeRestPos.y + (this.knifeHovered ? 0.14 : 0)
+        // Lay completely flat on its side beside the cutting board until ingredient is on board AND knife is clicked
+        const restY = this.knifeRestPos.y + (this.knifeHovered ? 0.09 : 0)
         this.knifeObj.position.x = THREE.MathUtils.lerp(this.knifeObj.position.x, this.knifeRestPos.x, 0.18)
         this.knifeObj.position.y = THREE.MathUtils.lerp(this.knifeObj.position.y, restY, 0.2)
         this.knifeObj.position.z = THREE.MathUtils.lerp(this.knifeObj.position.z, this.knifeRestPos.z, 0.18)
-        this.knifeObj.rotation.x = THREE.MathUtils.lerp(this.knifeObj.rotation.x, 0.06, 0.2)
-        this.knifeObj.rotation.z = THREE.MathUtils.lerp(this.knifeObj.rotation.z, 0, 0.2)
+        this.knifeObj.rotation.x = THREE.MathUtils.lerp(this.knifeObj.rotation.x, this.knifeRestRot.x, 0.18)
+        this.knifeObj.rotation.y = THREE.MathUtils.lerp(this.knifeObj.rotation.y, this.knifeRestRot.y, 0.18)
+        this.knifeObj.rotation.z = THREE.MathUtils.lerp(this.knifeObj.rotation.z, this.knifeRestRot.z, 0.18)
       }
     }
 

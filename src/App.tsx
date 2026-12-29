@@ -347,6 +347,7 @@ export default function App() {
         }
       },
       onIngredientHover: (info) => setHoveredIng(info),
+      onOpenBooklet: () => setBookletOpen(true),
     })
     stageRef.current = controller
 
@@ -825,7 +826,6 @@ export default function App() {
             activeStepIndex={stepIndex}
             isOpen={bookletOpen}
             onCloseToTable={() => setBookletOpen(false)}
-            onReopen={() => setBookletOpen(true)}
           />
 
           <div className="cook-bottom">

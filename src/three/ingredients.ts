@@ -1854,6 +1854,155 @@ export function buildStrainer(): THREE.Group {
   return shade(g)
 }
 
+/**
+ * Tactile 3D physical recipe booklet resting on the counter (matte linen cardstock cover,
+ * visible stacked cream paper page block with fine horizontal page grain, curved spine,
+ * and a warm woven bookmark ribbon). Zero gloss/plastic sheen (`roughness: 0.86`, `clearcoat: 0`).
+ */
+let _bookCoverTex: THREE.CanvasTexture | null = null
+let _bookPagesTex: THREE.CanvasTexture | null = null
+
+function getBookTextures(): { cover: THREE.CanvasTexture; pages: THREE.CanvasTexture } {
+  if (!_bookCoverTex) {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 320
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#f6efe3'
+    ctx.fillRect(0, 0, 256, 320)
+    // Subtle woven linen grain
+    for (let y = 0; y < 320; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(130, 114, 94, 0.05)' : 'rgba(255,255,255,0.06)'
+      ctx.fillRect(0, y, 256, 1)
+    }
+    for (let x = 0; x < 256; x += 4) {
+      ctx.fillStyle = 'rgba(130, 114, 94, 0.035)'
+      ctx.fillRect(x, 0, 1, 320)
+    }
+    // Muted blue cloth spine wrap on left edge
+    ctx.fillStyle = '#6f93a8'
+    ctx.fillRect(0, 0, 38, 320)
+    ctx.fillStyle = 'rgba(42, 62, 76, 0.18)'
+    ctx.fillRect(36, 0, 3, 320)
+    // Minimal blind-debossed frame border + subtle geometric emblem (no text/watermarks)
+    ctx.strokeStyle = 'rgba(122, 108, 92, 0.28)'
+    ctx.lineWidth = 2.5
+    ctx.strokeRect(54, 26, 178, 268)
+    // Warm stylized dome emblem (flan silhouette)
+    ctx.fillStyle = '#d89b62'
+    ctx.beginPath()
+    ctx.moveTo(116, 168)
+    ctx.lineTo(124, 138)
+    ctx.quadraticCurveTo(143, 132, 162, 138)
+    ctx.lineTo(170, 168)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#a85a2b'
+    ctx.beginPath()
+    ctx.moveTo(124, 138)
+    ctx.quadraticCurveTo(143, 132, 162, 138)
+    ctx.lineTo(164, 146)
+    ctx.quadraticCurveTo(143, 150, 122, 146)
+    ctx.closePath()
+    ctx.fill()
+    // Subtle decorative horizontal rule lines
+    ctx.strokeStyle = 'rgba(111, 147, 168, 0.42)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(100, 192)
+    ctx.lineTo(186, 192)
+    ctx.moveTo(114, 206)
+    ctx.lineTo(172, 206)
+    ctx.stroke()
+
+    _bookCoverTex = new THREE.CanvasTexture(c)
+    _bookCoverTex.colorSpace = THREE.SRGBColorSpace
+  }
+
+  if (!_bookPagesTex) {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 128
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#f8f2e4'
+    ctx.fillRect(0, 0, 128, 128)
+    for (let y = 0; y < 128; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? 'rgba(148, 130, 108, 0.24)' : 'rgba(176, 158, 136, 0.14)'
+      ctx.fillRect(0, y, 128, 1.5)
+    }
+    _bookPagesTex = new THREE.CanvasTexture(c)
+    _bookPagesTex.colorSpace = THREE.SRGBColorSpace
+  }
+
+  return { cover: _bookCoverTex, pages: _bookPagesTex }
+}
+
+export function buildRecipeBooklet3D(): THREE.Group {
+  const g = new THREE.Group()
+  const { cover, pages } = getBookTextures()
+
+  const coverMat = new THREE.MeshPhysicalMaterial({
+    map: cover,
+    roughness: 0.88,
+    metalness: 0,
+    clearcoat: 0,
+  })
+  const backMat = new THREE.MeshPhysicalMaterial({
+    color: '#efe6d7',
+    roughness: 0.9,
+    metalness: 0,
+    clearcoat: 0,
+  })
+  const spineMat = new THREE.MeshPhysicalMaterial({
+    color: '#6b8fa4',
+    roughness: 0.84,
+    metalness: 0,
+    clearcoat: 0,
+  })
+  const pageBlockMat = new THREE.MeshPhysicalMaterial({
+    map: pages,
+    roughness: 0.92,
+    metalness: 0,
+    clearcoat: 0,
+  })
+
+  // Back cover seated flush on counter
+  const backCover = mesh(new RoundedBoxGeometry(0.96, 0.032, 1.24, 2, 0.012), backMat)
+  backCover.position.set(0, 0.016, 0)
+  g.add(backCover)
+
+  // Stacked paper page block recessed neatly inside covers
+  const pageBlock = mesh(new RoundedBoxGeometry(0.89, 0.105, 1.17, 2, 0.01), pageBlockMat)
+  pageBlock.position.set(0.018, 0.082, 0)
+  g.add(pageBlock)
+
+  // Front linen cover with textured top face
+  const topCover = mesh(new RoundedBoxGeometry(0.96, 0.034, 1.24, 2, 0.012), coverMat)
+  topCover.position.set(0, 0.148, 0)
+  g.add(topCover)
+
+  // Curved cloth spine along left edge
+  const spine = mesh(new THREE.CylinderGeometry(0.082, 0.082, 1.235, 16, 1, false, Math.PI, Math.PI), spineMat)
+  spine.rotation.x = Math.PI / 2
+  spine.position.set(-0.468, 0.082, 0)
+  g.add(spine)
+
+  // Subtle terracotta fabric bookmark ribbon peeking out bottom edge
+  const ribbonMat = new THREE.MeshPhysicalMaterial({
+    color: '#cf7440',
+    roughness: 0.86,
+    metalness: 0,
+    clearcoat: 0,
+    side: THREE.DoubleSide,
+  })
+  const ribbon = mesh(new THREE.BoxGeometry(0.075, 0.008, 0.24), ribbonMat)
+  ribbon.position.set(0.16, 0.018, 0.68)
+  ribbon.rotation.y = 0.16
+  g.add(ribbon)
+
+  return shade(g)
+}
+
 export function buildSingleBurner(): { group: THREE.Group; dial: THREE.Object3D; ring: THREE.Mesh } {
   const g = new THREE.Group()
   const body = mesh(new RoundedBoxGeometry(3.6, 0.38, 3.05, 4, 0.16), ceramic('#ffffff', getClayWhite()))

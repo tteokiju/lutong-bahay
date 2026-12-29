@@ -305,8 +305,53 @@ class SoundEngine {
 
   paper() {
     if (!this.playSample('paper', { gain: 0.55, dur: 0.55, offsetMax: 4.0, pitchMin: 0.94, pitchMax: 1.06 })) {
-      this.fallbackPop(900, 0.08, 0.08)
+      this.fallbackPaperSwish(0.24, 0.14)
     }
+  }
+
+  /** Crisp, tactile book page-turn swish (respects mute/volume) */
+  pageFlip() {
+    if (this._muted) return
+    const played = this.playSample('paper', {
+      gain: 0.62,
+      dur: 0.44,
+      offsetMax: 2.2,
+      pitchMin: 1.04,
+      pitchMax: 1.18,
+    })
+    if (!played) {
+      this.fallbackPaperSwish(0.32, 0.18)
+    }
+  }
+
+  /** Filtered Web Audio white-noise paper swish fallback */
+  private fallbackPaperSwish(dur = 0.28, gain = 0.16) {
+    if (this._muted) return
+    const ctx = this.ensure()
+    if (!ctx || !this.sfxBus) return
+    const now = ctx.currentTime
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * dur))
+    const buf = ctx.createBuffer(1, frames, ctx.sampleRate)
+    const ch = buf.getChannelData(0)
+    for (let i = 0; i < frames; i++) {
+      const env = Math.sin((i / frames) * Math.PI)
+      ch[i] = (Math.random() * 2 - 1) * env
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(1400, now)
+    bp.frequency.exponentialRampToValueAtTime(2800, now + dur * 0.55)
+    bp.frequency.exponentialRampToValueAtTime(950, now + dur)
+    bp.Q.value = 1.1
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(gain, now + dur * 0.28)
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur)
+    src.connect(bp).connect(g).connect(this.sfxBus)
+    src.start(now)
+    src.stop(now + dur + 0.02)
   }
 
   rustle() {
