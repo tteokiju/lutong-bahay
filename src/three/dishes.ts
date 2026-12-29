@@ -14,11 +14,14 @@ import {
 import { ceramic, glassMat, glossy, gradientY, liquidMat, mesh, metal, shade, toy } from './materials'
 import { applyOrganicDisplacement } from './proceduralGeometry'
 import { createRealisticFoodMaterial } from './stylizedFoodMaterials'
+import { buildCappedLatheWedge, type BiteInteriorKind } from './solidBiteGeometry'
 import { createShadowCircleTexture, createSpeckleTexture, createTileBacksplashTexture } from './textures'
 
 export interface BuiltDish {
   group: THREE.Group
   biteParts: THREE.Object3D[]
+  containerObjects: THREE.Object3D[]
+  foodObjects: THREE.Object3D[]
   liquidMesh?: THREE.Mesh
   surfaceY: number
   /** Physical dish/plate/bowl bottom height where crumbs settle flush (zero floating!). */
@@ -64,14 +67,20 @@ export function buildFinishedDish(
 ): BuiltDish {
   const group = new THREE.Group()
   const biteParts: THREE.Object3D[] = []
+  const containerObjects: THREE.Object3D[] = []
   let liquidMesh: THREE.Mesh | undefined
   let surfaceY = 0.28
   let floorY = 0.12
   let maxRadius = 1.2
   const styleDef = PLATE_STYLES.find((p) => p.id === plateStyle)
+  const addContainer = <T extends THREE.Object3D>(obj: T): T => {
+    containerObjects.push(obj)
+    group.add(obj)
+    return obj
+  }
 
   if (dishId === 'adobo') {
-    group.add(buildStyledPlate(1.78, plateStyle))
+    addContainer(buildStyledPlate(1.78, plateStyle))
     const sauceCol = variantId === 'spicy' ? '#b87642' : variantId === 'pork' ? '#4a200e' : '#5e2c14'
     const sauce = mesh(new THREE.CylinderGeometry(1.18, 1.12, 0.06, 44), liquidMat(sauceCol, 0.96))
     sauce.position.y = 0.14
@@ -113,11 +122,11 @@ export function buildFinishedDish(
   } else if (dishId === 'sinigang') {
     // Cozy bowl on warm muted-orange tray (Ref Image 6!)
     const tray = buildServingTray(styleDef ? styleDef.rimHex : '#d89362')
-    group.add(tray)
+    addContainer(tray)
 
     const bowl = buildCeramicBowl(1.42, 0.98, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#8ba8ba')
     bowl.position.set(-0.14, 0.14, -0.08)
-    group.add(bowl)
+    addContainer(bowl)
 
     const broth = mesh(
       new THREE.CylinderGeometry(1.3, 1.04, 0.14, 48),
@@ -173,10 +182,10 @@ export function buildFinishedDish(
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'leche-flan') {
-    // Rebuilt Oval Llanera Leche Flan (ZERO protruding spikes/rods!):
+    // Rebuilt Oval Llanera Leche Flan (ZERO protruding spikes, SOLID watertight custard wedges!):
     // Smooth rounded-dome elliptical custard mold + micro-pore ivory custard + viscous dark-amber caramel syrup pool!
     const plate = buildStyledPlate(1.78, plateStyle || 'midnight-slate')
-    group.add(plate)
+    addContainer(plate)
 
     const isUbe = variantId === 'ube'
     const caramelMat = createFilipinoMaterial('caramelPool')
@@ -215,7 +224,7 @@ export function buildFinishedDish(
       new THREE.Vector2(0, 0.915),
     ]
     const topGlazePts = [
-      new THREE.Vector2(0.91, 0.72),
+      new THREE.Vector2(0.905, 0.72),
       new THREE.Vector2(0.815, 0.845),
       new THREE.Vector2(0.57, 0.9),
       new THREE.Vector2(0.24, 0.922),
@@ -223,14 +232,24 @@ export function buildFinishedDish(
     ]
 
     const custardMat = createFilipinoMaterial('custardPored', { vertexColors: true })
+    const custardInteriorMat = createFilipinoMaterial('custardInterior', { vertexColors: true })
     const wedgeCount = 5
     for (let i = 0; i < wedgeCount; i++) {
       const start = (i / wedgeCount) * Math.PI * 2
       const seg = (Math.PI * 2) / wedgeCount
       const wg = new THREE.Group()
+      wg.userData.biteInteriorKind = 'custard'
 
-      const bodyGeo = gradientY(
-        new THREE.LatheGeometry(moldPts, 20, start, seg),
+      // Watertight solid wedge with outward-normal concave custard cut caps (NO hollow shells!)
+      const { outerGeo, capGeo } = buildCappedLatheWedge(moldPts, start, seg, 20, {
+        concaveScoop: 0.022,
+        topRindDarken: true,
+        coreHex: isUbe ? '#d7bce8' : '#faf0c8',
+        rindHex: isUbe ? '#803814' : '#c97e2a',
+        radialCols: 4,
+      })
+      gradientY(
+        outerGeo,
         isUbe
           ? [
               [0, '#8d5fb3'],
@@ -246,13 +265,20 @@ export function buildFinishedDish(
               [1, '#82280a'],
             ],
       )
-      const body = mesh(bodyGeo, custardMat)
+      const body = mesh(outerGeo, custardMat)
       body.position.y = 0.13
       wg.add(body)
 
-      // Smooth dome-hugging glossy dark-amber caramelized top coat (zero spikes!)
-      const capGeo = new THREE.LatheGeometry(topGlazePts, 20, start, seg)
-      const cap = mesh(capGeo, caramelMat)
+      // Solid creamy pale-gold matte-satin custard interior cross-section walls (clearcoat = 0!)
+      const capWall = mesh(capGeo, custardInteriorMat)
+      capWall.position.y = 0.13
+      capWall.userData.isInteriorCap = true
+      capWall.name = `flan_custard_cap_${i}`
+      wg.add(capWall)
+
+      // Exterior-only dome-hugging glossy dark-amber caramelized top coat (never coats inside walls!)
+      const glazeWedge = new THREE.LatheGeometry(topGlazePts, 20, start, seg)
+      const cap = mesh(glazeWedge, caramelMat)
       cap.position.y = 0.132
       wg.add(cap)
 
@@ -267,7 +293,7 @@ export function buildFinishedDish(
     // Tall clear glass with slightly translucent icy crystalline shaved-ice volume (NOT solid white cone!)
     // + visible layered jewel-toned mix-ins + soft melty ice cream crown!
     const v = buildVessel('glass')
-    group.add(v.group)
+    addContainer(v.group)
 
     // Visible layered jewel-toned mix-ins at bottom of glass (red beans, nata, kaong, gulaman, saba)!
     const layerSpecs: Array<[string, number]> = [
@@ -299,10 +325,18 @@ export function buildFinishedDish(
     const domeGeo = new THREE.SphereGeometry(0.84, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.54)
     domeGeo.scale(1, 0.62, 1)
     applyOrganicDisplacement(domeGeo, { amplitude: 0.036, frequency: 14, octaves: 4, ridgeWeight: 0.55, seed: 48 })
+    const domeGroup = new THREE.Group()
     const dome = mesh(domeGeo, iceMat)
-    dome.position.y = 1.88
-    group.add(dome)
-    biteParts.push(dome)
+    domeGroup.add(dome)
+    // Solid bottom cap closing the shaved-ice dome so it's never a hollow shell from underneath
+    const domeCap = mesh(new THREE.CircleGeometry(0.84, 32), iceMat)
+    domeCap.rotation.x = Math.PI / 2
+    domeCap.position.y = -0.06
+    domeCap.userData.isInteriorCap = true
+    domeGroup.add(domeCap)
+    domeGroup.position.y = 1.88
+    group.add(domeGroup)
+    biteParts.push(domeGroup)
 
     // Classic hero Halo-Halo crown toppings (each eaten spoonful by spoonful!)
     const scoop = buildIngredient('ice-cream')
@@ -343,7 +377,7 @@ export function buildFinishedDish(
     const potColor = styleDef ? styleDef.baseHex : '#faf6ee'
     const potRim = styleDef ? styleDef.rimHex : '#8ba8ba'
     const pot = buildCeramicBowl(1.52, 1.02, potColor, potRim)
-    group.add(pot)
+    addContainer(pot)
     for (const s of [-1, 1]) {
       const ear = mesh(new THREE.TorusGeometry(0.2, 0.075, 10, 20, Math.PI), ceramic(potColor))
       ear.position.set(s * 1.5, 0.82, 0)
@@ -406,11 +440,11 @@ export function buildFinishedDish(
     maxRadius = 1.05
   } else if (dishId === 'kare-kare') {
     const tray = buildServingTray(styleDef ? styleDef.rimHex : '#d48d5d')
-    group.add(tray)
+    addContainer(tray)
 
     const bowl = buildCeramicBowl(1.4, 0.96, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#d48d5d')
     bowl.position.set(-0.18, 0.14, -0.06)
-    group.add(bowl)
+    addContainer(bowl)
 
     // Thick velvety golden-ochre peanut sauce with oily orange annatto marbling near the rim (matte-satin!)
     const stewGeo = new THREE.CylinderGeometry(1.28, 1.02, 0.18, 48, 2)
@@ -462,7 +496,7 @@ export function buildFinishedDish(
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'lumpia') {
-    group.add(buildStyledPlate(1.78, plateStyle))
+    addContainer(buildStyledPlate(1.78, plateStyle))
 
     // Neat stacked pyramid of 5 golden crispy Shanghai lumpia rolls!
     const rolls: Array<[number, number, number, number]> = [
@@ -492,7 +526,7 @@ export function buildFinishedDish(
   } else if (dishId === 'sisig') {
     // Sizzling Sisig on matte heat-darkened cast-iron platter: minced charred pork + raw glossy yolk in shallow nest!
     const v = buildVessel('sizzling')
-    group.add(v.group)
+    addContainer(v.group)
 
     const spots: Array<[number, number, number]> = [
       [-0.45, 0.3, -0.18],
@@ -543,7 +577,7 @@ export function buildFinishedDish(
     maxRadius = 1.1
   } else if (dishId === 'tinola') {
     const bowl = buildCeramicBowl(1.46, 0.98, styleDef ? styleDef.baseHex : '#faf8f4', styleDef ? styleDef.rimHex : '#6c9157')
-    group.add(bowl)
+    addContainer(bowl)
     const broth = mesh(new THREE.CylinderGeometry(1.34, 1.06, 0.16, 48), liquidMat('#dec984', 0.88))
     broth.position.y = 0.82
     group.add(broth)
@@ -582,7 +616,7 @@ export function buildFinishedDish(
     maxRadius = 1.02
   } else if (dishId === 'arroz-caldo') {
     const bowl = buildCeramicBowl(1.42, 0.96, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#d48d5d')
-    group.add(bowl)
+    addContainer(bowl)
     const porridge = mesh(new THREE.CylinderGeometry(1.3, 1.02, 0.2, 48), liquidMat('#e6c56c', 0.98))
     porridge.position.y = 0.82
     group.add(porridge)
@@ -621,7 +655,7 @@ export function buildFinishedDish(
     surfaceY = 0.95
     maxRadius = 1.0
   } else if (dishId === 'bicol-express') {
-    group.add(buildStyledPlate(1.78, plateStyle))
+    addContainer(buildStyledPlate(1.78, plateStyle))
     // Rich creamy pale-cream/amber coconut sauce with red chili oil pooling organically at the rim!
     const sauceGeo = new THREE.CylinderGeometry(1.24, 1.16, 0.08, 48, 2)
     applyOrganicDisplacement(sauceGeo, { amplitude: 0.008, frequency: 6, octaves: 2, seed: 44 })
@@ -652,7 +686,7 @@ export function buildFinishedDish(
     maxRadius = 1.24
   } else if (dishId === 'caldereta') {
     const bowl = buildCeramicBowl(1.44, 0.94, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#c44b2d')
-    group.add(bowl)
+    addContainer(bowl)
     // Deep brick-red thick tomato-liver stew with uneven chunky roughness & subtle oil droplets!
     const stewGeo = new THREE.CylinderGeometry(1.32, 1.04, 0.18, 48, 3)
     applyOrganicDisplacement(stewGeo, { amplitude: 0.016, frequency: 8, octaves: 3, ridgeWeight: 0.25, seed: 59 })
@@ -694,7 +728,7 @@ export function buildFinishedDish(
     surfaceY = 0.94
     maxRadius = 1.02
   } else if (dishId === 'tapsilog') {
-    group.add(buildStyledPlate(1.82, plateStyle))
+    addContainer(buildStyledPlate(1.82, plateStyle))
 
     const rice = buildIngredient('garlic-rice')
     rice.scale.setScalar(1.3)
@@ -724,7 +758,7 @@ export function buildFinishedDish(
     surfaceY = 0.24
     maxRadius = 1.3
   } else if (dishId === 'tortang-talong') {
-    group.add(buildStyledPlate(1.8, plateStyle))
+    addContainer(buildStyledPlate(1.8, plateStyle))
     const rice = buildIngredient('rice')
     rice.scale.setScalar(1.22)
     rice.position.set(-0.66, 0.13, -0.24)
@@ -753,7 +787,7 @@ export function buildFinishedDish(
     surfaceY = 0.26
     maxRadius = 1.26
   } else if (dishId === 'pancit-canton') {
-    group.add(buildStyledPlate(1.82, plateStyle))
+    addContainer(buildStyledPlate(1.82, plateStyle))
     for (const [x, z, rot] of [[0, 0, 0], [-0.36, 0.18, 1.2], [0.36, -0.16, 2.4]] as const) {
       const n = buildIngredient('canton-noodles')
       n.scale.setScalar(1.38)
@@ -782,7 +816,7 @@ export function buildFinishedDish(
   } else if (dishId === 'palabok') {
     // Rebuilt Palabok (ZERO flat orange hockey puck!):
     // Tangled mounded nest of thin glossy yellow-orange bihon noodles + meandering annatto sauce ribbons + grounded toppings!
-    group.add(buildStyledPlate(1.82, plateStyle))
+    addContainer(buildStyledPlate(1.82, plateStyle))
 
     // Layered tangled mound of thin bihon noodles with real height variation & rim overhangs
     const nestBase = buildIngredient('palabok-noodles')
@@ -879,7 +913,7 @@ export function buildFinishedDish(
     surfaceY = 0.48
     maxRadius = 1.26
   } else if (dishId === 'turon') {
-    group.add(buildStyledPlate(1.78, plateStyle))
+    addContainer(buildStyledPlate(1.78, plateStyle))
     const rolls: Array<[number, number, number, number]> = [
       [-0.1, 0.14, -0.34, 0.2],
       [-0.08, 0.14, 0.04, 0.16],
@@ -911,7 +945,8 @@ export function buildFinishedDish(
       new THREE.Vector2(0, 0.16),
     ]
     const clearBowl = new THREE.Mesh(new THREE.LatheGeometry(glassPts, 48), glassMat('#eef8f1', 0.36))
-    group.add(clearBowl)
+    clearBowl.name = 'buko_pandan_glass_bowl'
+    addContainer(clearBowl)
     const cream = mesh(
       new THREE.CylinderGeometry(1.22, 0.92, 0.56, 48),
       createFilipinoMaterial('sauceBukoPandan'),
@@ -963,8 +998,38 @@ export function buildFinishedDish(
     }
   }
 
+  // Tag biteParts with appropriate layered interior cross-section kinds
+  const defaultInteriorByDish: Partial<Record<DishId, BiteInteriorKind>> = {
+    'leche-flan': 'custard',
+    lumpia: 'lumpia',
+    turon: 'turon',
+    'tortang-talong': 'omelet',
+    adobo: 'meat',
+    bulalo: 'meat',
+    'kare-kare': 'meat',
+    caldereta: 'meat',
+    tapsilog: 'meat',
+    'bicol-express': 'meat',
+    sinigang: 'meat',
+    tinola: 'meat',
+    sisig: 'meat',
+    'arroz-caldo': 'crumb',
+    'pancit-canton': 'crumb',
+    palabok: 'crumb',
+  }
+  const fallbackKind = defaultInteriorByDish[dishId]
+  for (const bp of biteParts) {
+    if (!bp.userData.biteInteriorKind && fallbackKind) {
+      bp.userData.biteInteriorKind = fallbackKind
+    }
+  }
+
+  // Classify every direct child of `group` as either container (plate/bowl/tray) or food support
+  const containerSet = new Set<THREE.Object3D>(containerObjects)
+  const foodObjects = group.children.filter((ch) => !containerSet.has(ch))
+
   group.scale.setScalar(scale)
-  return { group: shade(group), biteParts, liquidMesh, surfaceY, floorY, maxRadius }
+  return { group: shade(group), biteParts, containerObjects, foodObjects, liquidMesh, surfaceY, floorY, maxRadius }
 }
 
 export interface KitchenHubRefs {

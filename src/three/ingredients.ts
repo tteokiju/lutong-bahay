@@ -30,6 +30,7 @@ import { buildHybridFoodMesh } from './foodAssetLoader'
 import { buildSloshingDrink } from './liquidSlosh'
 import { castIron, ceramic, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels } from './proceduralGeometry'
+import { buildCappedLatheWedge, buildLayeredCrossSectionCap } from './solidBiteGeometry'
 import { createRealisticFoodMaterial, createStylizedFoodMaterial } from './stylizedFoodMaterials'
 import {
   createBlueSpecklePlateTexture,
@@ -575,10 +576,13 @@ export function buildIngredient(id: IngredientId): THREE.Group {
             seed: isRaw ? 14 : 52,
           })
           if (!isRaw) {
-            const end = mesh(new THREE.CircleGeometry(0.115, 16), createRealisticFoodMaterial('meatSavory', { color: '#8c512c' }))
-            end.rotation.y = Math.PI / 2
-            end.position.set(0.54, 0.16, 0)
-            lg.add(end)
+            // Solid layered cross-section caps at BOTH ends (crispy wrapper + savory minced pork filling!)
+            for (const side of [-1, 1] as const) {
+              const endCap = buildLayeredCrossSectionCap('lumpia', 0.118, 0.118)
+              endCap.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2
+              endCap.position.set(side * 0.54, 0.16, 0)
+              lg.add(endCap)
+            }
           }
           return lg
         }),
@@ -649,14 +653,31 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'flan-slice': {
-      const bodyGeo = gradientY(new THREE.CylinderGeometry(0.26, 0.3, 0.2, 16, 1, false, 0, Math.PI * 0.7), [
+      // Watertight solid flan slice wedge with creamy pale-gold custard interior caps!
+      const sliceProfile = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(0.3, 0),
+        new THREE.Vector2(0.28, 0.14),
+        new THREE.Vector2(0.24, 0.2),
+        new THREE.Vector2(0, 0.205),
+      ]
+      const { outerGeo, capGeo } = buildCappedLatheWedge(sliceProfile, 0, Math.PI * 0.7, 16, {
+        concaveScoop: 0.008,
+        topRindDarken: true,
+        coreHex: '#faf0c8',
+        rindHex: '#c97e2a',
+        radialCols: 3,
+      })
+      gradientY(outerGeo, [
         [0, '#f7e5b4'],
         [0.65, '#f0b84a'],
         [1, '#a03812'],
       ])
-      const body = mesh(bodyGeo, glossy('#ffffff', 0.16, { vertexColors: true }))
-      body.position.y = 0.1
+      const body = mesh(outerGeo, createFilipinoMaterial('custardPored', { vertexColors: true }))
       g.add(body)
+      const cap = mesh(capGeo, createFilipinoMaterial('custardInterior', { vertexColors: true }))
+      cap.userData.isInteriorCap = true
+      g.add(cap)
       break
     }
 

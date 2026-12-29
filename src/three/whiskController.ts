@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { sfx } from '../audio/soundEngine'
+import type { BowlMixtureState } from './bowlMixtureState'
 import { groundObjectToY } from './grounding'
 import { buildWhisk, buildWoodenSpoon } from './ingredients'
 
@@ -15,9 +16,12 @@ export interface WhiskControllerOptions {
   bowlInnerRadius: number
   bowlOuterRadius: number
   bowlBottomY: number
+  bowlTopY?: number
   liquidSurfaceY: number
   isWhisk: boolean
   palette: WhiskMixPalette
+  /** Optional persistent cumulative bowl mixture buffer (eliminates pop-in swirl!). */
+  bowlMixture?: BowlMixtureState
   onProgress?: (circlesDone: number, requiredCircles: number) => void
   onComplete?: () => void
   onTrauma?: (amount: number) => void
@@ -28,14 +32,12 @@ export interface WhiskControllerOptions {
  * - Tool rests completely flat beside the right side of the mixing bowl until clicked.
  * - Click-to-grab gate (never follows the cursor before explicit click!). Supports
  *   both click-then-move and click-drag stirring effortlessly.
- * - When grabbed, the wire balloon whisk tilts at a natural wrist angle with its wires
- *   physically submerged below `liquidSurfaceY` and above `bowlBottomY`, strictly clamped
- *   inside `bowlInnerRadius - whiskHeadRadius - wallPadding` so wires never pierce walls.
- * - Randomized 3–5 full circular rotations (`3 + Math.random() * 2`) tracked by cumulative
- *   angular sweep (`Δθ`), ignoring back-and-forth noise.
- * - Drives a deformable swirling liquid surface with wake cresting behind the whisk and
- *   continuously blends a dynamic 256×256 CanvasTexture from unmixed yolk/milk streaks
- *   into a velvety uniform custard/sauce!
+ * - When `bowlMixture` is passed, attaches and advects the EXACT cumulative live
+ *   offscreen buffer accumulated from prior egg-cracking & milk-pouring steps —
+ *   physically breaking intact 3D yolk domes and swirling real milk pools together
+ *   with ZERO pop-in spiral texture!
+ * - Randomized 3–5 full circular rotations (`3 + Math.random() * 2`), velocity-scaled
+ *   whisking Foley audio, and subtle rim clinks when grazing the inner bowl wall.
  */
 export class WhiskController {
   public readonly group = new THREE.Group()
@@ -48,7 +50,6 @@ export class WhiskController {
   private hovered = false
   private finished = false
 
-  // Randomized 3 to 5 full rotations!
   private readonly requiredCirclesFloat: number
   private readonly requiredCirclesInt: number
   private angleAccum = 0
@@ -56,9 +57,10 @@ export class WhiskController {
   private hasLastAngle = false
   private lastReported = 0
 
-  // Kinematics & swirl wave simulation
   private toolX = 0
   private toolZ = 0
+  private prevToolX = 0
+  private prevToolZ = 0
   private velX = 0
   private velZ = 0
   private swirlEnergy = 0
@@ -71,63 +73,85 @@ export class WhiskController {
   private readonly maxOrbitR: number
   private readonly submergedY: number
 
-  // Deformable liquid volume + unmixed-to-mixed dynamic CanvasTexture
   private liquidMesh: THREE.Mesh
   private basePos: Float32Array
   private liquidBottomY: number
   private liquidTopY: number
-  private mixCanvas: HTMLCanvasElement
-  private mixCtx: CanvasRenderingContext2D
-  private mixTex: THREE.CanvasTexture
-  private lastMixPainted = -1
+  private bowlMixture?: BowlMixtureState
+
+  // Fallback canvas used only when no persistent BowlMixtureState is attached
+  private fallbackTex?: THREE.CanvasTexture
+  private fallbackCanvas?: HTMLCanvasElement
+  private fallbackCtx?: CanvasRenderingContext2D
 
   constructor(opts: WhiskControllerOptions) {
     this.opts = opts
+    this.bowlMixture = opts.bowlMixture
     this.requiredCirclesFloat = 3 + Math.random() * 2
     this.requiredCirclesInt = Math.ceil(this.requiredCirclesFloat)
 
-    // Whisk head radius ≈ 0.22; wall padding ≈ 0.14 so wires never clip ceramic bowl wall!
     this.maxOrbitR = Math.max(0.22, opts.bowlInnerRadius - 0.22 - 0.14)
-    // Wire balloon bottom in buildWhisk() is ~ -0.04; keep cleanly above bowlBottomY & below surface
-    this.submergedY = Math.max(opts.bowlBottomY + 0.08, opts.liquidSurfaceY - 0.24)
 
-    // 1. Dynamic 256×256 unmixed-streaks → uniform velvety CanvasTexture
-    this.mixCanvas = document.createElement('canvas')
-    this.mixCanvas.width = 256
-    this.mixCanvas.height = 256
-    this.mixCtx = this.mixCanvas.getContext('2d')!
-    this.mixTex = new THREE.CanvasTexture(this.mixCanvas)
-    this.mixTex.colorSpace = THREE.SRGBColorSpace
-    this.paintMixTexture(0, 0)
+    if (this.bowlMixture) {
+      // Seed organic pools ONLY if the player skipped/jumped directly into mixing with an empty bowl
+      this.bowlMixture.targetMixedColor = opts.palette.mixedUniform
+      this.bowlMixture.seedOrganicPoolsIfEmpty(
+        opts.palette.unmixedBase,
+        opts.palette.streakA,
+        opts.palette.streakB,
+      )
+      const attached = this.bowlMixture.attachToBowl(
+        this.group,
+        opts.bowlCenter,
+        opts.bowlInnerRadius,
+        opts.bowlBottomY,
+        opts.bowlTopY ?? Math.max(opts.liquidSurfaceY + 0.16, opts.bowlBottomY + 0.72),
+      )
+      this.liquidMesh = attached.liquidMesh
+      this.basePos = attached.basePos
+      this.liquidBottomY = attached.liquidBottomY
+      this.liquidTopY = attached.liquidTopY
+      this.submergedY = Math.max(opts.bowlBottomY + 0.08, attached.surfaceY - 0.24)
+    } else {
+      this.submergedY = Math.max(opts.bowlBottomY + 0.08, opts.liquidSurfaceY - 0.24)
+      const fc = document.createElement('canvas')
+      fc.width = 256
+      fc.height = 256
+      const fctx = fc.getContext('2d')!
+      fctx.fillStyle = opts.palette.unmixedBase
+      fctx.fillRect(0, 0, 256, 256)
+      this.fallbackCanvas = fc
+      this.fallbackCtx = fctx
+      this.fallbackTex = new THREE.CanvasTexture(fc)
+      this.fallbackTex.colorSpace = THREE.SRGBColorSpace
 
-    // 2. Subdivided deformable liquid volume replacing static stage vesselLiquid (zero z-fighting!)
-    const liqH = Math.max(0.14, opts.liquidSurfaceY - opts.bowlBottomY)
-    this.liquidBottomY = 0
-    this.liquidTopY = liqH
-    const liqGeo = new THREE.CylinderGeometry(
-      opts.bowlInnerRadius * 0.96,
-      opts.bowlInnerRadius * 0.84,
-      liqH,
-      36,
-      8,
-    )
-    liqGeo.translate(0, liqH * 0.5, 0)
-    this.basePos = new Float32Array((liqGeo.attributes.position as THREE.BufferAttribute).array)
+      const liqH = Math.max(0.14, opts.liquidSurfaceY - opts.bowlBottomY)
+      this.liquidBottomY = 0
+      this.liquidTopY = liqH
+      const liqGeo = new THREE.CylinderGeometry(
+        opts.bowlInnerRadius * 0.96,
+        opts.bowlInnerRadius * 0.84,
+        liqH,
+        36,
+        8,
+      )
+      liqGeo.translate(0, liqH * 0.5, 0)
+      this.basePos = new Float32Array((liqGeo.attributes.position as THREE.BufferAttribute).array)
+      const liqMat = new THREE.MeshPhysicalMaterial({
+        map: this.fallbackTex,
+        roughness: opts.isWhisk ? 0.26 : 0.34,
+        metalness: 0,
+        clearcoat: opts.isWhisk ? 0.42 : 0.28,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 0.48,
+      })
+      this.liquidMesh = new THREE.Mesh(liqGeo, liqMat)
+      this.liquidMesh.position.set(opts.bowlCenter.x, opts.bowlBottomY, opts.bowlCenter.z)
+      this.liquidMesh.receiveShadow = true
+      this.group.add(this.liquidMesh)
+    }
 
-    const liqMat = new THREE.MeshPhysicalMaterial({
-      map: this.mixTex,
-      roughness: opts.isWhisk ? 0.26 : 0.34,
-      metalness: 0,
-      clearcoat: opts.isWhisk ? 0.42 : 0.28,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 0.48,
-    })
-    this.liquidMesh = new THREE.Mesh(liqGeo, liqMat)
-    this.liquidMesh.position.set(opts.bowlCenter.x, opts.bowlBottomY, opts.bowlCenter.z)
-    this.liquidMesh.receiveShadow = true
-    this.group.add(this.liquidMesh)
-
-    // 3. Whisk / wooden spoon parked flat beside the right side of the mixing bowl
+    // Whisk / wooden spoon parked flat beside the right side of the mixing bowl
     this.tool = opts.isWhisk ? buildWhisk() : buildWoodenSpoon(false)
     this.restPos.set(
       opts.bowlCenter.x + opts.bowlOuterRadius + 0.88,
@@ -142,6 +166,8 @@ export class WhiskController {
 
     this.toolX = opts.bowlCenter.x + 0.24
     this.toolZ = opts.bowlCenter.z
+    this.prevToolX = this.toolX
+    this.prevToolZ = this.toolZ
   }
 
   public getProgress(): { done: number; target: number } {
@@ -190,13 +216,13 @@ export class WhiskController {
       hitWall = true
     }
 
-    const prevX = this.toolX
-    const prevZ = this.toolZ
+    this.prevToolX = this.toolX
+    this.prevToolZ = this.toolZ
     this.toolX = THREE.MathUtils.lerp(this.toolX, tx, 0.56)
     this.toolZ = THREE.MathUtils.lerp(this.toolZ, tz, 0.56)
 
-    const mvX = this.toolX - prevX
-    const mvZ = this.toolZ - prevZ
+    const mvX = this.toolX - this.prevToolX
+    const mvZ = this.toolZ - this.prevToolZ
     const speed = Math.hypot(mvX, mvZ)
     this.velX = mvX * 52
     this.velZ = mvZ * 52
@@ -237,7 +263,6 @@ export class WhiskController {
       this.hasLastAngle = true
     }
 
-    // Velocity-scaled wet whisking Foley swish
     if (speed > 0.022 && this.whiskSfxTimer <= 0) {
       this.whiskSfxTimer = 0.095
       sfx.whiskSwish(Math.min(1, speed * 9.5))
@@ -245,7 +270,6 @@ export class WhiskController {
   }
 
   public releasePointer() {
-    // Allow click-then-move stirring cleanly; reset angle jump anchor on pointer up
     this.hasLastAngle = false
   }
 
@@ -253,7 +277,7 @@ export class WhiskController {
     if (this.finished) return
     this.angleAccum = this.requiredCirclesFloat * Math.PI * 2
     this.lastReported = this.requiredCirclesInt
-    this.paintMixTexture(1, this.wavePhase)
+    this.bowlMixture?.finalizeUniform()
     this.opts.onProgress?.(this.requiredCirclesInt, this.requiredCirclesInt)
     this.finish()
   }
@@ -263,81 +287,8 @@ export class WhiskController {
     this.finished = true
     this.grabbed = false
     this.hovered = false
-    this.paintMixTexture(1, this.wavePhase)
+    this.bowlMixture?.finalizeUniform()
     this.opts.onComplete?.()
-  }
-
-  private paintMixTexture(mixFrac: number, swirlAngle: number) {
-    const ctx = this.mixCtx
-    const S = 256
-    const cx = S * 0.5
-    const cy = S * 0.5
-    const p = Math.max(0, Math.min(1, mixFrac))
-
-    const baseCol = new THREE.Color(this.opts.palette.unmixedBase).lerp(
-      new THREE.Color(this.opts.palette.mixedUniform),
-      p,
-    )
-    ctx.fillStyle = `#${baseCol.getHexString()}`
-    ctx.fillRect(0, 0, S, S)
-
-    // Unmixed ribbons (egg yolk + milk swirls + subtle foam flecks) fade smoothly into uniform custard!
-    const streakAlpha = Math.pow(1 - p, 1.35)
-    if (streakAlpha > 0.02) {
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.rotate(swirlAngle * 0.45)
-
-      ctx.lineCap = 'round'
-      // Rich yolk / amber ribbons
-      ctx.strokeStyle = this.opts.palette.streakA
-      ctx.globalAlpha = streakAlpha * 0.82
-      for (let i = 0; i < 6; i++) {
-        ctx.lineWidth = 10 + (i % 3) * 6
-        ctx.beginPath()
-        for (let t = 0; t <= 22; t++) {
-          const u = t / 22
-          const ang = (i / 6) * Math.PI * 2 + u * 2.4 + p * 3.8
-          const rad = 14 + u * 94
-          const px = Math.cos(ang) * rad
-          const py = Math.sin(ang) * rad
-          if (t === 0) ctx.moveTo(px, py)
-          else ctx.lineTo(px, py)
-        }
-        ctx.stroke()
-      }
-
-      // Creamy pale milk swirls
-      ctx.strokeStyle = this.opts.palette.streakB
-      ctx.globalAlpha = streakAlpha * 0.72
-      for (let i = 0; i < 5; i++) {
-        ctx.lineWidth = 8 + (i % 2) * 5
-        ctx.beginPath()
-        for (let t = 0; t <= 18; t++) {
-          const u = t / 18
-          const ang = (i / 5) * Math.PI * 2 + 0.55 + u * 2.1 + p * 4.4
-          const rad = 20 + u * 86
-          const px = Math.cos(ang) * rad
-          const py = Math.sin(ang) * rad
-          if (t === 0) ctx.moveTo(px, py)
-          else ctx.lineTo(px, py)
-        }
-        ctx.stroke()
-      }
-      ctx.restore()
-    }
-
-    // Subtle velvety micro-bubbles near the rim (feel alive even after mixing!)
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + swirlAngle * 0.2
-      const r = 74 + ((i * 19) % 34)
-      ctx.beginPath()
-      ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 + (i % 3), 0, Math.PI * 2)
-      ctx.fill()
-    }
-
-    this.mixTex.needsUpdate = true
   }
 
   public update(dt: number) {
@@ -347,7 +298,6 @@ export class WhiskController {
     this.wavePhase += safeDt * (2.6 + this.swirlEnergy * 6.5) * this.swirlDir
     this.swirlEnergy = Math.max(0, this.swirlEnergy - safeDt * 0.72)
 
-    // Smooth whisk pose (submerged inside liquid when grabbed, resting flat beside bowl otherwise)
     if (this.grabbed && !this.finished) {
       this.tool.position.x = THREE.MathUtils.lerp(this.tool.position.x, this.toolX, 0.45)
       this.tool.position.y = THREE.MathUtils.lerp(this.tool.position.y, this.submergedY, 0.35)
@@ -357,6 +307,29 @@ export class WhiskController {
       this.tool.rotation.z = THREE.MathUtils.lerp(this.tool.rotation.z, this.tiltZ, 0.25)
       this.tiltX = THREE.MathUtils.lerp(this.tiltX, 0.14, safeDt * 5)
       this.tiltZ = THREE.MathUtils.lerp(this.tiltZ, -0.16, safeDt * 5)
+
+      const mixFrac = Math.min(1, this.angleAccum / (this.requiredCirclesFloat * Math.PI * 2))
+      const speedMag = Math.hypot(this.velX, this.velZ) * safeDt
+      if (this.bowlMixture && speedMag > 0.003) {
+        this.bowlMixture.advectWithWhisk(
+          this.tool.position.x - this.opts.bowlCenter.x,
+          this.tool.position.z - this.opts.bowlCenter.z,
+          this.prevToolX - this.opts.bowlCenter.x,
+          this.prevToolZ - this.opts.bowlCenter.z,
+          this.swirlDir,
+          speedMag,
+          mixFrac,
+          safeDt,
+        )
+      } else if (this.fallbackCtx && this.fallbackTex && this.fallbackCanvas) {
+        const c = new THREE.Color(this.opts.palette.unmixedBase).lerp(
+          new THREE.Color(this.opts.palette.mixedUniform),
+          mixFrac,
+        )
+        this.fallbackCtx.fillStyle = `#${c.getHexString()}`
+        this.fallbackCtx.fillRect(0, 0, 256, 256)
+        this.fallbackTex.needsUpdate = true
+      }
     } else {
       const targetY = this.restPos.y + (this.hovered ? 0.08 : 0)
       this.tool.position.x = THREE.MathUtils.lerp(this.tool.position.x, this.restPos.x, safeDt * 8)
@@ -365,13 +338,6 @@ export class WhiskController {
       this.tool.rotation.x = THREE.MathUtils.lerp(this.tool.rotation.x, this.restRot.x, safeDt * 8)
       this.tool.rotation.y = THREE.MathUtils.lerp(this.tool.rotation.y, this.restRot.y, safeDt * 8)
       this.tool.rotation.z = THREE.MathUtils.lerp(this.tool.rotation.z, this.restRot.z, safeDt * 8)
-    }
-
-    // Repaint dynamic CanvasTexture smoothly as the batter swirls from streaky → velvety uniform
-    const mixFrac = Math.min(1, this.angleAccum / (this.requiredCirclesFloat * Math.PI * 2))
-    if (this.swirlEnergy > 0.05 || Math.abs(mixFrac - this.lastMixPainted) > 0.012 || this.lastMixPainted < 0) {
-      this.lastMixPainted = mixFrac
-      this.paintMixTexture(mixFrac, this.wavePhase)
     }
 
     // Deform liquid surface with swirl waves + localized cresting wake behind the whisk wires!
@@ -392,8 +358,8 @@ export class WhiskController {
         const radial = Math.hypot(bx, bz)
         const ang = Math.atan2(bz, bx)
         const swirl =
-          Math.sin(ang * 2 - this.wavePhase * 1.45 + radial * 4.5) * (0.008 + this.swirlEnergy * 0.042)
-        const ripple = Math.sin(radial * 12 - this.wavePhase * 2.1) * (0.005 + this.swirlEnergy * 0.022)
+          Math.sin(ang * 2 - this.wavePhase * 1.45 + radial * 4.5) * (0.006 + this.swirlEnergy * 0.042)
+        const ripple = Math.sin(radial * 12 - this.wavePhase * 2.1) * (0.004 + this.swirlEnergy * 0.022)
         let wake = 0
         if (this.grabbed && !this.finished) {
           const dW = Math.hypot(bx - wxLocal, bz - wzLocal)
@@ -409,11 +375,14 @@ export class WhiskController {
   }
 
   public dispose() {
-    this.mixTex.dispose()
+    this.bowlMixture?.detachMount()
+    this.fallbackTex?.dispose()
     this.group.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const m = obj as THREE.Mesh
-        m.geometry?.dispose()
+        if (m !== this.liquidMesh || !this.bowlMixture) {
+          m.geometry?.dispose()
+        }
         if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose())
         else m.material?.dispose()
       }

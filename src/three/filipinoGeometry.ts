@@ -51,6 +51,12 @@ export function createTexturedRiceMound(opts: {
   core.castShadow = true
   core.receiveShadow = true
   g.add(core)
+  // Solid bottom cap closing the rice mound so it is watertight from every angle
+  const coreCap = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.94, 24), coreMat)
+  coreCap.rotation.x = Math.PI / 2
+  coreCap.position.y = 0.002
+  coreCap.userData.isInteriorCap = true
+  g.add(coreCap)
 
   // 2. InstancedMesh of hundreds of individual tapered rice grains packed tightly across the dome!
   const grainMat = createFilipinoMaterial(garlic ? 'garlicRiceGrain' : 'riceGrain')

@@ -68,6 +68,11 @@ export type FilipinoFoodKey =
   | 'langkaStrand'
   | 'enameledAppliance'
   | 'brushedMetal'
+  | 'custardInterior'
+  | 'crumbInterior'
+  | 'lumpiaFillingInterior'
+  | 'meatFibrousInterior'
+  | 'eggplantInterior'
 
 export interface FilipinoFoodPresetSpec {
   label: string
@@ -983,6 +988,71 @@ export const FILIPINO_FOOD_PRESETS: Record<FilipinoFoodKey, FilipinoFoodPresetSp
     metalness: 0.78,
     displacement: { amplitude: 0.004, frequency: 14, ridgeWeight: 0.15, octaves: 2 },
     subsurface: { sheen: 0, sheenColor: '#ffffff', sheenRoughness: 0.5 },
+    pattern: 'fibrousStriated',
+  },
+  custardInterior: {
+    label: 'Leche Flan Custard Interior',
+    baseColor: '#f7e29c',
+    accentColor: '#fbf0c6',
+    creviceColor: '#d99e44',
+    roughness: [0.6, 0.78],
+    clearcoat: 0,
+    clearcoatRoughness: 0.5,
+    normalStrength: 0.75,
+    displacement: { amplitude: 0.004, frequency: 12, ridgeWeight: 0, octaves: 2 },
+    subsurface: { sheen: 0.16, sheenColor: '#fff5d4', sheenRoughness: 0.65 },
+    pattern: 'microPores',
+  },
+  crumbInterior: {
+    label: 'Fried/Baked Crumb Interior',
+    baseColor: '#edd7a6',
+    accentColor: '#f7e8c4',
+    creviceColor: '#c79f62',
+    roughness: [0.76, 0.9],
+    clearcoat: 0,
+    clearcoatRoughness: 0.6,
+    normalStrength: 1.05,
+    displacement: { amplitude: 0.008, frequency: 14, ridgeWeight: 0.2, octaves: 3 },
+    subsurface: { sheen: 0.08, sheenColor: '#fff3d6', sheenRoughness: 0.82 },
+    pattern: 'chalkyCrumb',
+  },
+  lumpiaFillingInterior: {
+    label: 'Savory Lumpia Filling',
+    baseColor: '#9c623d',
+    accentColor: '#cf8e4e',
+    creviceColor: '#663a21',
+    roughness: [0.66, 0.84],
+    clearcoat: 0,
+    clearcoatRoughness: 0.55,
+    normalStrength: 1.15,
+    displacement: { amplitude: 0.012, frequency: 14, ridgeWeight: 0.35, octaves: 3 },
+    subsurface: { sheen: 0.06, sheenColor: '#e8b682', sheenRoughness: 0.76 },
+    pattern: 'thickStew',
+  },
+  meatFibrousInterior: {
+    label: 'Striated Meat Interior',
+    baseColor: '#b56c4e',
+    accentColor: '#e5ccb8',
+    creviceColor: '#753c26',
+    roughness: [0.58, 0.78],
+    clearcoat: 0,
+    clearcoatRoughness: 0.5,
+    normalStrength: 1.1,
+    displacement: { amplitude: 0.01, frequency: 12, ridgeWeight: 0.3, octaves: 3 },
+    subsurface: { sheen: 0.1, sheenColor: '#f2c8b6', sheenRoughness: 0.68 },
+    pattern: 'fibrousStriated',
+  },
+  eggplantInterior: {
+    label: 'Roasted Eggplant Interior',
+    baseColor: '#c9be9e',
+    accentColor: '#dfd6bc',
+    creviceColor: '#8d8163',
+    roughness: [0.74, 0.88],
+    clearcoat: 0,
+    clearcoatRoughness: 0.6,
+    normalStrength: 0.95,
+    displacement: { amplitude: 0.01, frequency: 11, ridgeWeight: 0.2, octaves: 3 },
+    subsurface: { sheen: 0.08, sheenColor: '#efe9d4', sheenRoughness: 0.78 },
     pattern: 'fibrousStriated',
   },
 }

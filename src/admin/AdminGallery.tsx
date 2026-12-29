@@ -2,13 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { Search, X, RotateCcw, Grid3X3, Sun, Layers, Box } from 'lucide-react'
+import { Search, X, RotateCcw, Grid3X3, Sun, Layers, Box, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { DISHES } from '../data/recipes'
+import { buildFinishedDish, type BuiltDish } from '../three/dishes'
 import {
   getGalleryCatalog,
   type GalleryModelItem,
 } from '../three/galleryCatalog'
+import {
+  applyDishBiteStage,
+  auditDishWatertightness,
+  type WatertightAuditReport,
+} from '../three/solidBiteGeometry'
 import { setGraphicsQuality, type GraphicsQuality } from '../three/stylizedFoodMaterials'
 import { LiquidSloshController } from '../three/liquidSlosh'
+import type { DishId } from '../types'
 
 type AdminGalleryTab = 'all' | 'dishes' | 'ingredients' | 'drinks' | 'decor' | 'cookware' | 'materials'
 type LightPreset = 'studio' | 'warm' | 'flat'
@@ -137,6 +145,12 @@ const InspectorModal: React.FC<InspectorModalProps> = ({ item, quality, onClose 
   const [lightPreset, setLightPreset] = useState<LightPreset>('studio')
   const [roughnessScale, setRoughnessScale] = useState(1)
   const [stats, setStats] = useState<MeshStats | null>(null)
+  const isDish = item.category === 'dishes' && item.id.startsWith('dish-')
+  const dishId = isDish ? (item.id.replace(/^dish-/, '') as DishId) : null
+  const totalBites = dishId && DISHES[dishId] ? Math.max(2, DISHES[dishId].totalBites) : 5
+  const [biteStage, setBiteStage] = useState(0)
+  const [audit, setAudit] = useState<WatertightAuditReport | null>(null)
+  const builtDishRef = useRef<BuiltDish | null>(null)
   const refs = useRef<{
     root: THREE.Group | null
     key: THREE.DirectionalLight | null
@@ -199,7 +213,18 @@ const InspectorModal: React.FC<InspectorModalProps> = ({ item, quality, onClose 
     grid.position.y = -0.535
     scene.add(grid)
 
-    const built = item.build()
+    let built: THREE.Object3D
+    if (dishId && DISHES[dishId]) {
+      const bd = buildFinishedDish(dishId, 'classic', 1.0)
+      builtDishRef.current = bd
+      built = bd.group
+      setAudit(auditDishWatertightness(built))
+      setBiteStage(0)
+    } else {
+      builtDishRef.current = null
+      built = item.build()
+      setAudit(auditDishWatertightness(built))
+    }
     const origRough = new Map<string, number>()
     built.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -254,12 +279,19 @@ const InspectorModal: React.FC<InspectorModalProps> = ({ item, quality, onClose 
     return () => {
       window.removeEventListener('resize', onResize)
       cancelAnimationFrame(raf)
+      builtDishRef.current = null
       controls.dispose()
       envTex.dispose()
       renderer.dispose()
       host.removeChild(renderer.domElement)
     }
-  }, [item, quality])
+  }, [item, quality, dishId])
+
+  useEffect(() => {
+    const bd = builtDishRef.current
+    if (!bd) return
+    applyDishBiteStage(bd, biteStage, totalBites)
+  }, [biteStage, totalBites])
 
   useEffect(() => {
     const root = refs.current.root
@@ -372,12 +404,60 @@ const InspectorModal: React.FC<InspectorModalProps> = ({ item, quality, onClose 
           </label>
         </div>
 
+        {isDish && (
+          <div className="adm-bite-qa">
+            <span className="adm-bite-label">Bite Stage QA</span>
+            <div className="adm-bite-controls">
+              <button
+                type="button"
+                className="adm-chip-btn"
+                disabled={biteStage <= 0}
+                onClick={() => setBiteStage((b) => Math.max(0, b - 1))}
+              >
+                −
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={totalBites}
+                step={1}
+                value={biteStage}
+                onChange={(e) => setBiteStage(parseInt(e.target.value, 10))}
+              />
+              <button
+                type="button"
+                className="adm-chip-btn"
+                disabled={biteStage >= totalBites}
+                onClick={() => setBiteStage((b) => Math.min(totalBites, b + 1))}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="adm-chip-btn"
+                onClick={() => setBiteStage(0)}
+              >
+                Reset
+              </button>
+              <strong className="adm-bite-count">{biteStage} / {totalBites}</strong>
+            </div>
+          </div>
+        )}
+
         {stats && (
           <footer className="adm-inspector-stats">
             <div><Box size={13} /> <strong>{stats.triangles.toLocaleString()}</strong> tris</div>
             <div><strong>{stats.vertices.toLocaleString()}</strong> verts</div>
             <div><Layers size={13} /> <strong>{stats.meshes}</strong> meshes</div>
             <div><strong>{stats.materials}</strong> materials</div>
+            {audit && (
+              <div className={`adm-audit-badge ${audit.ok ? 'ok' : 'warn'}`}>
+                {audit.ok ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
+                {audit.ok
+                  ? `Watertight · ${audit.interiorCapCount} caps`
+                  : `${audit.warnings.length} DoubleSide warn`}
+              </div>
+            )}
           </footer>
         )}
       </div>

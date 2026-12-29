@@ -22,14 +22,17 @@ import {
   type BuiltPourContainer,
   type BuiltVessel,
 } from './ingredients'
+import { BowlMixtureState } from './bowlMixtureState'
 import { ChopPhysicsWorld } from './chopPhysics'
 import { CrumbPool } from './crumbPool'
+import { DecoratingPlacementController } from './decoratingPlacementController'
 import { EggCrackController } from './eggCrackController'
 import { initFoodAssetLoader } from './foodAssetLoader'
-import { clampInsideVesselXZ, groundObjectToY } from './grounding'
+import { groundObjectToY } from './grounding'
 import { LiquidSloshController } from './liquidSlosh'
 import { glossy, liquidMat, matte, mesh, toy } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels, type BuiltCornCob } from './proceduralGeometry'
+import { applyDishBiteStage } from './solidBiteGeometry'
 import { ALL_FOOD_PRESETS, createRealisticFoodMaterial } from './stylizedFoodMaterials'
 import { createShadowCircleTexture, createShavedIceTexture, createSteamSpriteTexture } from './textures'
 import { WhiskController, type WhiskMixPalette } from './whiskController'
@@ -172,6 +175,7 @@ export class StageController {
   private pointer = new THREE.Vector2()
   private dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6)
   private isDragging = false
+  // Removed duplicate unused note — keep clean state!
   private dragTarget: THREE.Object3D | null = null
   private lastHitPoint = new THREE.Vector3()
   private stirAngleAccum = 0
@@ -252,6 +256,10 @@ export class StageController {
   private wobbleTime = 0
 
   // New realistic step handles: crack, whisk, skim, shave, roll, squeeze!
+  private bowlMixture = new BowlMixtureState()
+  private activeMixtureVessel: string | null = null
+  private activeMixtureDish: DishId | null = null
+  private platingCtrl: DecoratingPlacementController | null = null
   private eggCrackCtrl: EggCrackController | null = null
   private whiskCtrl: WhiskController | null = null
   private crackEggs: THREE.Group[] = []
@@ -339,8 +347,8 @@ export class StageController {
     key.shadow.camera.right = d
     key.shadow.camera.top = d
     key.shadow.camera.bottom = -d
-    key.shadow.bias = -0.00035
-    key.shadow.normalBias = 0.018
+    key.shadow.bias = -0.00025
+    key.shadow.normalBias = 0.022
     key.shadow.radius = 3.4
     this.scene.add(key)
 
@@ -460,6 +468,11 @@ export class StageController {
     this.stoveDial = null
     this.stoveRing = null
     this.flipGroup = null
+    this.bowlMixture.detachMount()
+    if (this.platingCtrl) {
+      this.platingCtrl.clear()
+      this.platingCtrl = null
+    }
     if (this.eggCrackCtrl) {
       this.eggCrackCtrl.dispose()
       this.eggCrackCtrl = null
@@ -534,11 +547,23 @@ export class StageController {
     }
   }
 
-  public showCookingStep(dishId: DishId, variantId: string, step: CookingStepDef) {
+  public showCookingStep(dishId: DishId, variantId: string, step: CookingStepDef, resetMixture = false) {
     this.mode = 'cook'
     this.dishId = dishId
     this.variantId = variantId
     this.currentStep = step
+
+    // Maintain persistent cumulative bowl contents across crack -> pour -> squeeze -> whisk!
+    const vKind = step.config.vessel || 'bowl'
+    if (resetMixture || this.activeMixtureDish !== dishId || (vKind === 'llanera' || vKind === 'steamer') && this.activeMixtureVessel === 'bowl') {
+      const targetHex = step.config.liquidTo || step.config.liquid || '#f5d263'
+      this.bowlMixture.reset(vKind, targetHex)
+      this.activeMixtureDish = dishId
+      this.activeMixtureVessel = vKind
+    } else if (!this.activeMixtureVessel) {
+      this.activeMixtureVessel = vKind
+    }
+
     this.stepProgress = 0
     this.stepCompleted = false
     this.pourProgress = 0
@@ -838,7 +863,13 @@ export class StageController {
 
   private buildPourScene(step: CookingStepDef) {
     const isGlass = step.config.vessel === 'glass'
-    const { v } = this.setupVessel(step, new THREE.Vector3(0, 0, 0.2))
+    const bowlCenter = new THREE.Vector3(0, 0, 0.2)
+    // Suppress duplicate static yolks/liquid when live `BowlMixtureState` already holds eggs from prior step!
+    const useLiveMixture = !isGlass && step.config.vessel === 'bowl' && this.bowlMixture.hasContents
+    const vesselStep: CookingStepDef = useLiveMixture
+      ? { ...step, config: { ...step.config, contents: [], liquid: undefined } }
+      : step
+    const { v } = this.setupVessel(vesselStep, bowlCenter)
     const pours = step.config.pours || [{ label: 'SAUCE', color: '#552813', kind: 'bottle' as const }]
     this.stepTarget = pours.length
     this.activePourIdx = 0
@@ -846,7 +877,11 @@ export class StageController {
     this.liquidBaseY = v.baseY + 0.04
     this.liquidMaxRaise = (v.topY - v.baseY) * (step.config.levelTo ?? 0.58)
 
-    if (!this.vesselLiquid && !isGlass) {
+    if (useLiveMixture) {
+      this.bowlMixture.targetMixedColor = step.config.liquidTo || '#f5dc8a'
+      const attached = this.bowlMixture.attachToBowl(this.activeGroup, bowlCenter, v.innerRadius, v.baseY + 0.02, v.topY)
+      this.vesselLiquid = attached.liquidMesh
+    } else if (!this.vesselLiquid && !isGlass) {
       const geo = new THREE.CylinderGeometry(v.innerRadius * 0.94, v.innerRadius * 0.86, 0.25, 36)
       geo.translate(0, 0.125, 0)
       const fill = mesh(geo, liquidMat(pours[0].color, 0.95))
@@ -1003,9 +1038,11 @@ export class StageController {
       bowlInnerRadius: v.innerRadius,
       bowlOuterRadius: bowlOuterR,
       bowlBottomY: v.baseY + 0.02,
+      bowlTopY: v.topY,
       liquidSurfaceY,
       isWhisk,
       palette,
+      bowlMixture: this.currentStep?.config.vessel === 'bowl' ? this.bowlMixture : undefined,
       onProgress: (done, target) => {
         this.stepProgress = done
         this.stepTarget = target
@@ -1067,6 +1104,12 @@ export class StageController {
     bowlBox.getSize(bowlSize)
     const bowlOuterR = Math.max(v.innerRadius + 0.16, Math.max(bowlSize.x, bowlSize.z) * 0.5)
 
+    // Mount persistent cumulative bowl mixture (starts visually empty on Step 1!)
+    const useLiveMixture = step.config.vessel === 'bowl'
+    if (useLiveMixture) {
+      this.bowlMixture.attachToBowl(this.activeGroup, bowlCenter, v.innerRadius, v.baseY + 0.02, v.topY)
+    }
+
     const ctrl = new EggCrackController({
       bowlCenter,
       bowlInnerRadius: v.innerRadius,
@@ -1084,6 +1127,7 @@ export class StageController {
       onComplete: () => this.completeStep(),
       onSplash: (pos, color) => this.spawnLiquidRipple(pos.x, pos.y + 0.04, pos.z, color),
       onTrauma: (amt) => this.addTrauma(amt),
+      onEggDeposit: useLiveMixture ? (nx, nz) => this.bowlMixture.depositEgg(nx, nz) : undefined,
     })
     this.activeGroup.add(ctrl.group)
     this.eggCrackCtrl = ctrl
@@ -1184,7 +1228,13 @@ export class StageController {
   }
 
   private buildSqueezeScene(step: CookingStepDef) {
-    this.setupVessel(step, new THREE.Vector3(0, 0, 0.1))
+    const bowlCenter = new THREE.Vector3(0, 0, 0.1)
+    const useLiveMixture = step.config.vessel === 'bowl' && this.bowlMixture.hasContents
+    const vesselStep = useLiveMixture ? { ...step, config: { ...step.config, liquid: undefined } } : step
+    const { v } = this.setupVessel(vesselStep, bowlCenter)
+    if (useLiveMixture) {
+      this.bowlMixture.attachToBowl(this.activeGroup, bowlCenter, v.innerRadius, v.baseY + 0.02, v.topY)
+    }
     this.stepTarget = step.config.count || 3
     const half = buildIngredient('calamansi')
     half.scale.setScalar(1.75)
@@ -1217,6 +1267,15 @@ export class StageController {
     this.activeGroup.add(this.platePivot)
     this.builtDish = buildFinishedDish(dishId, variantId, 1.0, this.plateStyle)
     this.platePivot.add(this.builtDish.group)
+
+    this.platingCtrl = new DecoratingPlacementController({
+      platePivot: this.platePivot,
+      supportObjects: [...this.builtDish.containerObjects, ...this.builtDish.foodObjects],
+      maxDishRadius: this.builtDish.maxRadius,
+      getCoasterMeshes: () =>
+        Array.from(this.garnishMeshes.values()).filter((m) => m.userData.placement === 'coaster'),
+      onCommitMove: (uid, x, z) => this.callbacks.onGarnishMove?.(uid, x, z),
+    })
 
     if (
       dishId === 'sinigang' ||
@@ -1256,6 +1315,10 @@ export class StageController {
     this.platePivot.remove(this.builtDish.group)
     this.builtDish = buildFinishedDish(this.dishId, this.variantId, 1.0, plateStyle)
     this.platePivot.add(this.builtDish.group)
+    this.platingCtrl?.setSupport(
+      [...this.builtDish.containerObjects, ...this.builtDish.foodObjects],
+      this.builtDish.maxRadius,
+    )
     this.impulseSpring(this.builtDish.group, -2.6, 210, 12, 1.0)
     this.syncGarnishes(garnishes)
   }
@@ -1287,16 +1350,7 @@ export class StageController {
     this.syncGarnishes(garnishes)
 
     if (this.bitesTaken > 0) {
-      const frac = Math.min(1, this.bitesTaken / this.eatTotalBites)
-      const hideCount = Math.floor(frac * this.builtDish.biteParts.length)
-      this.builtDish.biteParts.forEach((p, idx) => {
-        if (idx < hideCount || frac >= 1) p.visible = false
-      })
-      if (this.builtDish.liquidMesh) {
-        const drop = frac * 0.42
-        this.builtDish.liquidMesh.position.y -= drop
-        this.builtDish.floorY = Math.max(0.22, this.builtDish.floorY - drop)
-      }
+      applyDishBiteStage(this.builtDish, this.bitesTaken, this.eatTotalBites)
     }
 
     if (dishId === 'halo-halo') {
@@ -1381,6 +1435,7 @@ export class StageController {
   public syncGarnishes(garnishes: PlacedGarnish[]) {
     if (!this.builtDish) return
     const alive = new Set(garnishes.map((g) => g.uid))
+    this.platingCtrl?.removeMissing(alive)
     for (const [uid, m] of this.garnishMeshes.entries()) {
       if (!alive.has(uid)) {
         m.parent?.remove(m)
@@ -1394,7 +1449,7 @@ export class StageController {
     )
     for (const item of ordered) {
       let m = this.garnishMeshes.get(item.uid)
-      const placement = item.placement || 'dish'
+      const placement = (item.placement || 'dish') as 'dish' | 'table' | 'coaster'
       const isDishItem = placement === 'dish'
       const targetY = this.computeTableItemY(item.x, item.z, placement)
       if (!m) {
@@ -1408,25 +1463,31 @@ export class StageController {
         this.garnishMeshes.set(item.uid, m)
         this.garnishBiteState.set(item.uid, 0)
         this.spawnBurst(new THREE.Vector3(item.x, targetY + 0.14, item.z), '#ffffff', 5)
-        this.impulseSpring(m, -4.6, 220, 11, item.scale)
       }
       const bState = this.garnishBiteState.get(item.uid) || 0
       if (bState >= 2) {
         m.visible = false
         continue
       }
-      m.position.set(item.x, targetY, item.z)
-      m.rotation.y = item.rotY
       const nibble = bState === 1 ? 0.62 : 1
-      const targetSc = item.scale * nibble * (item.uid === this.selectedGarnishUid ? 1.07 : 1)
-      const sp = this.springs.get(m)
-      if (sp) sp.baseScale = targetSc
-      else m.scale.setScalar(targetSc)
-      // Enforce flush support-surface contact so garnishes & table props never clip through dishes/table!
-      if (isDishItem && this.builtDish) {
-        clampInsideVesselXZ(m, 0, 0, this.builtDish.maxRadius, 0.06)
+      if (this.platingCtrl && this.mode === 'plate') {
+        this.platingCtrl.registerOrSync(
+          item.uid,
+          m,
+          placement,
+          item.x,
+          item.z,
+          item.rotY,
+          item.scale * nibble,
+          item.uid === this.selectedGarnishUid,
+        )
+      } else {
+        // Fallback resting position in eat/serve modes
+        m.position.set(item.x, targetY, item.z)
+        m.rotation.y = item.rotY
+        m.scale.setScalar(item.scale * nibble)
+        groundObjectToY(m, targetY, 0.004)
       }
-      groundObjectToY(m, targetY, 0.004)
     }
   }
 
@@ -1449,20 +1510,14 @@ export class StageController {
     const frac = Math.min(1, this.bitesTaken / total)
     const targetHidden = isFinal ? parts.length : Math.floor(frac * parts.length)
 
-    // Choose the active visual part for particle origin & progressive nibble scaling
+    // Pick active bite part for crumb/ripple origin BEFORE applying deterministic solid bite stage
     const activeIdx = Math.min(parts.length - 1, Math.max(0, targetHidden))
     const part = parts[activeIdx] || parts[parts.length - 1]
     const worldPos = new THREE.Vector3()
     if (part) part.getWorldPosition(worldPos)
 
-    for (let i = 0; i < parts.length; i++) {
-      if (i < targetHidden || isFinal) {
-        parts[i].visible = false
-      } else if (i === targetHidden) {
-        // Multi-bite partial nibble on the current piece before it disappears completely
-        parts[i].scale.multiplyScalar(0.84)
-      }
-    }
+    // Deterministic solid volumetric cross-section bite transition (NO hollow interiors!)
+    applyDishBiteStage(this.builtDish, this.bitesTaken, total)
     this.biteBounce = 1.0
 
     const dish = DISHES[this.dishId]
@@ -1508,12 +1563,6 @@ export class StageController {
     }
     this.impulseSpring(this.builtDish.group, -3.4, 210, 10, 1.0)
 
-    if (this.builtDish.liquidMesh) {
-      const stepDrop = 0.42 / total
-      this.builtDish.liquidMesh.position.y -= stepDrop
-      this.builtDish.floorY = Math.max(0.22, this.builtDish.floorY - stepDrop)
-    }
-
     this.spawnBurst(worldPos, crumbCol, 8)
     this.addTrauma(0.18)
     sfx.bite(dish.biteSound)
@@ -1541,6 +1590,24 @@ export class StageController {
       this.eggCrackCtrl.autoCompleteAll()
     } else if ((a === 'stir' || a === 'whisk') && this.whiskCtrl) {
       this.whiskCtrl.autoComplete()
+    } else if (a === 'pour' && this.currentStep.config.vessel === 'bowl') {
+      // Ensure "Do it for me" still deposits real milk pools into persistent `BowlMixtureState`
+      this.pourContainers.forEach((c, idx) => {
+        const ox = idx === 0 ? -0.18 : 0.16
+        const oz = idx === 0 ? 0.12 : -0.16
+        for (let k = 0; k < 5; k++) {
+          this.bowlMixture.depositLiquidStream(ox + (k - 2) * 0.08, oz + ((k % 2) - 0.5) * 0.12, c.def.color, Boolean(c.def.thick), 0.28)
+        }
+      })
+      this.stepProgress = this.stepTarget
+      this.callbacks.onStepProgress?.(this.stepTarget, this.stepTarget)
+      this.completeStep()
+    } else if (a === 'squeeze' && this.currentStep.config.vessel === 'bowl') {
+      this.bowlMixture.depositCitrusDrops(-0.1, 0.08, '#f4de62')
+      this.bowlMixture.depositCitrusDrops(0.16, -0.06, '#f4de62')
+      this.stepProgress = this.stepTarget
+      this.callbacks.onStepProgress?.(this.stepTarget, this.stepTarget)
+      this.completeStep()
     } else if (a === 'flip') {
       this.triggerFlip()
     } else if (a === 'packet') {
@@ -1813,7 +1880,7 @@ export class StageController {
           this.dragTarget = obj
           this.isDragging = true
           this.selectedGarnishUid = uid
-          sfx.clink()
+          this.platingCtrl?.startDrag(uid)
           this.callbacks.onGarnishSelect?.(uid)
           return
         }
@@ -1965,6 +2032,9 @@ export class StageController {
       this.squeezeSquash = 1
       sfx.squish()
       sfx.sizzleBurst(0.9)
+      if (this.currentStep.config.vessel === 'bowl') {
+        this.bowlMixture.depositCitrusDrops((Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.45, '#f4de62')
+      }
       this.spawnBurst(new THREE.Vector3(0, 1.35, 0.1), '#f4de62', 8)
       this.stepProgress++
       this.callbacks.onStepProgress?.(this.stepProgress, this.stepTarget)
@@ -2246,67 +2316,8 @@ export class StageController {
       return
     }
 
-    if (this.mode === 'plate' && this.dragTarget && this.builtDish) {
-      const placement = (this.dragTarget.userData.placement as string) || 'dish'
-      const isDishItem = placement === 'dish'
-      const isTableOrCoaster = !isDishItem
-      const maxR = isTableOrCoaster ? 3.45 : this.builtDish.maxRadius
-      const minTableR = 1.75
-
-      // Convert hit point into platePivot local space for dish items (so dragging works at any turntable angle!)
-      let pt = this.lastHitPoint.clone()
-      if (isDishItem) pt = this.platePivot.worldToLocal(pt)
-
-      let x = pt.x
-      let z = pt.z
-      const dist = Math.hypot(x, z)
-      if (dist > maxR) {
-        x = (x / dist) * maxR
-        z = (z / dist) * maxR
-      } else if (isTableOrCoaster && dist < minTableR) {
-        const ang = dist > 0.001 ? Math.atan2(z, x) : 0.4
-        x = Math.cos(ang) * minTableR
-        z = Math.sin(ang) * minTableR
-      }
-
-      const targetY =
-        placement === 'coaster'
-          ? 0.004
-          : placement === 'table'
-            ? this.computeTableItemY(x, z, 'table') + 0.04
-            : this.builtDish.surfaceY + 0.08
-      this.dragTarget.position.set(x, targetY, z)
-
-      // Prevent same-layer items from merging (coasters NEVER push away drinks so drinks sit right on top!)
-      const dragUid = this.dragTarget.userData.garnishUid as string
-      const minSep = placement === 'coaster' ? 0.95 : placement === 'table' ? 0.85 : 0.42
-      for (const [uid, other] of this.garnishMeshes.entries()) {
-        if (uid === dragUid || !other.visible) continue
-        if ((other.userData.placement || 'dish') !== placement) continue
-        const dx = this.dragTarget.position.x - other.position.x
-        const dz = this.dragTarget.position.z - other.position.z
-        const d = Math.hypot(dx, dz)
-        if (d < minSep) {
-          const nx = d > 0.001 ? dx / d : 1
-          const nz = d > 0.001 ? dz / d : 0
-          this.dragTarget.position.x = other.position.x + nx * minSep
-          this.dragTarget.position.z = other.position.z + nz * minSep
-        }
-      }
-      const clampedDist = Math.hypot(this.dragTarget.position.x, this.dragTarget.position.z)
-      if (clampedDist > maxR) {
-        this.dragTarget.position.x = (this.dragTarget.position.x / clampedDist) * maxR
-        this.dragTarget.position.z = (this.dragTarget.position.z / clampedDist) * maxR
-      }
-      // If a coaster moved, smoothly refresh resting heights of drinks on the table
-      if (placement === 'coaster') {
-        for (const m of this.garnishMeshes.values()) {
-          if (m.userData.placement === 'table') {
-            m.position.y = this.computeTableItemY(m.position.x, m.position.z, 'table')
-          }
-        }
-      }
-      this.callbacks.onGarnishMove?.(dragUid, this.dragTarget.position.x, this.dragTarget.position.z)
+    if (this.mode === 'plate' && this.platingCtrl?.isDragging()) {
+      this.platingCtrl.dragTo(this.lastHitPoint)
       return
     }
 
@@ -2485,9 +2496,8 @@ export class StageController {
     sfx.loop('whisk').level(0)
     sfx.loop('scrape').level(0)
 
-    if (this.mode === 'plate' && this.dragTarget) {
-      this.impulseSpring(this.dragTarget, -3.5, 220, 12, (this.dragTarget.userData.baseScale as number) || 1)
-      LiquidSloshController.impulseUnder(this.dragTarget, (Math.random() - 0.5) * 3.2, (Math.random() - 0.5) * 3.2)
+    if (this.mode === 'plate' && this.platingCtrl?.isDragging()) {
+      this.platingCtrl.endDrag()
     }
 
     if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.draggingChopItem) {
@@ -2720,9 +2730,10 @@ export class StageController {
       this.builtDish.group.scale.set(s, 1 / Math.sqrt(s), s)
     }
 
-    // Update dedicated tactile cooking controllers
+    // Update dedicated tactile cooking & decorating controllers
     this.eggCrackCtrl?.update(dt)
     this.whiskCtrl?.update(dt)
+    this.platingCtrl?.update(dt)
 
     this.stepHoverAnims(dt)
 
@@ -2809,7 +2820,12 @@ export class StageController {
           sfx.loop(active.def.thick ? 'thickPour' : 'pour').level(0.55)
           this.pourProgress = Math.min(1, this.pourProgress + dt * 0.62)
           active.liquid.scale.y = Math.max(0.08, 1 - this.pourProgress * 0.85)
-          if (this.vesselLiquid) {
+          if (this.currentStep.config.vessel === 'bowl' && this.bowlMixture.hasContents) {
+            // Live cumulative accumulation of condensed/evap milk pools straight into `BowlMixtureState`!
+            const nx = (this.pourMouthWorld.x - potX) / Math.max(0.4, innerR * 0.88)
+            const nz = (this.pourMouthWorld.z - potZ) / Math.max(0.4, innerR * 0.88)
+            this.bowlMixture.depositLiquidStream(nx, nz, active.def.color, Boolean(active.def.thick), dt)
+          } else if (this.vesselLiquid) {
             this.vesselLiquid.scale.y = 0.08 + ((this.activePourIdx + this.pourProgress) / this.pourContainers.length) * 1.4
             if (this.currentStep.config.liquidTo) {
               ;(this.vesselLiquid.material as THREE.MeshPhysicalMaterial).color.lerp(

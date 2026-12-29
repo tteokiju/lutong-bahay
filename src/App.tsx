@@ -301,7 +301,7 @@ export default function App() {
     setHoveredIng(null)
     setBookletOpen(true)
     setMode('cook')
-    stageRef.current?.showCookingStep(dId, vId, firstStep)
+    stageRef.current?.showCookingStep(dId, vId, firstStep, true)
   }, [])
 
   useEffect(() => {
