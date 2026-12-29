@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { syncFilipinoMaterialsQuality } from './filipinoFoodPresets'
 
 export type GraphicsQuality = 'high' | 'medium'
 
@@ -67,6 +68,7 @@ export function getGraphicsQuality(): GraphicsQuality {
 
 export function setGraphicsQuality(quality: GraphicsQuality) {
   currentQuality = quality
+  syncFilipinoMaterialsQuality(quality)
   for (const entry of materialRegistry) {
     if (quality === 'medium') {
       entry.mat.clearcoat = entry.baseClearcoat * 0.35

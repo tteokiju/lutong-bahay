@@ -1,22 +1,30 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { IngredientId, PourDef, VesselKind } from '../types'
+import { createFilipinoMaterial } from './filipinoFoodPresets'
+import {
+  createBoiledEggHalfRealistic,
+  createCaramelizedTuron,
+  createCrispySunnyEgg,
+  createCurledBeefTapa,
+  createSisigMincedPile,
+  createTexturedRiceMound,
+  createTortangTalongPatty,
+  createTsokolateMug,
+  createUbeHalayaScoop,
+  createWavyNoodleNest,
+} from './filipinoGeometry'
 import { buildHybridFoodMesh } from './foodAssetLoader'
-import { castIron, ceramic, cookable, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
+import { castIron, ceramic, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels } from './proceduralGeometry'
 import { createRealisticFoodMaterial, createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
 import {
   createBlueSpecklePlateTexture,
   createBraisedMeatTexture,
   createCalamansiFaceTexture,
-  createCharredEggplantTexture,
   createFriedPastryTexture,
   createLabelTexture,
-  createLeafTexture,
-  createRadishFaceTexture,
   createRattanTexture,
-  createRiceTexture,
-  createRootSkinTexture,
   createSinigangPacketTexture,
   createSpeckleTexture,
   createTomatoFaceTexture,
@@ -24,10 +32,8 @@ import {
 } from './textures'
 
 const tex = {
-  rice: null as THREE.Texture | null,
   calamansi: null as THREE.Texture | null,
   tomato: null as THREE.Texture | null,
-  radish: null as THREE.Texture | null,
   wood: null as THREE.Texture | null,
   specklePlate: null as THREE.Texture | null,
   clayTerra: null as THREE.Texture | null,
@@ -35,17 +41,11 @@ const tex = {
   packet: null as THREE.Texture | null,
   pastry: null as THREE.Texture | null,
   rattan: null as THREE.Texture | null,
-  charEggplant: null as THREE.Texture | null,
-  gingerSkin: null as THREE.Texture | null,
-  potatoSkin: null as THREE.Texture | null,
   meat: new Map<string, THREE.Texture>(),
-  leaf: new Map<string, THREE.Texture>(),
 }
 
-const getRice = () => (tex.rice ||= createRiceTexture())
 const getCalamansi = () => (tex.calamansi ||= createCalamansiFaceTexture())
 const getTomato = () => (tex.tomato ||= createTomatoFaceTexture())
-const getRadish = () => (tex.radish ||= createRadishFaceTexture())
 export const getWood = () => (tex.wood ||= createWoodTexture('#e8dac6', '#c5a582'))
 export const getSpecklePlate = () => (tex.specklePlate ||= createBlueSpecklePlateTexture())
 const getClayTerra = () => (tex.clayTerra ||= createSpeckleTexture('#c77548', 420, 0.08))
@@ -53,22 +53,11 @@ const getClayWhite = () => (tex.clayWhite ||= createSpeckleTexture('#faf8f5', 32
 const getPacketTex = () => (tex.packet ||= createSinigangPacketTexture())
 const getPastry = () => (tex.pastry ||= createFriedPastryTexture())
 const getRattan = () => (tex.rattan ||= createRattanTexture())
-const getCharEggplant = () => (tex.charEggplant ||= createCharredEggplantTexture())
-const getGingerSkin = () => (tex.gingerSkin ||= createRootSkinTexture('#cfa870'))
-const getPotatoSkin = () => (tex.potatoSkin ||= createRootSkinTexture('#d4b07e'))
 const getMeatTex = (hex: string) => {
   let t = tex.meat.get(hex)
   if (!t) {
     t = createBraisedMeatTexture(hex)
     tex.meat.set(hex, t)
-  }
-  return t
-}
-const getLeafTex = (hex: string) => {
-  let t = tex.leaf.get(hex)
-  if (!t) {
-    t = createLeafTexture(hex)
-    tex.leaf.set(hex, t)
   }
   return t
 }
@@ -153,23 +142,31 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'carrot': {
-      const c = mesh(new THREE.ConeGeometry(0.14, 0.72, 18), glossy('#e67b32', 0.3))
-      c.rotation.z = Math.PI / 2
+      // Tapered root with subtle horizontal growth rings (0.78–0.88 matte orange skin) & moist cut stem top
+      const geo = new THREE.CylinderGeometry(0.048, 0.145, 0.76, 28, 14)
+      geo.rotateZ(Math.PI / 2)
+      applyOrganicDisplacement(geo, { amplitude: 0.014, frequency: 8.5, octaves: 3, asymmetry: 0.06, seed: 41 })
+      const c = mesh(geo, createFilipinoMaterial('carrotRings'))
       c.position.y = 0.14
       g.add(c)
-      const leaf = mesh(new THREE.ConeGeometry(0.07, 0.18, 8), toy('#599444'))
+      const cap = mesh(new THREE.CircleGeometry(0.135, 18), createRealisticFoodMaterial('moistInterior', { color: '#f48f36' }))
+      cap.rotation.y = Math.PI / 2
+      cap.position.set(0.382, 0.14, 0)
+      g.add(cap)
+      const leaf = mesh(new THREE.ConeGeometry(0.065, 0.18, 8), createFilipinoMaterial('leafKangkong'))
       leaf.rotation.z = -Math.PI / 2
-      leaf.position.set(0.42, 0.14, 0)
+      leaf.position.set(0.45, 0.14, 0)
       g.add(leaf)
       break
     }
 
     case 'carrot-bits': {
-      const m = glossy('#ea7f33', 0.28)
-      for (const [x, z] of [[0, 0], [0.13, 0.08], [-0.11, 0.09], [0.05, -0.12], [-0.1, -0.08]]) {
-        const b = mesh(new RoundedBoxGeometry(0.11, 0.09, 0.11, 2, 0.025), m)
-        b.position.set(x, 0.05, z)
-        b.rotation.y = Math.random()
+      const skin = createFilipinoMaterial('carrotRings')
+      const cut = createRealisticFoodMaterial('moistInterior', { color: '#f48f36' })
+      for (const [x, z, rot] of [[0, 0, 0.2], [0.14, 0.08, 1.1], [-0.12, 0.09, 2.0], [0.05, -0.13, 0.7], [-0.1, -0.09, 2.7]]) {
+        const b = mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.058, 16), [skin, cut, cut])
+        b.position.set(x, 0.036, z)
+        b.rotation.y = rot
         g.add(b)
       }
       break
@@ -249,43 +246,71 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'beef-shank': {
-      const beef = mesh(
-        displaceCraggy(new THREE.CylinderGeometry(0.46, 0.48, 0.4, 30, 4), 0.032, 8.5, 1.4, 3),
-        createStylizedFoodMaterial('meatSavory', { color: '#ffffff', map: getMeatTex('#75452c') }),
-      )
-      beef.position.y = 0.21
+      // Chunky bone-in beef shank: fibrous striated dark-red/brown meat + bone ring + creamy gelatinous marrow!
+      const beefGeo = new THREE.CylinderGeometry(0.46, 0.49, 0.42, 36, 8)
+      applyOrganicDisplacement(beefGeo, {
+        amplitude: 0.044,
+        frequency: 8.8,
+        octaves: 4,
+        ridgeWeight: 0.56,
+        asymmetry: 0.1,
+        seed: 73,
+        bakeCavityAO: true,
+      })
+      const beef = mesh(beefGeo, createFilipinoMaterial('beefShankFibrous', { vertexColors: true }))
+      beef.position.y = 0.22
       g.add(beef)
-      const bone = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.43, 24), createStylizedFoodMaterial('powderyDust', { color: '#f5eee2', roughness: 0.72 }))
-      bone.position.y = 0.215
+      const boneGeo = new THREE.CylinderGeometry(0.24, 0.245, 0.445, 28, 4)
+      applyOrganicDisplacement(boneGeo, { amplitude: 0.012, frequency: 9, octaves: 2, asymmetry: 0.08, seed: 77 })
+      const bone = mesh(boneGeo, createRealisticFoodMaterial('powderyDust', { color: '#f0e7d6' }))
+      bone.position.y = 0.222
       g.add(bone)
-      const marrow = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.445, 20), createStylizedFoodMaterial('creamyCustard', { color: '#e6c999', roughness: 0.3 }))
-      marrow.position.y = 0.22
+      const marrowGeo = new THREE.CylinderGeometry(0.155, 0.155, 0.458, 24, 3)
+      applyOrganicDisplacement(marrowGeo, { amplitude: 0.01, frequency: 10, octaves: 2, seed: 79 })
+      const marrow = mesh(marrowGeo, createFilipinoMaterial('beefMarrow'))
+      marrow.position.y = 0.225
       g.add(marrow)
       break
     }
 
     case 'oxtail': {
-      const meat = mesh(
-        displaceCraggy(new THREE.CylinderGeometry(0.34, 0.36, 0.28, 24, 3), 0.026, 9, 1.35, 2),
-        createStylizedFoodMaterial('meatSavory', { color: '#864926' }),
-      )
-      meat.position.y = 0.15
+      const meatGeo = new THREE.CylinderGeometry(0.35, 0.38, 0.3, 30, 6)
+      applyOrganicDisplacement(meatGeo, {
+        amplitude: 0.036,
+        frequency: 9.2,
+        octaves: 4,
+        ridgeWeight: 0.5,
+        asymmetry: 0.11,
+        seed: 81,
+        bakeCavityAO: true,
+      })
+      const meat = mesh(meatGeo, createFilipinoMaterial('beefShankFibrous', { vertexColors: true }))
+      meat.position.y = 0.16
       g.add(meat)
-      const bone = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 18), createStylizedFoodMaterial('powderyDust', { color: '#f4ece0' }))
-      bone.position.y = 0.155
+      const bone = mesh(new THREE.CylinderGeometry(0.14, 0.145, 0.32, 20), createRealisticFoodMaterial('powderyDust', { color: '#efe6d5' }))
+      bone.position.y = 0.165
       g.add(bone)
+      const marrow = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.33, 14), createFilipinoMaterial('beefMarrow'))
+      marrow.position.y = 0.168
+      g.add(marrow)
       break
     }
 
-    case 'pork-bits':
+    case 'pork-bits': {
+      g.add(createSisigMincedPile())
+      break
+    }
+
     case 'ground-pork': {
-      const m = id === 'ground-pork' ? toy('#d88f84', { rough: 0.52 }) : glossy('#874824', 0.24)
-      const m2 = id === 'ground-pork' ? toy('#e5a99c', { rough: 0.5 }) : glossy('#b87038', 0.26)
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        const r = i === 0 ? 0 : 0.16 + (i % 2) * 0.08
-        const b = mesh(new RoundedBoxGeometry(0.15, 0.11, 0.13, 2, 0.035), i % 2 === 0 ? m : m2)
-        b.position.set(Math.cos(a) * r, 0.06 + (i % 3) * 0.04, Math.sin(a) * r)
+      const m = createRealisticFoodMaterial('meatSavory', { color: '#d4867c' })
+      const m2 = createRealisticFoodMaterial('meatSavory', { color: '#e2a396' })
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2
+        const r = i === 0 ? 0 : 0.15 + (i % 2) * 0.08
+        const geo = new THREE.IcosahedronGeometry(0.085, 2)
+        applyOrganicDisplacement(geo, { amplitude: 0.02, frequency: 12, octaves: 3, seed: 20 + i })
+        const b = mesh(geo, i % 2 === 0 ? m : m2)
+        b.position.set(Math.cos(a) * r, 0.06 + (i % 3) * 0.035, Math.sin(a) * r)
         b.rotation.set(i * 0.3, i * 0.7, 0)
         g.add(b)
       }
@@ -293,32 +318,36 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'shrimp': {
-      // Sculpted curled coral-pink shrimp with glossy bands & fanned twin tail
-      const shell = glossy('#f07c5a', 0.18)
-      const band = glossy('#f9c7b6', 0.22)
-      for (let i = 0; i < 6; i++) {
-        const t = i / 5
-        const ang = -0.55 + t * 2.7
+      // Curved segmented shell with translucent pink-orange gradient & crisp fanned tail (0.28–0.45 wet sheen)
+      const shell = createFilipinoMaterial('shrimpShell')
+      const band = createFilipinoMaterial('shrimpShell', { color: '#fad1be' })
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6
+        const ang = -0.6 + t * 2.85
         const rad = 0.21
-        const sz = 0.125 - t * 0.04
-        const seg = mesh(new THREE.SphereGeometry(sz, 16, 14), i % 2 === 0 ? shell : band)
-        seg.scale.set(1.2, 0.86, 0.94)
+        const sz = 0.128 - t * 0.044
+        const segGeo = new THREE.SphereGeometry(sz, 18, 14)
+        segGeo.scale(1.24, 0.84, 0.92)
+        applyOrganicDisplacement(segGeo, { amplitude: 0.008, frequency: 11, octaves: 2, seed: 50 + i })
+        const seg = mesh(segGeo, i % 2 === 0 ? shell : band)
         seg.position.set(Math.cos(ang) * rad, 0.11 + Math.sin(t * Math.PI) * 0.03, Math.sin(ang) * rad)
         seg.rotation.y = -ang
         g.add(seg)
       }
-      const tailMat = glossy('#de5b3e', 0.24)
+      const tailMat = createFilipinoMaterial('shrimpShell', { color: '#d94d32' })
       for (const side of [-1, 1]) {
-        const fin = mesh(new THREE.ConeGeometry(0.068, 0.17, 10), tailMat)
-        fin.rotation.set(Math.PI / 2, 0, side * 0.42)
-        fin.position.set(-0.18 + side * 0.03, 0.09, 0.24)
+        const finGeo = new THREE.ConeGeometry(0.072, 0.19, 10)
+        finGeo.scale(1.15, 1, 0.35)
+        const fin = mesh(finGeo, tailMat)
+        fin.rotation.set(Math.PI / 2, 0, side * 0.48)
+        fin.position.set(-0.19 + side * 0.035, 0.09, 0.24)
         g.add(fin)
       }
       break
     }
 
     case 'egg': {
-      const e = mesh(new THREE.SphereGeometry(0.22, 24, 18), toy('#f4e7d4', { rough: 0.42, clear: 0.3 }))
+      const e = mesh(new THREE.SphereGeometry(0.22, 24, 18), createRealisticFoodMaterial('powderyDust', { color: '#efe1cc' }))
       e.scale.set(0.88, 1.18, 0.88)
       e.position.y = 0.24
       g.add(e)
@@ -326,36 +355,20 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'egg-yolk': {
-      const y = mesh(new THREE.SphereGeometry(0.2, 22, 16), glossy('#f6a622', 0.14))
-      y.scale.set(1, 0.56, 1)
-      y.position.y = 0.09
+      const y = mesh(new THREE.SphereGeometry(0.2, 26, 18), createFilipinoMaterial('rawEggYolk'))
+      y.scale.set(1, 0.58, 1)
+      y.position.y = 0.1
       g.add(y)
       break
     }
 
     case 'egg-half': {
-      const white = mesh(new THREE.SphereGeometry(0.32, 24, 16), createStylizedFoodMaterial('eggWhite'))
-      white.scale.set(0.95, 0.44, 1.24)
-      white.position.y = 0.09
-      g.add(white)
-      const yolk = mesh(new THREE.SphereGeometry(0.175, 22, 16), createStylizedFoodMaterial('eggYolk', { color: '#f3aa28' }))
-      yolk.scale.set(1, 0.62, 1)
-      yolk.position.y = 0.19
-      g.add(yolk)
+      g.add(createBoiledEggHalfRealistic())
       break
     }
 
     case 'egg-sunny': {
-      const white = mesh(
-        wobble(new THREE.CylinderGeometry(0.46, 0.5, 0.055, 28), 0.04, 5, 4),
-        createStylizedFoodMaterial('eggWhite'),
-      )
-      white.position.y = 0.03
-      g.add(white)
-      const yolk = mesh(new THREE.SphereGeometry(0.19, 24, 18), createStylizedFoodMaterial('eggYolk'))
-      yolk.scale.set(1, 0.68, 1)
-      yolk.position.y = 0.11
-      g.add(yolk)
+      g.add(createCrispySunnyEgg())
       break
     }
 
@@ -382,29 +395,50 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'chili':
     case 'chili-green': {
-      const col = id === 'chili' ? '#db3b30' : '#63a142'
-      const len = id === 'chili' ? 0.44 : 0.72
+      // Slender curved tapered pods with waxy specular skin (0.30–0.45) & subtle longitudinal wrinkles
+      const isRed = id === 'chili'
+      const len = isRed ? 0.46 : 0.74
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-len * 0.5, 0.07, 0),
-        new THREE.Vector3(0, 0.12, 0.08),
-        new THREE.Vector3(len * 0.5, 0.06, -0.04),
+        new THREE.Vector3(-len * 0.5, 0.075, 0),
+        new THREE.Vector3(-len * 0.1, 0.125, 0.075),
+        new THREE.Vector3(len * 0.28, 0.095, 0.02),
+        new THREE.Vector3(len * 0.5, 0.05, -0.05),
       ])
-      g.add(mesh(new THREE.TubeGeometry(curve, 16, 0.074, 12, false), glossy(col, 0.16)))
-      const stem = mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.15, 8), toy('#4f7b35'))
-      stem.position.set(-len * 0.52, 0.11, 0)
+      const podGeo = new THREE.TubeGeometry(curve, 24, isRed ? 0.064 : 0.074, 14, false)
+      // Taper cleanly toward the pointed chili tip!
+      const pos = podGeo.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i)
+        const frac = THREE.MathUtils.clamp((x + len * 0.5) / len, 0, 1)
+        const taper = 1 - Math.pow(frac, 1.8) * 0.72
+        const cy = 0.08
+        pos.setY(i, cy + (pos.getY(i) - cy) * taper)
+        pos.setZ(i, pos.getZ(i) * taper)
+      }
+      applyOrganicDisplacement(podGeo, { amplitude: 0.009, frequency: 11, octaves: 3, seed: isRed ? 22 : 29 })
+      g.add(mesh(podGeo, createFilipinoMaterial(isRed ? 'chiliRedWaxy' : 'chiliGreenWaxy')))
+      const stem = mesh(new THREE.CylinderGeometry(0.016, 0.026, 0.16, 10), createFilipinoMaterial('leafKangkong'))
+      stem.position.set(-len * 0.53, 0.11, 0)
       stem.rotation.z = 1.15
       g.add(stem)
       break
     }
 
     case 'chili-rings': {
-      const rMat = glossy('#dc3b30', 0.18)
-      const gMat = glossy('#63a142', 0.2)
+      const rMat = createFilipinoMaterial('chiliRedWaxy')
+      const gMat = createFilipinoMaterial('chiliGreenWaxy')
+      const seedMat = createRealisticFoodMaterial('powderyDust', { color: '#f5df9c' })
       for (const [x, z, isR] of [[0, 0, true], [0.14, 0.08, false], [-0.13, 0.07, true], [0.03, -0.13, false]] as const) {
-        const ring = mesh(new THREE.TorusGeometry(0.064, 0.024, 8, 16), isR ? rMat : gMat)
+        const ring = mesh(new THREE.TorusGeometry(0.064, 0.022, 8, 18), isR ? rMat : gMat)
         ring.rotation.x = Math.PI / 2
         ring.position.set(x, 0.035, z)
         g.add(ring)
+        // Bright pale seeds visible inside cut chili ring!
+        for (const [sx, sz] of [[-0.018, 0.012], [0.02, -0.014]]) {
+          const sd = mesh(new THREE.SphereGeometry(0.015, 6, 6), seedMat)
+          sd.position.set(x + sx, 0.032, z + sz)
+          g.add(sd)
+        }
       }
       break
     }
@@ -442,59 +476,100 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'radish': {
-      const fMat = toy('#ffffff', { map: getRadish(), rough: 0.34, clear: 0.55 })
-      const sl = mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.095, 28), [toy('#f5f1e9', { rough: 0.4 }), fMat, fMat])
+      // Matte white-cream root rim + crisp translucent pale white-pink interior slice!
+      const rimMat = createFilipinoMaterial('radishRoot')
+      const sliceMat = createFilipinoMaterial('radishSlice')
+      const geo = new THREE.CylinderGeometry(0.25, 0.245, 0.095, 28, 2)
+      applyOrganicDisplacement(geo, { amplitude: 0.008, frequency: 8, octaves: 2, seed: 94 })
+      const sl = mesh(geo, [rimMat, sliceMat, sliceMat])
       sl.position.y = 0.05
       g.add(sl)
       break
     }
 
     case 'okra': {
-      const body = mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.56, 5), glossy('#5f9c44', 0.26))
-      body.rotation.z = Math.PI / 2
-      body.position.y = 0.09
+      // Fuzzy-matte 5-ribbed okra pod (0.78–0.92 roughness) with star-shaped cross-section & pale seeds!
+      const podGeo = new THREE.CylinderGeometry(0.052, 0.096, 0.58, 5, 10)
+      podGeo.rotateZ(Math.PI / 2)
+      applyOrganicDisplacement(podGeo, { amplitude: 0.01, frequency: 11, octaves: 3, ridgeWeight: 0.3, seed: 66 })
+      const body = mesh(podGeo, createFilipinoMaterial('podOkra'))
+      body.position.y = 0.095
       g.add(body)
-      const cap = mesh(new THREE.ConeGeometry(0.095, 0.14, 5), glossy('#4d8036', 0.3))
+      const cap = mesh(new THREE.ConeGeometry(0.094, 0.14, 5), createFilipinoMaterial('podOkra', { color: '#457830' }))
       cap.rotation.z = -Math.PI / 2
-      cap.position.set(0.34, 0.09, 0)
+      cap.position.set(0.34, 0.095, 0)
       g.add(cap)
+      // Cut star cross-section showing pale okra seeds on the cut tip!
+      const cutFace = mesh(new THREE.CircleGeometry(0.052, 5), createRealisticFoodMaterial('moistInterior', { color: '#cbe3ad' }))
+      cutFace.rotation.y = -Math.PI / 2
+      cutFace.position.set(-0.295, 0.095, 0)
+      g.add(cutFace)
+      const seedMat = createRealisticFoodMaterial('powderyDust', { color: '#f7f2df' })
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2
+        const sd = mesh(new THREE.SphereGeometry(0.013, 6, 6), seedMat)
+        sd.position.set(-0.3, 0.095 + Math.sin(a) * 0.025, Math.cos(a) * 0.025)
+        g.add(sd)
+      }
       break
     }
 
     case 'kangkong':
     case 'pechay':
     case 'cabbage': {
-      // Sculpted ruffled toy-style glossy leaves (inspired by Reference Images 4, 5 & 6!)
-      const leafCol = id === 'cabbage' ? '#7ac956' : id === 'pechay' ? '#579c43' : '#468a3d'
-      const stalkCol = id === 'pechay' ? '#e8f4dc' : '#85bd68'
-      const shape = new THREE.Shape()
-      shape.moveTo(0, -0.22)
-      shape.bezierCurveTo(-0.24, -0.1, -0.28, 0.12, -0.16, 0.32)
-      shape.quadraticCurveTo(0, 0.44, 0.16, 0.32)
-      shape.bezierCurveTo(0.28, 0.12, 0.24, -0.1, 0, -0.22)
-      const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.032,
-        bevelEnabled: true,
-        bevelThickness: 0.018,
-        bevelSize: 0.018,
-        bevelSegments: 3,
-      })
-      geo.rotateX(-Math.PI / 2)
-      wobble(geo, 0.028, 9, id === 'cabbage' ? 7 : 2)
-      const lMat = createStylizedFoodMaterial('leafyGreen', { color: '#ffffff', map: getLeafTex(leafCol) })
-      const count = id === 'cabbage' ? 2 : 3
-      for (let i = 0; i < count; i++) {
-        const ang = (i - (count - 1) / 2) * 0.55
-        const l = mesh(geo, lMat)
-        l.scale.setScalar(id === 'cabbage' ? 1.18 : 0.92)
-        l.position.set(Math.sin(ang) * 0.16, 0.06 + i * 0.04, Math.cos(ang) * 0.06 - 0.1)
-        l.rotation.set(-0.22, ang, (i - 1) * 0.18)
-        g.add(l)
+      // Thin undulating displaced leaf blades with raised vein normal maps (0.55–0.84) + crisp pale stems!
+      const leafPreset = id === 'cabbage' ? 'leafCabbage' : id === 'pechay' ? 'leafPechay' : 'leafKangkong'
+      const stalkCol = id === 'pechay' ? '#eaf4dc' : id === 'cabbage' ? '#dcebc9' : '#7cb55f'
+      const lMat = createFilipinoMaterial(leafPreset, { side: THREE.DoubleSide })
+
+      if (id === 'cabbage') {
+        // Layered softly crinkled curved cabbage leaf shells with pale veins!
+        for (let i = 0; i < 3; i++) {
+          const shellGeo = new THREE.SphereGeometry(0.28 + i * 0.035, 22, 16, 0, Math.PI * 1.15, 0.25, Math.PI * 0.58)
+          applyOrganicDisplacement(shellGeo, {
+            amplitude: 0.034,
+            frequency: 9.5,
+            octaves: 4,
+            ridgeWeight: 0.42,
+            seed: 90 + i * 7,
+          })
+          const leaf = mesh(shellGeo, lMat)
+          leaf.rotation.set(0.35 + i * 0.14, i * 1.9, (i - 1) * 0.22)
+          leaf.position.set((i - 1) * 0.08, 0.12 + i * 0.03, (i % 2) * 0.06 - 0.04)
+          g.add(leaf)
+        }
+      } else {
+        const shape = new THREE.Shape()
+        shape.moveTo(0, -0.22)
+        shape.bezierCurveTo(-0.24, -0.1, -0.28, 0.12, -0.15, 0.34)
+        shape.quadraticCurveTo(0, 0.46, 0.15, 0.34)
+        shape.bezierCurveTo(0.28, 0.12, 0.24, -0.1, 0, -0.22)
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.018,
+          bevelEnabled: true,
+          bevelThickness: 0.012,
+          bevelSize: 0.012,
+          bevelSegments: 2,
+        })
+        geo.rotateX(-Math.PI / 2)
+        applyOrganicDisplacement(geo, { amplitude: 0.026, frequency: 8.5, octaves: 3, ridgeWeight: 0.3, seed: id === 'pechay' ? 42 : 24 })
+        for (let i = 0; i < 3; i++) {
+          const ang = (i - 1) * 0.58
+          const l = mesh(geo, lMat)
+          l.scale.setScalar(0.94)
+          l.position.set(Math.sin(ang) * 0.15, 0.06 + i * 0.035, Math.cos(ang) * 0.06 - 0.1)
+          l.rotation.set(-0.24, ang, (i - 1) * 0.2)
+          g.add(l)
+        }
       }
-      const stalk = mesh(new THREE.CapsuleGeometry(0.042, 0.38, 6, 12), glossy(stalkCol, 0.26))
-      stalk.rotation.x = Math.PI / 2
-      stalk.position.set(0, 0.06, 0.14)
-      g.add(stalk)
+      // Crisp pale stem (slightly kinked for kangkong!)
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.02, 0.05, 0.34),
+        new THREE.Vector3(id === 'kangkong' ? 0.05 : 0.01, 0.07, 0.12),
+        new THREE.Vector3(0, 0.06, -0.08),
+      ])
+      const stem = mesh(new THREE.TubeGeometry(stemCurve, 14, id === 'pechay' ? 0.048 : 0.032, 10, false), createRealisticFoodMaterial('moistInterior', { color: stalkCol }))
+      g.add(stem)
       break
     }
 
@@ -506,9 +581,11 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'eggplant-slice': {
-      const skin = glossy('#5b326c', 0.18)
-      const flesh = toy('#e7dfc6', { rough: 0.44, clear: 0.35 })
-      const sl = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 24), [skin, flesh, flesh])
+      const skin = createFilipinoMaterial('eggplantWaxy')
+      const flesh = createRealisticFoodMaterial('powderyDust', { color: '#e6dec5' })
+      const slGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.12, 26, 2)
+      applyOrganicDisplacement(slGeo, { amplitude: 0.01, frequency: 8, octaves: 2, seed: 71 })
+      const sl = mesh(slGeo, [skin, flesh, flesh])
       sl.scale.set(1.12, 1, 0.88)
       sl.position.y = 0.06
       g.add(sl)
@@ -516,29 +593,24 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'sitaw': {
-      const m = glossy('#5a9c46', 0.24)
-      for (const dz of [-0.08, 0, 0.08]) {
-        const bean = mesh(new THREE.CapsuleGeometry(0.036, 0.56, 6, 10), m)
-        bean.rotation.z = Math.PI / 2
-        bean.rotation.y = dz * 1.4
-        bean.position.set(0, 0.045, dz)
-        g.add(bean)
+      // Long slender slightly knobby ribbed string bean pods!
+      const m = createFilipinoMaterial('podSitaw')
+      for (const [dz, seed] of [[-0.08, 12], [0, 17], [0.08, 23]] as const) {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.32, 0.045, dz),
+          new THREE.Vector3(-0.06, 0.065, dz + (seed % 3 - 1) * 0.025),
+          new THREE.Vector3(0.32, 0.045, dz - 0.015),
+        ])
+        const bGeo = new THREE.TubeGeometry(curve, 18, 0.032, 10, false)
+        applyOrganicDisplacement(bGeo, { amplitude: 0.008, frequency: 14, octaves: 3, seed })
+        g.add(mesh(bGeo, m))
       }
       break
     }
 
     case 'rice': {
-      g.add(
-        buildHybridFoodMesh('rice', () => {
-          const rg = new THREE.Group()
-          const domeGeo = new THREE.SphereGeometry(0.56, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.54)
-          domeGeo.scale(1, 0.72, 1)
-          applyOrganicDisplacement(domeGeo, { amplitude: 0.018, frequency: 13.5, octaves: 3, asymmetry: 0.04, seed: 71 })
-          const dome = mesh(domeGeo, createRealisticFoodMaterial('powderyDust', { color: '#ffffff', map: getRice() }))
-          rg.add(dome)
-          return rg
-        }),
-      )
+      // HIGH-PRIORITY instanced 440-grain textured steamed rice mound (NO smooth white dome!)
+      g.add(createTexturedRiceMound({ garlic: false, grainCount: 440, radius: 0.55 }))
       break
     }
 
@@ -585,18 +657,18 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'nata': {
-      const m = glossy('#f5f7f2', 0.12, { opacity: 0.88 })
-      for (const [x, z] of [[0, 0], [0.16, 0.08], [-0.14, 0.06], [0.02, -0.15]]) {
-        const c = mesh(new RoundedBoxGeometry(0.14, 0.12, 0.14, 3, 0.035), m)
+      const m = createFilipinoMaterial('nataCube')
+      for (const [x, z, rot] of [[0, 0, 0.3], [0.16, 0.08, 1.1], [-0.14, 0.06, 2.0], [0.02, -0.15, 0.7]]) {
+        const c = mesh(new RoundedBoxGeometry(0.14, 0.12, 0.14, 3, 0.03), m)
         c.position.set(x, 0.07, z)
-        c.rotation.y = Math.random()
+        c.rotation.y = rot
         g.add(c)
       }
       break
     }
 
     case 'kaong': {
-      const m = glossy('#6cb85b', 0.14, { opacity: 0.9 })
+      const m = createFilipinoMaterial('kaongBead')
       for (const [x, z] of [[0, 0], [0.14, 0.09], [-0.13, 0.07], [0.04, -0.13]]) {
         const p = mesh(new THREE.SphereGeometry(0.085, 14, 12), m)
         p.scale.set(1.18, 0.78, 0.9)
@@ -607,20 +679,21 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'gulaman': {
-      const m = glossy('#d95248', 0.1, { opacity: 0.88 })
-      for (const [x, z] of [[0, 0], [0.15, 0.06], [-0.13, 0.09], [0.03, -0.14]]) {
+      const m = createFilipinoMaterial('pandanJelly', { color: '#d95248', opacity: 0.84 })
+      for (const [x, z, rot] of [[0, 0, 0.2], [0.15, 0.06, 1.0], [-0.13, 0.09, 2.1], [0.03, -0.14, 0.6]]) {
         const c = mesh(new RoundedBoxGeometry(0.14, 0.12, 0.14, 2, 0.025), m)
         c.position.set(x, 0.065, z)
-        c.rotation.y = Math.random()
+        c.rotation.y = rot
         g.add(c)
       }
       break
     }
 
     case 'banana': {
-      const m = glossy('#e5b44c', 0.22)
+      const skin = createFilipinoMaterial('sabaPeel')
+      const flesh = createFilipinoMaterial('sabaFlesh')
       for (const [x, z] of [[-0.1, 0.04], [0.1, -0.05], [0.02, 0.12]]) {
-        const sl = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.065, 18), m)
+        const sl = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.065, 18), [skin, flesh, flesh])
         sl.position.set(x, 0.04, z)
         g.add(sl)
       }
@@ -628,15 +701,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'ube': {
-      const m = glossy('#8e60b8', 0.28)
-      const base = mesh(new THREE.SphereGeometry(0.24, 22, 16), m)
-      base.scale.set(1, 0.66, 1)
-      base.position.y = 0.12
-      g.add(base)
-      const swirl = mesh(new THREE.SphereGeometry(0.15, 18, 14), m)
-      swirl.scale.set(1, 0.8, 1)
-      swirl.position.y = 0.26
-      g.add(swirl)
+      g.add(createUbeHalayaScoop())
       break
     }
 
@@ -808,21 +873,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'tsokolate': {
-      // Cozy butter-cream ceramic mug with rich hot tablea cocoa & foam swirl (like Reference Image 3!)
-      const mug = mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.62, 28), ceramic('#f7ecd6'))
-      mug.position.y = 0.32
-      g.add(mug)
-      const handle = mesh(new THREE.TorusGeometry(0.15, 0.045, 10, 20, Math.PI), ceramic('#f7ecd6'))
-      handle.rotation.z = -Math.PI / 2
-      handle.position.set(0.34, 0.34, 0)
-      g.add(handle)
-      const cocoa = mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.08, 24), glossy('#5b321d', 0.12))
-      cocoa.position.y = 0.59
-      g.add(cocoa)
-      const foam = mesh(new THREE.SphereGeometry(0.18, 18, 12), toy('#f6e7d4', { rough: 0.36, clear: 0.42 }))
-      foam.scale.set(1, 0.42, 1)
-      foam.position.y = 0.64
-      g.add(foam)
+      g.add(createTsokolateMug())
       break
     }
 
@@ -1069,27 +1120,37 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     // ── Intricate Realistic Filipino Ingredients for 10 New Classics ──
 
     case 'ginger': {
-      // Knobby branched organic ginger root (luya)
-      const gMat = matte('#ffffff', 0.82, { map: getGingerSkin(), bumpScale: 0.022 })
-      const main = mesh(wobble(new THREE.CapsuleGeometry(0.11, 0.38, 8, 16), 0.028, 7, 3), gMat)
-      main.rotation.z = Math.PI / 2 - 0.15
-      main.position.y = 0.12
+      // Knobby branched organic ginger root with papery wrinkled skin (0.80–0.94) & fibrous cut tip!
+      const gMat = createFilipinoMaterial('gingerSkin')
+      const mainGeo = new THREE.CapsuleGeometry(0.11, 0.38, 12, 20)
+      mainGeo.rotateZ(Math.PI / 2 - 0.15)
+      applyOrganicDisplacement(mainGeo, { amplitude: 0.028, frequency: 8.5, octaves: 4, ridgeWeight: 0.35, seed: 31 })
+      const main = mesh(mainGeo, gMat)
+      main.position.y = 0.13
       g.add(main)
-      const knob1 = mesh(wobble(new THREE.CapsuleGeometry(0.085, 0.18, 6, 12), 0.02, 8, 5), gMat)
+      const knob1Geo = new THREE.CapsuleGeometry(0.082, 0.2, 10, 16)
+      applyOrganicDisplacement(knob1Geo, { amplitude: 0.022, frequency: 9, octaves: 3, seed: 35 })
+      const knob1 = mesh(knob1Geo, gMat)
       knob1.rotation.set(0.25, 0.6, 0.8)
       knob1.position.set(0.14, 0.18, 0.11)
       g.add(knob1)
-      const knob2 = mesh(wobble(new THREE.SphereGeometry(0.095, 14, 12), 0.02, 7, 8), gMat)
+      const knob2Geo = new THREE.SphereGeometry(0.098, 18, 14)
+      applyOrganicDisplacement(knob2Geo, { amplitude: 0.02, frequency: 9, octaves: 3, seed: 39 })
+      const knob2 = mesh(knob2Geo, gMat)
       knob2.position.set(-0.18, 0.14, -0.08)
       g.add(knob2)
+      const cutTip = mesh(new THREE.CircleGeometry(0.082, 14), createFilipinoMaterial('gingerFlesh'))
+      cutTip.rotation.y = Math.PI / 2
+      cutTip.position.set(0.28, 0.16, 0.02)
+      g.add(cutTip)
       break
     }
 
     case 'ginger-slices': {
-      const flesh = matte('#f4df9b', 0.72)
-      const rim = matte('#cfa870', 0.82)
+      const flesh = createFilipinoMaterial('gingerFlesh')
+      const rim = createFilipinoMaterial('gingerSkin')
       for (const [x, z, rot] of [[-0.12, 0.05, 0.2], [0.1, -0.04, 1.1], [0.02, 0.12, 2.0]]) {
-        const sl = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), [rim, flesh, flesh])
+        const sl = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 18), [rim, flesh, flesh])
         sl.scale.set(1.2, 1, 0.82)
         sl.position.set(x, 0.03, z)
         sl.rotation.y = rot
@@ -1100,20 +1161,32 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'papaya':
     case 'papaya-wedge': {
-      const skin = matte('#5e8f42', 0.72)
-      const flesh = matte('#dfecbf', 0.65)
+      const skin = createFilipinoMaterial('papayaRind')
+      const flesh = createFilipinoMaterial('papayaFlesh')
       if (id === 'papaya') {
-        const body = mesh(wobble(new THREE.SphereGeometry(0.28, 22, 16), 0.015, 5, 2), skin)
-        body.scale.set(1.38, 0.85, 0.92)
+        const bodyGeo = new THREE.SphereGeometry(0.28, 32, 22)
+        bodyGeo.scale(1.38, 0.85, 0.92)
+        // Subtle longitudinal green papaya ridges!
+        const pos = bodyGeo.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i)
+          const z = pos.getZ(i)
+          const ang = Math.atan2(z, y)
+          const r = 1 + Math.sin(ang * 5) * 0.04
+          pos.setY(i, y * r)
+          pos.setZ(i, z * r)
+        }
+        applyOrganicDisplacement(bodyGeo, { amplitude: 0.015, frequency: 5.5, octaves: 3, seed: 52 })
+        const body = mesh(bodyGeo, skin)
         body.position.y = 0.23
         g.add(body)
       } else {
         const w = mesh(
-          new THREE.CylinderGeometry(0.26, 0.26, 0.14, 18, 1, false, 0, Math.PI * 0.65),
+          new THREE.CylinderGeometry(0.26, 0.26, 0.14, 22, 1, false, 0, Math.PI * 0.65),
           [skin, flesh, flesh],
         )
         w.rotation.z = Math.PI / 2
-        w.position.y = 0.1
+        w.position.y = 0.11
         g.add(w)
       }
       break
@@ -1121,18 +1194,22 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'potato':
     case 'potato-cube': {
-      const skin = matte('#ffffff', 0.86, { map: getPotatoSkin(), bumpScale: 0.02 })
+      const skin = createFilipinoMaterial('potatoSkin')
       if (id === 'potato') {
-        const p = mesh(wobble(new THREE.SphereGeometry(0.25, 22, 16), 0.026, 5, 4), skin)
-        p.scale.set(1.32, 0.84, 0.96)
-        p.position.y = 0.2
+        const pGeo = new THREE.SphereGeometry(0.26, 32, 22)
+        pGeo.scale(1.32, 0.84, 0.96)
+        applyOrganicDisplacement(pGeo, { amplitude: 0.032, frequency: 5.2, octaves: 4, asymmetry: 0.12, seed: 64 })
+        const p = mesh(pGeo, skin)
+        p.position.y = 0.21
         g.add(p)
       } else {
-        const flesh = matte('#f0d894', 0.72)
-        for (const [x, z] of [[-0.1, 0.04], [0.12, -0.05], [0.02, 0.13]]) {
-          const c = mesh(wobble(new RoundedBoxGeometry(0.18, 0.16, 0.18, 3, 0.035), 0.012, 8, 2), flesh)
-          c.position.set(x, 0.08, z)
-          c.rotation.y = Math.random()
+        const flesh = createFilipinoMaterial('potatoFlesh')
+        for (const [x, z, rot] of [[-0.1, 0.04, 0.3], [0.12, -0.05, 1.4], [0.02, 0.13, 2.2]]) {
+          const cGeo = new RoundedBoxGeometry(0.18, 0.16, 0.18, 4, 0.035)
+          applyOrganicDisplacement(cGeo, { amplitude: 0.015, frequency: 9, octaves: 3, seed: 68 })
+          const c = mesh(cGeo, flesh)
+          c.position.set(x, 0.085, z)
+          c.rotation.y = rot
           g.add(c)
         }
       }
@@ -1141,24 +1218,32 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'bell-pepper':
     case 'bell-pepper-strip': {
-      const col = '#d44334'
+      const pMat = createFilipinoMaterial('bellPepperWaxy')
       if (id === 'bell-pepper') {
-        const pMat = toy(col, { rough: 0.42, clear: 0.25 })
         for (let i = 0; i < 4; i++) {
           const a = (i / 4) * Math.PI * 2
-          const lobe = mesh(new THREE.SphereGeometry(0.16, 16, 14), pMat)
-          lobe.scale.set(1, 1.32, 1)
-          lobe.position.set(Math.cos(a) * 0.085, 0.21, Math.sin(a) * 0.085)
+          const lGeo = new THREE.SphereGeometry(0.165, 22, 16)
+          lGeo.scale(1, 1.32, 1)
+          applyOrganicDisplacement(lGeo, { amplitude: 0.012, frequency: 5, octaves: 2, seed: 10 + i })
+          const lobe = mesh(lGeo, pMat)
+          lobe.position.set(Math.cos(a) * 0.082, 0.21, Math.sin(a) * 0.082)
           g.add(lobe)
         }
-        const stem = mesh(new THREE.CylinderGeometry(0.025, 0.038, 0.12, 8), matte('#4a7a36'))
+        const stem = mesh(new THREE.CylinderGeometry(0.024, 0.042, 0.12, 10), createFilipinoMaterial('leafKangkong'))
         stem.position.y = 0.42
         g.add(stem)
       } else {
-        const rMat = toy('#d44334', { rough: 0.48 })
-        const gMat = toy('#569442', { rough: 0.48 })
+        const gMat = createFilipinoMaterial('chiliGreenWaxy')
+        const pith = createFilipinoMaterial('potatoFlesh', { color: '#f4ebe1' })
         for (const [dx, dz, isR] of [[-0.1, 0.04, true], [0.1, -0.04, false], [0, 0.1, true]] as const) {
-          const st = mesh(new RoundedBoxGeometry(0.28, 0.055, 0.08, 2, 0.02), isR ? rMat : gMat)
+          const st = mesh(new RoundedBoxGeometry(0.28, 0.055, 0.08, 2, 0.02), [
+            isR ? pMat : gMat,
+            isR ? pMat : gMat,
+            pith,
+            isR ? pMat : gMat,
+            isR ? pMat : gMat,
+            isR ? pMat : gMat,
+          ])
           st.position.set(dx, 0.04, dz)
           st.rotation.y = dx * 3
           g.add(st)
@@ -1171,106 +1256,127 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     case 'eggplant-charred': {
       const isChar = id === 'eggplant-charred'
       const bodyMat = isChar
-        ? matte('#ffffff', 0.85, { map: getCharEggplant(), bumpScale: 0.024 })
-        : cookable(toy('#5a2d6b', { rough: 0.42, clear: 0.22 }), '#362336')
-      const pts = [
-        new THREE.Vector2(0, -0.44),
-        new THREE.Vector2(0.16, -0.36),
-        new THREE.Vector2(0.21, -0.1),
-        new THREE.Vector2(0.17, 0.22),
-        new THREE.Vector2(0.1, 0.4),
-        new THREE.Vector2(0, 0.44),
-      ]
-      const body = mesh(wobble(new THREE.LatheGeometry(pts, 22), 0.014, 7, 3), bodyMat)
-      body.rotation.z = Math.PI / 2
-      body.position.y = 0.18
+        ? createFilipinoMaterial('eggplantCharred', { vertexColors: true })
+        : createFilipinoMaterial('eggplantWaxy', { cookedColor: '#332420' })
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.44, 0.19, 0.02),
+        new THREE.Vector3(-0.1, 0.2, -0.04),
+        new THREE.Vector3(0.22, 0.19, -0.02),
+        new THREE.Vector3(0.42, 0.22, 0.03),
+      ])
+      const bodyGeo = new THREE.TubeGeometry(curve, 28, 0.175, 20, false)
+      // Natural slender teardrop taper toward stem!
+      const pos = bodyGeo.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i)
+        const frac = THREE.MathUtils.clamp((x + 0.44) / 0.86, 0, 1)
+        const taper = 1.08 - frac * 0.48
+        pos.setY(i, 0.19 + (pos.getY(i) - 0.19) * taper)
+        pos.setZ(i, pos.getZ(i) * taper)
+      }
+      applyOrganicDisplacement(bodyGeo, {
+        amplitude: isChar ? 0.032 : 0.015,
+        frequency: isChar ? 10 : 6,
+        octaves: 4,
+        ridgeWeight: isChar ? 0.62 : 0.15,
+        seed: isChar ? 88 : 82,
+        bakeCavityAO: isChar,
+      })
+      const body = mesh(bodyGeo, bodyMat)
       g.add(body)
-      const cap = mesh(new THREE.ConeGeometry(0.12, 0.16, 6), matte('#4e7b38'))
+      const cap = mesh(new THREE.ConeGeometry(0.11, 0.16, 6), createFilipinoMaterial('leafKangkong', { color: '#456b30' }))
       cap.rotation.z = -Math.PI / 2
-      cap.position.set(0.45, 0.18, 0)
+      cap.position.set(0.47, 0.22, 0.03)
       g.add(cap)
       break
     }
 
     case 'eggplant-omelet': {
-      // Flattened golden beaten-egg tortang talong patty with charred eggplant stem!
-      const eggMat = cookable(matte('#f5d572', 0.68), '#c78c36')
-      const patty = mesh(wobble(new THREE.CylinderGeometry(0.46, 0.48, 0.12, 24), 0.03, 6, 4), eggMat)
-      patty.scale.set(1.42, 1, 0.72)
-      patty.position.y = 0.07
-      g.add(patty)
-      const stem = mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.26, 8), matte('#4c7636'))
-      stem.rotation.z = Math.PI / 2
-      stem.position.set(0.72, 0.08, 0)
-      g.add(stem)
+      g.add(createTortangTalongPatty())
       break
     }
 
     case 'saba-whole': {
-      // Plump angular Philippine saba banana!
-      const skin = matte('#d9b44a', 0.76)
+      // Chunky slightly angular curved saba banana with 5 longitudinal ridges & matte-waxy flecked peel!
+      const skin = createFilipinoMaterial('sabaPeel')
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.34, 0.12, 0.04),
-        new THREE.Vector3(0, 0.18, -0.05),
-        new THREE.Vector3(0.34, 0.11, 0.04),
+        new THREE.Vector3(-0.34, 0.13, 0.05),
+        new THREE.Vector3(0, 0.2, -0.05),
+        new THREE.Vector3(0.34, 0.12, 0.05),
       ])
-      g.add(mesh(new THREE.TubeGeometry(curve, 16, 0.11, 6, false), skin))
+      const sGeo = new THREE.TubeGeometry(curve, 22, 0.115, 5, false)
+      applyOrganicDisplacement(sGeo, { amplitude: 0.014, frequency: 7.5, octaves: 3, ridgeWeight: 0.25, seed: 47 })
+      g.add(mesh(sGeo, skin))
+      const tipMat = createFilipinoMaterial('eggplantCharred')
+      for (const tx of [-0.35, 0.35]) {
+        const t = mesh(new THREE.SphereGeometry(0.038, 8, 6), tipMat)
+        t.position.set(tx, 0.125, 0.05)
+        g.add(t)
+      }
       break
     }
 
     case 'beef-tapa-raw':
     case 'beef-tapa': {
-      const isRaw = id === 'beef-tapa-raw'
-      const mat = isRaw
-        ? cookable(matte('#8a4236', 0.68), '#5c2c18')
-        : toy('#ffffff', { map: getMeatTex('#5c2c18'), rough: 0.56, clear: 0.12 })
-      for (const [dz, rot] of [[-0.12, 0.14], [0.12, -0.12]]) {
-        const strip = mesh(wobble(new RoundedBoxGeometry(0.66, 0.08, 0.22, 3, 0.03), 0.016, 8, 2), mat)
-        strip.position.set(0, 0.05, dz)
-        strip.rotation.y = rot
-        g.add(strip)
-      }
+      g.add(createCurledBeefTapa(id === 'beef-tapa-raw'))
       break
     }
 
     case 'beef-cube-raw':
     case 'beef-cube': {
       const isRaw = id === 'beef-cube-raw'
-      const mat = isRaw
-        ? cookable(matte('#96423c', 0.68), '#6b361e')
-        : toy('#ffffff', { map: getMeatTex('#6b361e'), rough: 0.52, clear: 0.14 })
-      const cube = mesh(wobble(new RoundedBoxGeometry(0.38, 0.3, 0.36, 3, 0.07), 0.022, 7, 3), mat)
+      const mat = createFilipinoMaterial('beefShankFibrous', {
+        color: isRaw ? '#9e473f' : '#ffffff',
+        cookedColor: isRaw ? '#6b361e' : undefined,
+        vertexColors: true,
+      })
+      const cGeo = new RoundedBoxGeometry(0.38, 0.3, 0.36, 5, 0.07)
+      applyOrganicDisplacement(cGeo, {
+        amplitude: 0.032,
+        frequency: 8.5,
+        octaves: 4,
+        ridgeWeight: 0.45,
+        seed: 57,
+        bakeCavityAO: true,
+      })
+      const cube = mesh(cGeo, mat)
       cube.position.y = 0.16
       g.add(cube)
       break
     }
 
     case 'chicharon': {
-      // Airy blistered crispy golden pork cracklings!
-      const mat = matte('#e0b36a', 0.78, { map: getPastry(), bumpScale: 0.028 })
-      for (const [x, z, r] of [[0, 0, 0.14], [0.16, 0.08, 0.11], [-0.14, 0.1, 0.12], [0.05, -0.15, 0.11]]) {
-        const cr = mesh(wobble(new THREE.DodecahedronGeometry(r, 1), 0.032, 9, 4), mat)
+      const mat = createRealisticFoodMaterial('friedBatter', { color: '#e2b268' })
+      for (const [x, z, r, rot] of [[0, 0, 0.14, 0.3], [0.16, 0.08, 0.11, 1.2], [-0.14, 0.1, 0.12, 2.1], [0.05, -0.15, 0.11, 0.8]]) {
+        const crGeo = new THREE.DodecahedronGeometry(r, 2)
+        applyOrganicDisplacement(crGeo, { amplitude: 0.036, frequency: 12, octaves: 3, ridgeWeight: 0.72, seed: 33 })
+        const cr = mesh(crGeo, mat)
         cr.scale.set(1.25, 0.55, 0.95)
         cr.position.set(x, 0.06, z)
-        cr.rotation.y = Math.random() * Math.PI
+        cr.rotation.y = rot
         g.add(cr)
       }
       break
     }
 
     case 'malunggay': {
-      // Delicate clusters of tiny oval Filipino malunggay leaves on tender twigs
-      const leafMat = matte('#4d8d40', 0.78, { map: getLeafTex('#4d8d40') })
-      const stem = mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.58, 8), matte('#5c9448'))
+      // Tiny clustered oval leaflets along slender branching stems with translucent green sheen!
+      const leafMat = createFilipinoMaterial('leafMalunggay', { side: THREE.DoubleSide })
+      const stemMat = createFilipinoMaterial('podSitaw')
+      const stem = mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.62, 8), stemMat)
       stem.rotation.z = Math.PI / 2
       stem.position.y = 0.06
       g.add(stem)
       for (let i = -2; i <= 2; i++) {
         for (const side of [-1, 1]) {
-          const lf = mesh(new THREE.SphereGeometry(0.075, 10, 8), leafMat)
-          lf.scale.set(1.2, 0.22, 0.82)
-          lf.position.set(i * 0.11, 0.07, side * 0.11)
-          lf.rotation.y = side * 0.4
+          const twig = mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.13, 6), stemMat)
+          twig.rotation.x = side * Math.PI * 0.45
+          twig.position.set(i * 0.11, 0.062, side * 0.06)
+          g.add(twig)
+          const lf = mesh(new THREE.SphereGeometry(0.062, 12, 8), leafMat)
+          lf.scale.set(1.25, 0.18, 0.85)
+          lf.position.set(i * 0.11, 0.072, side * 0.12)
+          lf.rotation.set(side * 0.15, side * 0.4, 0.1)
           g.add(lf)
         }
       }
@@ -1278,80 +1384,44 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'garlic-rice': {
-      const dome = mesh(
-        new THREE.SphereGeometry(0.56, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.54),
-        matte('#faf2d8', 0.82, { map: getRice(), bumpScale: 0.02 }),
-      )
-      dome.scale.set(1, 0.72, 1)
-      g.add(dome)
-      const chipMat = matte('#c98c3c', 0.72)
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        const c = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 8), chipMat)
-        c.position.set(Math.cos(a) * 0.22, 0.36 + (i % 2) * 0.03, Math.sin(a) * 0.22)
-        g.add(c)
-      }
+      // Golden garlic sinangag with 440 individual displaced grains + garlic chips & scallion flecks!
+      g.add(createTexturedRiceMound({ garlic: true, grainCount: 440, radius: 0.55 }))
       break
     }
 
     case 'turon-raw':
     case 'turon': {
-      const isRaw = id === 'turon-raw'
-      const geo = new THREE.CapsuleGeometry(0.165, 0.96, 8, 20)
-      geo.rotateZ(Math.PI / 2)
-      const mat = isRaw
-        ? cookable(matte('#f5ebd4', 0.8), '#a85a1c')
-        : glossy('#ffffff', 0.24, { map: getPastry(), bumpScale: 0.02 })
-      const roll = mesh(geo, mat)
-      roll.position.y = 0.16
-      g.add(roll)
-      if (!isRaw) {
-        // Crackly amber caramel glaze ribbons drizzled over the fried turon
-        const glaze = glossy('#8c3810', 0.16)
-        for (const dx of [-0.28, 0, 0.28]) {
-          const rib = mesh(new THREE.TorusGeometry(0.168, 0.02, 8, 18, Math.PI), glaze)
-          rib.rotation.y = Math.PI / 2
-          rib.position.set(dx, 0.16, 0)
-          g.add(rib)
-        }
-      }
+      g.add(createCaramelizedTuron(id === 'turon-raw'))
       break
     }
 
     case 'canton-noodles':
     case 'palabok-noodles': {
-      // Tangled sculpted nest of real coiled noodle strands!
-      const isPal = id === 'palabok-noodles'
-      const nMat = matte(isPal ? '#f5ead6' : '#e6b858', isPal ? 0.72 : 0.64)
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2
-        const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(Math.cos(a) * 0.42, 0.08 + (i % 3) * 0.06, Math.sin(a) * 0.42),
-          new THREE.Vector3(Math.cos(a + 1.1) * 0.25, 0.22 + (i % 2) * 0.08, Math.sin(a + 1.1) * 0.25),
-          new THREE.Vector3(Math.cos(a + 2.4) * 0.44, 0.1 + (i % 3) * 0.05, Math.sin(a + 2.4) * 0.44),
-        ])
-        g.add(mesh(new THREE.TubeGeometry(curve, 18, isPal ? 0.03 : 0.036, 8, false), nMat))
-      }
+      g.add(createWavyNoodleNest(id === 'palabok-noodles' ? 'palabok' : 'canton'))
       break
     }
 
     case 'pandan-jelly': {
-      const m = glossy('#4ba65c', 0.22, { opacity: 0.9 })
-      for (const [x, z] of [[0, 0], [0.16, 0.08], [-0.14, 0.07], [0.04, -0.15]]) {
-        const c = mesh(new RoundedBoxGeometry(0.15, 0.14, 0.15, 2, 0.025), m)
+      const m = createFilipinoMaterial('pandanJelly')
+      for (const [x, z, rot] of [[0, 0, 0.4], [0.16, 0.08, 1.3], [-0.14, 0.07, 2.2], [0.04, -0.15, 0.8]]) {
+        const c = mesh(new RoundedBoxGeometry(0.15, 0.14, 0.15, 3, 0.025), m)
         c.position.set(x, 0.075, z)
-        c.rotation.y = Math.random()
+        c.rotation.y = rot
         g.add(c)
       }
       break
     }
 
     case 'buko-strips': {
-      const m = toy('#f8f9f4', { rough: 0.42, clear: 0.2 })
-      for (let i = 0; i < 4; i++) {
-        const arc = mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 16, Math.PI * 1.1), m)
-        arc.rotation.set(Math.PI / 2, 0, i * 1.4)
-        arc.position.set((i - 1.5) * 0.08, 0.045 + (i % 2) * 0.02, (i % 2) * 0.08)
+      // Thin curved white coconut strips with subtle fibrous grain!
+      const m = createFilipinoMaterial('bukoStrip')
+      for (let i = 0; i < 5; i++) {
+        const arcGeo = new THREE.TorusGeometry(0.135, 0.026, 8, 18, Math.PI * 1.15)
+        arcGeo.scale(1, 0.55, 1)
+        applyOrganicDisplacement(arcGeo, { amplitude: 0.006, frequency: 12, octaves: 2, seed: 30 + i })
+        const arc = mesh(arcGeo, m)
+        arc.rotation.set(Math.PI / 2 + (i % 2) * 0.14, 0, i * 1.25)
+        arc.position.set((i - 2) * 0.065, 0.045 + (i % 2) * 0.018, (i % 3 - 1) * 0.07)
         g.add(arc)
       }
       break
@@ -1481,16 +1551,20 @@ export function buildVessel(kind: VesselKind): BuiltVessel {
   }
 
   if (kind === 'sizzling') {
-    // Classic Filipino cast-iron oval sizzling plate resting on warm wood underliner!
-    const wood = mesh(new THREE.CylinderGeometry(1.68, 1.75, 0.16, 44), toy('#c98f5c', { map: getWood(), rough: 0.62 }))
+    // Matte heat-darkened cast-iron oval sizzling platter with faint grease sheen on warm wood underliner!
+    const wood = mesh(
+      new THREE.CylinderGeometry(1.68, 1.75, 0.16, 44),
+      createRealisticFoodMaterial('woodBoard', { color: '#c48a55' }),
+    )
     wood.scale.set(1.24, 1, 0.86)
     wood.position.y = 0.08
     g.add(wood)
-    const iron = mesh(new THREE.CylinderGeometry(1.42, 1.32, 0.16, 44), castIron())
+    const ironMat = createFilipinoMaterial('castIronGreasy')
+    const iron = mesh(new THREE.CylinderGeometry(1.42, 1.32, 0.16, 44), ironMat)
     iron.scale.set(1.24, 1, 0.86)
     iron.position.y = 0.22
     g.add(iron)
-    const rim = mesh(new THREE.TorusGeometry(1.4, 0.055, 12, 44), castIron())
+    const rim = mesh(new THREE.TorusGeometry(1.4, 0.055, 12, 44), ironMat)
     rim.rotation.x = Math.PI / 2
     rim.scale.set(1.24, 0.86, 1)
     rim.position.y = 0.31

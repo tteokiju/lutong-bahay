@@ -113,7 +113,8 @@ export const ModelsGallery: React.FC<ModelsGalleryProps> = ({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return catalog.filter((item) => {
-      if (category !== 'all' && item.category !== category) return false
+      if (category === 'upgraded' && !item.upgraded) return false
+      if (category !== 'all' && category !== 'upgraded' && item.category !== category) return false
       if (q && !item.name.toLowerCase().includes(q) && !item.id.toLowerCase().includes(q)) return false
       return true
     })

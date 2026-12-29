@@ -309,7 +309,7 @@ export default function App() {
     if (debugParam === 'materials') {
       setMode('debug')
       controller.showMaterialDebug()
-    } else if (debugParam === 'models') {
+    } else if (debugParam === 'models' || debugParam === 'filipino') {
       setMode('gallery')
       controller.setPaused(true)
     }
@@ -923,6 +923,9 @@ export default function App() {
 
       {mode === 'gallery' && (
         <ModelsGallery
+          initialCategory={
+            new URLSearchParams(window.location.search).get('debug') === 'filipino' ? 'upgraded' : 'all'
+          }
           graphicsQuality={settings.graphicsQuality}
           onChangeQuality={(q) => setSettings((s) => ({ ...s, graphicsQuality: q }))}
           onClose={() => {

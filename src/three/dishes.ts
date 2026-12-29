@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { PLATE_STYLES } from '../data/recipes'
 import type { DishId, PlateStyleId } from '../types'
+import { createFilipinoMaterial } from './filipinoFoodPresets'
+import { clampInsideVesselXZ, groundObjectToY } from './grounding'
 import {
   buildCeramicBowl,
   buildCeramicPlate,
@@ -9,12 +11,9 @@ import {
   buildVessel,
   getWood,
 } from './ingredients'
-import { ceramic, glossy, gradientY, liquidMat, mesh, metal, shade, toy } from './materials'
-import { clampInsideVesselXZ, groundObjectToY } from './grounding'
-import { createShavedIceTexture, createSpeckleTexture, createTileBacksplashTexture } from './textures'
-
-let shavedIceTex: THREE.Texture | null = null
-const getShavedIce = () => (shavedIceTex ||= createShavedIceTexture())
+import { ceramic, glassMat, glossy, gradientY, liquidMat, mesh, metal, shade, toy } from './materials'
+import { applyOrganicDisplacement } from './proceduralGeometry'
+import { createSpeckleTexture, createTileBacksplashTexture } from './textures'
 
 export interface BuiltDish {
   group: THREE.Group
@@ -119,8 +118,10 @@ export function buildFinishedDish(
     bowl.position.set(-0.14, 0.14, -0.08)
     group.add(bowl)
 
-    const brothCol = variantId === 'calamansi' ? '#d4b448' : '#d89b4b'
-    const broth = mesh(new THREE.CylinderGeometry(1.3, 1.04, 0.14, 48), liquidMat(brothCol, 0.92))
+    const broth = mesh(
+      new THREE.CylinderGeometry(1.3, 1.04, 0.14, 48),
+      createFilipinoMaterial('brothSinigang'),
+    )
     broth.position.set(-0.14, 0.92, -0.08)
     group.add(broth)
     liquidMesh = broth
@@ -138,11 +139,12 @@ export function buildFinishedDish(
     group.add(radish)
     biteParts.push(radish)
 
-    const tomato = buildIngredient('tomato-wedge')
-    tomato.scale.setScalar(1.22)
-    tomato.position.set(-0.54, 0.94, -0.4)
-    group.add(tomato)
-    biteParts.push(tomato)
+    const okra = buildIngredient('okra')
+    okra.scale.setScalar(1.18)
+    okra.position.set(-0.54, 0.94, -0.36)
+    okra.rotation.y = 0.6
+    group.add(okra)
+    biteParts.push(okra)
 
     const kangkong = buildIngredient('kangkong')
     kangkong.scale.setScalar(1.16)
@@ -150,11 +152,12 @@ export function buildFinishedDish(
     group.add(kangkong)
     biteParts.push(kangkong)
 
-    const topAccent = buildIngredient(variantId === 'hipon' ? 'shrimp' : 'chili-green')
-    topAccent.scale.setScalar(1.14)
-    topAccent.position.set(-0.22, 0.96, 0.38)
-    group.add(topAccent)
-    biteParts.push(topAccent)
+    const sitaw = buildIngredient('sitaw')
+    sitaw.scale.setScalar(1.12)
+    sitaw.position.set(-0.22, 0.96, 0.38)
+    sitaw.rotation.y = -0.45
+    group.add(sitaw)
+    biteParts.push(sitaw)
 
     // Side glossy wooden spoon resting on tray
     const spoon = mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.45, 14), glossy('#b87d48', 0.26))
@@ -169,26 +172,27 @@ export function buildFinishedDish(
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'leche-flan') {
-    // Reference Image 1 aesthetic: sleek customizable plate, gradient custard, thick glossy dripping caramel!
+    // Leche Flan: silky custard with trapped micro-pore dimples (matte-satin, NOT plastic gloss!)
+    // resting in a shallow pool of dark translucent amber caramel syrup thickening toward the rim!
     const plate = buildStyledPlate(1.78, plateStyle || 'midnight-slate')
     group.add(plate)
 
     const isUbe = variantId === 'ube'
-    const pool = mesh(new THREE.CylinderGeometry(1.28, 1.36, 0.04, 48), glossy('#7e210a', 0.06))
+    const caramelMat = createFilipinoMaterial('caramelPool')
+    const pool = mesh(new THREE.CylinderGeometry(1.28, 1.36, 0.04, 48), caramelMat)
     pool.scale.set(1.18, 1, 0.88)
     pool.position.y = 0.13
     group.add(pool)
 
-    // 5 eat-by-bite wedges with smooth vertical custard gradient + glossy dripping caramel trails!
+    const custardMat = createFilipinoMaterial('custardPored', { vertexColors: true })
     const wedgeCount = 5
-    const caramelMat = glossy('#82200a', 0.05)
     for (let i = 0; i < wedgeCount; i++) {
       const start = (i / wedgeCount) * Math.PI * 2
       const seg = (Math.PI * 2) / wedgeCount
       const wg = new THREE.Group()
 
       const bodyGeo = gradientY(
-        new THREE.CylinderGeometry(0.84, 1.12, 0.86, 20, 8, false, start, seg),
+        new THREE.CylinderGeometry(0.84, 1.12, 0.86, 22, 8, false, start, seg),
         isUbe
           ? [
               [0, '#8d5fb3'],
@@ -204,19 +208,19 @@ export function buildFinishedDish(
               [1, '#a63e12'],
             ],
       )
-      const body = mesh(bodyGeo, glossy('#ffffff', 0.24, { vertexColors: true }))
+      const body = mesh(bodyGeo, custardMat)
       body.position.y = 0.56
       wg.add(body)
 
-      const cap = mesh(new THREE.CylinderGeometry(0.86, 0.88, 0.1, 20, 1, false, start, seg), caramelMat)
+      const cap = mesh(new THREE.CylinderGeometry(0.86, 0.88, 0.1, 22, 1, false, start, seg), caramelMat)
       cap.position.y = 1.02
       wg.add(cap)
 
-      // Thick glossy caramel drips flowing down the side of each wedge!
+      // Organic caramel drips flowing down the side of each wedge
       for (const offset of [0.28, 0.72]) {
         const a = start + seg * offset
         const len = 0.24 + ((i + Math.round(offset * 10)) % 3) * 0.18
-        const drip = mesh(new THREE.CapsuleGeometry(0.052, len, 8, 12), caramelMat)
+        const drip = mesh(new THREE.CapsuleGeometry(0.05, len, 8, 12), caramelMat)
         const r = 0.89 + len * 0.12
         drip.position.set(Math.sin(a) * r, 0.98 - len * 0.5, Math.cos(a) * r)
         drip.rotation.z = -Math.sin(a) * 0.28
@@ -232,34 +236,42 @@ export function buildFinishedDish(
     surfaceY = 1.08
     maxRadius = 0.96
   } else if (dishId === 'halo-halo') {
-    // Tall crystal-clear parfait glass packed with colorful Filipino sweets + shaved snow ice + ube & flan!
+    // Tall clear glass with slightly translucent icy crystalline shaved-ice volume (NOT solid white cone!)
+    // + visible layered jewel-toned mix-ins + soft melty ice cream crown!
     const v = buildVessel('glass')
     group.add(v.group)
 
-    // Colorful bottom sweet layers visible right through the glass!
-    const layerColors = ['#8c2e2d', '#f4f6ee', '#6cb85b', '#d95248', '#e5b44c']
-    layerColors.forEach((col, i) => {
+    // Visible layered jewel-toned mix-ins at bottom of glass (red beans, nata, kaong, gulaman, saba)!
+    const layerSpecs: Array<[string, number]> = [
+      ['#7f2424', 0.92],
+      ['#edf2e6', 0.84],
+      ['#5cb04c', 0.86],
+      ['#d6453c', 0.84],
+      ['#e5b44c', 0.92],
+    ]
+    layerSpecs.forEach(([col, op], i) => {
       const r = 0.52 + i * 0.042
       const ly = 0.34 + i * 0.16
-      const disc = mesh(new THREE.CylinderGeometry(r + 0.03, r, 0.16, 26), glossy(col, 0.18, { opacity: 0.92 }))
+      const discGeo = new THREE.CylinderGeometry(r + 0.03, r, 0.155, 28, 2)
+      applyOrganicDisplacement(discGeo, { amplitude: 0.012, frequency: 11, octaves: 2, seed: 20 + i })
+      const disc = mesh(discGeo, createFilipinoMaterial('nataCube', { color: col, opacity: op }))
       disc.position.y = ly
       group.add(disc)
     })
 
-    // Creamy evaporated milk & fluffy shaved snow ice mound
-    const ice = mesh(
-      new THREE.CylinderGeometry(0.84, 0.68, 0.88, 32),
-      toy('#ffffff', { map: getShavedIce(), rough: 0.5, clear: 0.22 }),
-    )
+    // Crystalline translucent shaved ice volume with granular sparkle breakup!
+    const iceMat = createFilipinoMaterial('shavedIceCrystal')
+    const iceGeo = new THREE.CylinderGeometry(0.84, 0.68, 0.88, 36, 8)
+    applyOrganicDisplacement(iceGeo, { amplitude: 0.024, frequency: 13, octaves: 3, ridgeWeight: 0.5, seed: 42 })
+    const ice = mesh(iceGeo, iceMat)
     ice.position.y = 1.46
     group.add(ice)
     liquidMesh = ice
 
-    const dome = mesh(
-      new THREE.SphereGeometry(0.84, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      toy('#ffffff', { map: getShavedIce(), rough: 0.48, clear: 0.22 }),
-    )
-    dome.scale.set(1, 0.62, 1)
+    const domeGeo = new THREE.SphereGeometry(0.84, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.54)
+    domeGeo.scale(1, 0.62, 1)
+    applyOrganicDisplacement(domeGeo, { amplitude: 0.036, frequency: 14, octaves: 4, ridgeWeight: 0.55, seed: 48 })
+    const dome = mesh(domeGeo, iceMat)
     dome.position.y = 1.88
     group.add(dome)
     biteParts.push(dome)
@@ -311,10 +323,21 @@ export function buildFinishedDish(
       group.add(ear)
     }
 
-    const broth = mesh(new THREE.CylinderGeometry(1.4, 1.1, 0.16, 48), liquidMat('#dec07c', 0.9))
+    const broth = mesh(
+      new THREE.CylinderGeometry(1.4, 1.1, 0.16, 48),
+      createFilipinoMaterial('brothBulalo'),
+    )
     broth.position.y = 0.8
     group.add(broth)
     liquidMesh = broth
+    // Subtle liquid meniscus contact ring around the central marrow shank!
+    const meniscus = mesh(
+      new THREE.TorusGeometry(0.56, 0.018, 8, 32),
+      createFilipinoMaterial('brothBulalo', { color: '#fff3cc', opacity: 0.55 }),
+    )
+    meniscus.rotation.x = Math.PI / 2
+    meniscus.position.set(-0.08, 0.885, 0.04)
+    group.add(meniscus)
 
     const shank = buildIngredient('beef-shank')
     shank.scale.setScalar(1.24)
@@ -361,7 +384,10 @@ export function buildFinishedDish(
     bowl.position.set(-0.18, 0.14, -0.06)
     group.add(bowl)
 
-    const stew = mesh(new THREE.CylinderGeometry(1.28, 1.02, 0.18, 48), liquidMat('#d47b2c', 0.98))
+    // Thick velvety golden-ochre peanut sauce with oily orange annatto marbling near the rim (matte-satin!)
+    const stewGeo = new THREE.CylinderGeometry(1.28, 1.02, 0.18, 48, 2)
+    applyOrganicDisplacement(stewGeo, { amplitude: 0.01, frequency: 6.5, octaves: 3, seed: 31 })
+    const stew = mesh(stewGeo, createFilipinoMaterial('sauceKareKare'))
     stew.position.set(-0.18, 0.88, -0.06)
     group.add(stew)
     liquidMesh = stew
@@ -436,7 +462,7 @@ export function buildFinishedDish(
     surfaceY = 0.28
     maxRadius = 1.24
   } else if (dishId === 'sisig') {
-    // Sizzling Sisig on oval cast-iron skillet + wood underliner!
+    // Sizzling Sisig on matte heat-darkened cast-iron platter: minced charred pork + raw glossy yolk in shallow nest!
     const v = buildVessel('sizzling')
     group.add(v.group)
 
@@ -448,17 +474,27 @@ export function buildFinishedDish(
     ]
     for (const [x, y, z] of spots) {
       const bits = buildIngredient('pork-bits')
-      bits.scale.setScalar(1.42)
+      bits.scale.setScalar(1.38)
       bits.position.set(x, y, z)
       group.add(bits)
       biteParts.push(bits)
     }
 
-    const egg = buildIngredient('egg-sunny')
-    egg.scale.setScalar(1.12)
-    egg.position.set(0, 0.48, 0.04)
-    group.add(egg)
-    biteParts.push(egg)
+    // Raw/slightly-set translucent egg yolk resting in a shallow center nest!
+    const nest = new THREE.Group()
+    const albumen = mesh(
+      new THREE.CylinderGeometry(0.32, 0.36, 0.032, 24),
+      createFilipinoMaterial('eggWhiteSatin', { opacity: 0.82 }),
+    )
+    albumen.position.y = 0.02
+    nest.add(albumen)
+    const rawYolk = buildIngredient('egg-yolk')
+    rawYolk.scale.setScalar(1.14)
+    rawYolk.position.y = 0.035
+    nest.add(rawYolk)
+    nest.position.set(0, 0.44, 0.04)
+    group.add(nest)
+    biteParts.push(nest)
 
     const onions = buildIngredient('onion-slices')
     onions.scale.setScalar(1.2)
@@ -558,7 +594,10 @@ export function buildFinishedDish(
     maxRadius = 1.0
   } else if (dishId === 'bicol-express') {
     group.add(buildStyledPlate(1.78, plateStyle))
-    const sauce = mesh(new THREE.CylinderGeometry(1.24, 1.16, 0.08, 44), liquidMat('#ebd2a0', 0.96))
+    // Rich creamy pale-cream/amber coconut sauce with red chili oil pooling organically at the rim!
+    const sauceGeo = new THREE.CylinderGeometry(1.24, 1.16, 0.08, 48, 2)
+    applyOrganicDisplacement(sauceGeo, { amplitude: 0.008, frequency: 6, octaves: 2, seed: 44 })
+    const sauce = mesh(sauceGeo, createFilipinoMaterial('sauceBicolExpress'))
     sauce.position.y = 0.15
     group.add(sauce)
     liquidMesh = sauce
@@ -586,7 +625,10 @@ export function buildFinishedDish(
   } else if (dishId === 'caldereta') {
     const bowl = buildCeramicBowl(1.44, 0.94, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#c44b2d')
     group.add(bowl)
-    const stew = mesh(new THREE.CylinderGeometry(1.32, 1.04, 0.18, 48), liquidMat('#b63c20', 0.98))
+    // Deep brick-red thick tomato-liver stew with uneven chunky roughness & subtle oil droplets!
+    const stewGeo = new THREE.CylinderGeometry(1.32, 1.04, 0.18, 48, 3)
+    applyOrganicDisplacement(stewGeo, { amplitude: 0.016, frequency: 8, octaves: 3, ridgeWeight: 0.25, seed: 59 })
+    const stew = mesh(stewGeo, createFilipinoMaterial('sauceCaldereta'))
     stew.position.y = 0.8
     group.add(stew)
     liquidMesh = stew
@@ -609,17 +651,17 @@ export function buildFinishedDish(
     group.add(pot)
     biteParts.push(pot)
 
+    const car = buildIngredient('carrot-bits')
+    car.scale.setScalar(1.25)
+    car.position.set(-0.38, 0.88, 0.28)
+    group.add(car)
+    biteParts.push(car)
+
     const pep = buildIngredient('bell-pepper-strip')
     pep.scale.setScalar(1.2)
-    pep.position.set(-0.28, 0.9, 0.36)
+    pep.position.set(0.06, 0.91, 0.36)
     group.add(pep)
     biteParts.push(pep)
-
-    const chz = buildIngredient('cheese-grated')
-    chz.scale.setScalar(1.25)
-    chz.position.set(0, 0.94, 0)
-    group.add(chz)
-    biteParts.push(chz)
 
     surfaceY = 0.94
     maxRadius = 1.02
@@ -773,11 +815,25 @@ export function buildFinishedDish(
     surfaceY = 0.34
     maxRadius = 1.24
   } else {
-    // Buko Pandan in chilled glass/ceramic dessert bowl!
-    const bowl = buildCeramicBowl(1.38, 0.94, styleDef ? styleDef.baseHex : '#ffffff', styleDef ? styleDef.rimHex : '#579c5b')
-    group.add(bowl)
-    const cream = mesh(new THREE.CylinderGeometry(1.26, 0.98, 0.2, 48), liquidMat('#e6f2df', 0.98))
-    cream.position.y = 0.8
+    // Buko Pandan in chilled clear glass bowl with pale green creamy liquid, translucent emerald jelly & fibrous buko strips!
+    const glassPts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(0.58, 0),
+      new THREE.Vector2(0.66, 0.12),
+      new THREE.Vector2(1.16, 0.44),
+      new THREE.Vector2(1.36, 0.92),
+      new THREE.Vector2(1.29, 0.95),
+      new THREE.Vector2(1.08, 0.46),
+      new THREE.Vector2(0.56, 0.16),
+      new THREE.Vector2(0, 0.16),
+    ]
+    const clearBowl = new THREE.Mesh(new THREE.LatheGeometry(glassPts, 48), glassMat('#eef8f1', 0.36))
+    group.add(clearBowl)
+    const cream = mesh(
+      new THREE.CylinderGeometry(1.22, 0.92, 0.56, 48),
+      createFilipinoMaterial('sauceBukoPandan'),
+    )
+    cream.position.y = 0.56
     group.add(cream)
     liquidMesh = cream
 
@@ -786,16 +842,16 @@ export function buildFinishedDish(
       [0.34, -0.22, 'buko-strips'],
       [-0.24, 0.36, 'nata'],
       [0.32, 0.3, 'pandan-jelly'],
-      [0, 0, 'ice-cream'],
+      [0, 0, 'buko-strips'],
     ] as const) {
       const it = buildIngredient(id)
-      it.scale.setScalar(1.2)
-      it.position.set(x, 0.88, z)
+      it.scale.setScalar(1.22)
+      it.position.set(x, 0.85, z)
       group.add(it)
       biteParts.push(it)
     }
 
-    surfaceY = 0.94
+    surfaceY = 0.9
     maxRadius = 1.0
   }
 

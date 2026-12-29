@@ -20,17 +20,19 @@ import { mesh } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels } from './proceduralGeometry'
 import { ALL_FOOD_PRESETS, createRealisticFoodMaterial } from './stylizedFoodMaterials'
 
-export type GalleryCategory = 'all' | 'dishes' | 'ingredients' | 'decor' | 'cookware' | 'materials'
+export type GalleryCategory = 'all' | 'upgraded' | 'dishes' | 'ingredients' | 'decor' | 'cookware' | 'materials'
 
 export interface GalleryModelItem {
   id: string
   name: string
-  category: Exclude<GalleryCategory, 'all'>
+  category: Exclude<GalleryCategory, 'all' | 'upgraded'>
+  upgraded?: boolean
   subtitle?: string
   build: () => THREE.Object3D
 }
 
 export const GALLERY_CATEGORIES: Array<{ id: GalleryCategory; label: string }> = [
+  { id: 'upgraded', label: 'Upgraded Filipino' },
   { id: 'all', label: 'All' },
   { id: 'dishes', label: 'Dishes (18)' },
   { id: 'ingredients', label: 'Ingredients' },
@@ -38,6 +40,57 @@ export const GALLERY_CATEGORIES: Array<{ id: GalleryCategory; label: string }> =
   { id: 'cookware', label: 'Cookware & Tools' },
   { id: 'materials', label: 'PBR Swatches' },
 ]
+
+const UPGRADED_DISH_IDS = new Set([
+  'bulalo',
+  'sinigang',
+  'kare-kare',
+  'bicol-express',
+  'caldereta',
+  'sisig',
+  'tapsilog',
+  'tortang-talong',
+  'pancit-canton',
+  'leche-flan',
+  'halo-halo',
+  'buko-pandan',
+])
+
+const UPGRADED_INGREDIENT_IDS = new Set([
+  'rice',
+  'garlic-rice',
+  'canton-noodles',
+  'carrot',
+  'potato',
+  'ginger',
+  'papaya',
+  'bell-pepper',
+  'eggplant-whole',
+  'eggplant-charred',
+  'eggplant-omelet',
+  'radish',
+  'saba-whole',
+  'chili',
+  'chili-green',
+  'kangkong',
+  'pechay',
+  'cabbage',
+  'malunggay',
+  'sitaw',
+  'okra',
+  'pork-bits',
+  'beef-shank',
+  'oxtail',
+  'beef-tapa',
+  'shrimp',
+  'egg-half',
+  'egg-sunny',
+  'egg-yolk',
+  'turon',
+  'ube',
+  'pandan-jelly',
+  'buko-strips',
+])
 
 const INGREDIENT_GALLERY_LIST: Array<{ id: IngredientId; name: string }> = [
   // Hero displaced & whole produce
@@ -193,6 +246,7 @@ export function getGalleryCatalog(): GalleryModelItem[] {
     id: `dish-${d.id}`,
     name: d.name,
     category: 'dishes',
+    upgraded: UPGRADED_DISH_IDS.has(d.id),
     subtitle: d.category,
     build: () => buildFinishedDish(d.id, 'classic', 1.0).group,
   }))
@@ -201,6 +255,7 @@ export function getGalleryCatalog(): GalleryModelItem[] {
     id: `ing-${it.id}`,
     name: it.name,
     category: 'ingredients',
+    upgraded: UPGRADED_INGREDIENT_IDS.has(it.id),
     build: () =>
       it.id === 'corn'
         ? createWholeCornCobWithKernels({ length: 0.94, strips: 8, kernelsPerStrip: 11, seed: 61 }).group
@@ -211,6 +266,7 @@ export function getGalleryCatalog(): GalleryModelItem[] {
     id: `decor-${it.id}`,
     name: it.label,
     category: 'decor',
+    upgraded: it.id === 'tsokolate',
     build: () => buildIngredient(it.id),
   }))
 
