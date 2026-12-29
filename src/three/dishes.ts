@@ -3,17 +3,18 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { PLATE_STYLES } from '../data/recipes'
 import type { DishId, PlateStyleId } from '../types'
 import { createFilipinoMaterial } from './filipinoFoodPresets'
-import { clampInsideVesselXZ, groundObjectToY } from './grounding'
+import { disposeObject3D } from './foodAssetLoader'
+import { clampInsideVesselXZ, groundObjectToY, validateGrounding } from './grounding'
 import {
   buildCeramicBowl,
   buildCeramicPlate,
   buildIngredient,
   buildVessel,
-  getWood,
 } from './ingredients'
 import { ceramic, glassMat, glossy, gradientY, liquidMat, mesh, metal, shade, toy } from './materials'
 import { applyOrganicDisplacement } from './proceduralGeometry'
-import { createSpeckleTexture, createTileBacksplashTexture } from './textures'
+import { createRealisticFoodMaterial } from './stylizedFoodMaterials'
+import { createShadowCircleTexture, createSpeckleTexture, createTileBacksplashTexture } from './textures'
 
 export interface BuiltDish {
   group: THREE.Group
@@ -172,17 +173,54 @@ export function buildFinishedDish(
     surfaceY = 0.98
     maxRadius = 1.0
   } else if (dishId === 'leche-flan') {
-    // Leche Flan: silky custard with trapped micro-pore dimples (matte-satin, NOT plastic gloss!)
-    // resting in a shallow pool of dark translucent amber caramel syrup thickening toward the rim!
+    // Rebuilt Oval Llanera Leche Flan (ZERO protruding spikes/rods!):
+    // Smooth rounded-dome elliptical custard mold + micro-pore ivory custard + viscous dark-amber caramel syrup pool!
     const plate = buildStyledPlate(1.78, plateStyle || 'midnight-slate')
     group.add(plate)
 
     const isUbe = variantId === 'ube'
     const caramelMat = createFilipinoMaterial('caramelPool')
-    const pool = mesh(new THREE.CylinderGeometry(1.28, 1.36, 0.04, 48), caramelMat)
-    pool.scale.set(1.18, 1, 0.88)
-    pool.position.y = 0.13
+
+    // Glossy, viscous dark-amber/mahogany caramel syrup pool hugging the base & pooling gently on the plate
+    const poolGeo = new THREE.CylinderGeometry(1.36, 1.4, 0.032, 52)
+    poolGeo.scale(1.16, 1, 0.86)
+    const pPos = poolGeo.attributes.position
+    for (let i = 0; i < pPos.count; i++) {
+      const px = pPos.getX(i)
+      const pz = pPos.getZ(i)
+      const r = Math.hypot(px, pz)
+      if (r > 0.7) {
+        const ang = Math.atan2(pz, px)
+        const wave = 1 + Math.sin(ang * 5 + 0.4) * 0.045 + Math.cos(ang * 8) * 0.025
+        pPos.setX(i, px * wave)
+        pPos.setZ(i, pz * wave)
+      }
+    }
+    poolGeo.computeVertexNormals()
+    const pool = mesh(poolGeo, caramelMat)
+    pool.position.y = 0.125
     group.add(pool)
+
+    // Smooth oval llanera mold profile (soft beveled base -> slightly tapered walls -> rounded top dome!)
+    const moldPts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(1.04, 0),
+      new THREE.Vector2(1.12, 0.05),
+      new THREE.Vector2(1.09, 0.22),
+      new THREE.Vector2(0.98, 0.54),
+      new THREE.Vector2(0.89, 0.74),
+      new THREE.Vector2(0.8, 0.84),
+      new THREE.Vector2(0.56, 0.89),
+      new THREE.Vector2(0.24, 0.91),
+      new THREE.Vector2(0, 0.915),
+    ]
+    const topGlazePts = [
+      new THREE.Vector2(0.91, 0.72),
+      new THREE.Vector2(0.815, 0.845),
+      new THREE.Vector2(0.57, 0.9),
+      new THREE.Vector2(0.24, 0.922),
+      new THREE.Vector2(0, 0.928),
+    ]
 
     const custardMat = createFilipinoMaterial('custardPored', { vertexColors: true })
     const wedgeCount = 5
@@ -192,48 +230,38 @@ export function buildFinishedDish(
       const wg = new THREE.Group()
 
       const bodyGeo = gradientY(
-        new THREE.CylinderGeometry(0.84, 1.12, 0.86, 22, 8, false, start, seg),
+        new THREE.LatheGeometry(moldPts, 20, start, seg),
         isUbe
           ? [
               [0, '#8d5fb3'],
               [0.34, '#a67cc7'],
-              [0.42, '#f5e6be'],
-              [0.78, '#ebaa4b'],
-              [1, '#b8531b'],
+              [0.44, '#f8ecc6'],
+              [0.82, '#e8a846'],
+              [1, '#8c310d'],
             ]
           : [
-              [0, '#f8e9c1'],
-              [0.45, '#f2ca78'],
-              [0.82, '#dd8d34'],
-              [1, '#a63e12'],
+              [0, '#faf0ca'],
+              [0.48, '#f5d98a'],
+              [0.82, '#dc9334'],
+              [1, '#82280a'],
             ],
       )
       const body = mesh(bodyGeo, custardMat)
-      body.position.y = 0.56
+      body.position.y = 0.13
       wg.add(body)
 
-      const cap = mesh(new THREE.CylinderGeometry(0.86, 0.88, 0.1, 22, 1, false, start, seg), caramelMat)
-      cap.position.y = 1.02
+      // Smooth dome-hugging glossy dark-amber caramelized top coat (zero spikes!)
+      const capGeo = new THREE.LatheGeometry(topGlazePts, 20, start, seg)
+      const cap = mesh(capGeo, caramelMat)
+      cap.position.y = 0.132
       wg.add(cap)
 
-      // Organic caramel drips flowing down the side of each wedge
-      for (const offset of [0.28, 0.72]) {
-        const a = start + seg * offset
-        const len = 0.24 + ((i + Math.round(offset * 10)) % 3) * 0.18
-        const drip = mesh(new THREE.CapsuleGeometry(0.05, len, 8, 12), caramelMat)
-        const r = 0.89 + len * 0.12
-        drip.position.set(Math.sin(a) * r, 0.98 - len * 0.5, Math.cos(a) * r)
-        drip.rotation.z = -Math.sin(a) * 0.28
-        drip.rotation.x = Math.cos(a) * 0.28
-        wg.add(drip)
-      }
-
-      wg.scale.set(1.18, 1, 0.86)
+      wg.scale.set(1.2, 1, 0.82)
       group.add(wg)
       biteParts.push(wg)
     }
 
-    surfaceY = 1.08
+    surfaceY = 1.06
     maxRadius = 0.96
   } else if (dishId === 'halo-halo') {
     // Tall clear glass with slightly translucent icy crystalline shaved-ice volume (NOT solid white cone!)
@@ -752,48 +780,103 @@ export function buildFinishedDish(
     surfaceY = 0.36
     maxRadius = 1.28
   } else if (dishId === 'palabok') {
+    // Rebuilt Palabok (ZERO flat orange hockey puck!):
+    // Tangled mounded nest of thin glossy yellow-orange bihon noodles + meandering annatto sauce ribbons + grounded toppings!
     group.add(buildStyledPlate(1.82, plateStyle))
-    const n = buildIngredient('palabok-noodles')
-    n.scale.setScalar(1.8)
-    n.position.set(0, 0.14, 0)
-    group.add(n)
 
-    const sauce = mesh(new THREE.CylinderGeometry(1.06, 1.18, 0.14, 44), liquidMat('#df6b1d', 0.96))
-    sauce.position.y = 0.32
-    group.add(sauce)
-    liquidMesh = sauce
+    // Layered tangled mound of thin bihon noodles with real height variation & rim overhangs
+    const nestBase = buildIngredient('palabok-noodles')
+    nestBase.scale.set(2.15, 1.35, 2.15)
+    nestBase.position.set(0, 0.13, 0)
+    group.add(nestBase)
 
-    const sh = buildIngredient('shrimp')
-    sh.scale.setScalar(1.18)
-    sh.position.set(0.36, 0.4, -0.2)
-    group.add(sh)
-    biteParts.push(sh)
+    const nestTop = buildIngredient('palabok-noodles')
+    nestTop.scale.set(1.55, 1.55, 1.55)
+    nestTop.position.set(0.04, 0.24, -0.03)
+    nestTop.rotation.y = 1.15
+    group.add(nestTop)
 
-    const egg = buildIngredient('egg-half')
-    egg.scale.setScalar(1.12)
-    egg.position.set(-0.4, 0.4, 0.16)
-    group.add(egg)
-    biteParts.push(egg)
+    // Additional golden annatto-coated noodle strands trailing organically across the heaped mound!
+    const coatedNoodleMat = createFilipinoMaterial('noodleSoy', { color: '#ef9836' })
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(a) * 0.95, 0.16 + (i % 3) * 0.04, Math.sin(a) * 0.95),
+        new THREE.Vector3(Math.cos(a + 0.9) * 0.45, 0.42 + (i % 2) * 0.07, Math.sin(a + 0.9) * 0.45),
+        new THREE.Vector3(Math.cos(a + 1.9) * 0.88, 0.18 + (i % 3) * 0.03, Math.sin(a + 1.9) * 0.88),
+      ])
+      group.add(mesh(new THREE.TubeGeometry(curve, 20, 0.024, 7, false), coatedNoodleMat))
+    }
+
+    // Rich glossy annatto-orange sauce ribbons draped organically over the noodle mound (NOT a flat disc!)
+    const sauceMat = createFilipinoMaterial('palabokSauce')
+    const sauceGroup = new THREE.Group()
+    const ribbonPaths = [
+      [
+        new THREE.Vector3(-0.72, 0.25, -0.35),
+        new THREE.Vector3(-0.18, 0.48, -0.1),
+        new THREE.Vector3(0.32, 0.46, 0.18),
+        new THREE.Vector3(0.76, 0.24, 0.36),
+      ],
+      [
+        new THREE.Vector3(-0.62, 0.26, 0.46),
+        new THREE.Vector3(-0.1, 0.5, 0.16),
+        new THREE.Vector3(0.28, 0.48, -0.22),
+        new THREE.Vector3(0.68, 0.25, -0.42),
+      ],
+      [
+        new THREE.Vector3(-0.22, 0.42, -0.68),
+        new THREE.Vector3(0.04, 0.53, 0),
+        new THREE.Vector3(0.18, 0.4, 0.66),
+      ],
+    ]
+    for (const pts of ribbonPaths) {
+      const rGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.11, 10, false)
+      rGeo.scale(1, 0.42, 1)
+      applyOrganicDisplacement(rGeo, { amplitude: 0.014, frequency: 9, octaves: 3, seed: 91 })
+      sauceGroup.add(mesh(rGeo, sauceMat))
+    }
+    group.add(sauceGroup)
+
+    // Grounded Palabok toppings resting right on top of the heaped noodles & sauce ribbons!
+    const sh1 = buildIngredient('shrimp')
+    sh1.scale.setScalar(1.18)
+    sh1.position.set(0.42, 0.45, -0.24)
+    sh1.rotation.y = 0.5
+    group.add(sh1)
+    biteParts.push(sh1)
+
+    const egg1 = buildIngredient('egg-half')
+    egg1.scale.setScalar(1.08)
+    egg1.position.set(-0.46, 0.44, 0.18)
+    egg1.rotation.y = -0.4
+    group.add(egg1)
+    biteParts.push(egg1)
 
     const chi = buildIngredient('chicharon')
-    chi.scale.setScalar(1.3)
-    chi.position.set(0.08, 0.42, 0.34)
+    chi.scale.setScalar(1.26)
+    chi.position.set(0.06, 0.48, 0.36)
     group.add(chi)
     biteParts.push(chi)
 
     const sc = buildIngredient('scallions')
     sc.scale.setScalar(1.25)
-    sc.position.set(-0.14, 0.42, -0.34)
+    sc.position.set(-0.18, 0.49, -0.34)
     group.add(sc)
     biteParts.push(sc)
 
     const gar = buildIngredient('garlic-chips')
-    gar.scale.setScalar(1.2)
-    gar.position.set(0.46, 0.42, 0.24)
+    gar.scale.setScalar(1.25)
+    gar.position.set(0.44, 0.45, 0.32)
     group.add(gar)
     biteParts.push(gar)
 
-    surfaceY = 0.42
+    const cal = buildIngredient('calamansi')
+    cal.scale.setScalar(0.95)
+    cal.position.set(-0.88, 0.22, -0.48)
+    group.add(cal)
+
+    surfaceY = 0.48
     maxRadius = 1.26
   } else if (dishId === 'turon') {
     group.add(buildStyledPlate(1.78, plateStyle))
@@ -874,7 +957,7 @@ export function buildFinishedDish(
   if (!isFlan && !isGlass) {
     for (const part of biteParts) {
       clampInsideVesselXZ(part, vesselCenterX, vesselCenterZ, maxRadius, 0.08)
-      if (!isBowl && dishId !== 'lumpia' && dishId !== 'turon') {
+      if (!isBowl && dishId !== 'lumpia' && dishId !== 'turon' && dishId !== 'palabok') {
         groundObjectToY(part, floorY, 0.004)
       }
     }
@@ -890,60 +973,171 @@ export interface KitchenHubRefs {
   kettleSpoutPos: THREE.Vector3
 }
 
-export function populateCounterDishes(container: THREE.Group, dishIds: DishId[]) {
-  while (container.children.length > 0) container.remove(container.children[0])
-  const slots: Array<[number, number, number]> = [
-    [-2.1, 1.24, 0.36],
-    [-0.72, 1.06, 0.38],
-    [0.68, 1.16, 0.38],
-    [1.98, 1.12, 0.38],
-  ]
-  dishIds.slice(0, 4).forEach((id, i) => {
-    const [x, z, sc] = slots[i]
-    const built = buildFinishedDish(id, 'classic', sc)
-    built.group.position.set(x, 0.06, z)
+/**
+ * Deterministic collision-free counter reroll packer (`layoutCounterDishes`).
+ * - Disposes & clears all previous reroll meshes cleanly
+ * - Computes each dish's exact world-space XZ bounding radius (plate rim, tray, sizzling trivet)
+ * - Runs 16 relaxation separation passes enforcing `minGap >= 0.14` inside counter bounds
+ * - Grounds every dish's `min.y` flush onto `counterTopY` + adds soft grounded contact AO
+ */
+export function layoutCounterDishes(
+  container: THREE.Group,
+  dishIds: DishId[],
+  opts: {
+    minX?: number
+    maxX?: number
+    minZ?: number
+    maxZ?: number
+    counterTopY?: number
+    minGap?: number
+  } = {},
+) {
+  // 1. Cleanly remove & dispose prior reroll meshes before generating the next batch
+  while (container.children.length > 0) {
+    const child = container.children[0]
+    container.remove(child)
+    disposeObject3D(child)
+  }
+
+  const minX = opts.minX ?? -3.15
+  const maxX = opts.maxX ?? 3.15
+  const minZ = opts.minZ ?? 0.72
+  const maxZ = opts.maxZ ?? 1.62
+  const counterTopY = opts.counterTopY ?? 0.06
+  const minGap = opts.minGap ?? 0.15
+
+  const picked = dishIds.slice(0, 4)
+  if (picked.length === 0) return
+
+  const shadowTex = createShadowCircleTexture()
+  const items: Array<{
+    id: DishId
+    root: THREE.Group
+    x: number
+    z: number
+    radius: number
+  }> = []
+
+  const tmpBox = new THREE.Box3()
+  const tmpSize = new THREE.Vector3()
+  const spanX = maxX - minX - 1.35
+
+  picked.forEach((id, i) => {
+    // Slightly compact scale so 4 large trays/platters/plates always breathe with visible counter gaps!
+    const dishScale = id === 'sisig' || id === 'sinigang' || id === 'kare-kare' ? 0.315 : 0.335
+    const built = buildFinishedDish(id, 'classic', dishScale)
     built.group.userData.dishId = id
-    container.add(built.group)
+    built.group.updateMatrixWorld(true)
+
+    tmpBox.setFromObject(built.group)
+    tmpBox.getSize(tmpSize)
+    const radius = Math.max(tmpSize.x, tmpSize.z) * 0.5
+
+    // Deterministic evenly-spaced horizontal seed with gentle staggered Z depth
+    const frac = picked.length === 1 ? 0.5 : i / (picked.length - 1)
+    const seedX = minX + 0.68 + frac * spanX
+    const seedZ = 1.12 + (i % 2 === 0 ? 0.09 : -0.09)
+
+    items.push({ id, root: built.group, x: seedX, z: seedZ, radius })
   })
+
+  // 2. 16 iterative relaxation separation passes (zero overlapping circles + strict counter bounds!)
+  for (let iter = 0; iter < 16; iter++) {
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i]
+        const b = items[j]
+        const dx = b.x - a.x
+        const dz = b.z - a.z
+        const dist = Math.hypot(dx, dz)
+        const required = a.radius + b.radius + minGap
+        if (dist < required) {
+          const nx = dist > 0.0001 ? dx / dist : i < j ? 1 : -1
+          const nz = dist > 0.0001 ? dz / dist : 0
+          const push = (required - dist) * 0.54
+          a.x -= nx * push
+          a.z -= nz * push * 0.35
+          b.x += nx * push
+          b.z += nz * push * 0.35
+        }
+      }
+    }
+    for (const it of items) {
+      it.x = THREE.MathUtils.clamp(it.x, minX + it.radius + 0.04, maxX - it.radius - 0.04)
+      it.z = THREE.MathUtils.clamp(it.z, minZ + it.radius * 0.55, maxZ - it.radius * 0.55)
+    }
+  }
+
+  // 3. Place, ground flush onto exact counter top Y, validate grounding, and add contact AO disc!
+  for (const it of items) {
+    it.root.position.set(it.x, counterTopY, it.z)
+    container.add(it.root)
+    groundObjectToY(it.root, counterTopY, 0.002)
+    const check = validateGrounding(it.root, counterTopY, 0.025)
+    if (!check.grounded) {
+      groundObjectToY(it.root, counterTopY, 0.002)
+    }
+
+    // Grounded soft contact shadow/AO directly underneath every counter plate/bowl/trivet!
+    const ao = new THREE.Mesh(
+      new THREE.PlaneGeometry(it.radius * 2.25, it.radius * 2.1),
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      }),
+    )
+    ao.rotation.x = -Math.PI / 2
+    ao.position.set(it.x, counterTopY + 0.001, it.z)
+    container.add(ao)
+  }
 }
 
-/** Cozy clean muted-blue, muted-orange & white Filipino miniature kitchen hub. */
+export function populateCounterDishes(container: THREE.Group, dishIds: DishId[]) {
+  layoutCounterDishes(container, dishIds)
+}
+
+/** Cozy clean muted-blue, muted-orange & white Filipino miniature kitchen hub with anti-plastic PBR decor! */
 export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'leche-flan', 'halo-halo']): KitchenHubRefs {
   const g = new THREE.Group()
   const tileTex = createTileBacksplashTexture()
-  const blueTex = createSpeckleTexture('#9ab5c5', 320, 0.05)
   const whiteTex = createSpeckleTexture('#faf9f7', 260, 0.04)
+  const woodDecorMat = createRealisticFoodMaterial('woodBoard', { color: '#e6d4bc' })
+  const enamelBlueMat = createFilipinoMaterial('enameledAppliance')
+  const brushedMetalMat = createFilipinoMaterial('brushedMetal')
+  const castIronMat = createFilipinoMaterial('castIronGreasy')
+  const ceramicWhiteMat = createRealisticFoodMaterial('ceramicDish', { color: '#faf8f4', map: whiteTex })
 
-  const upperWall = mesh(new THREE.PlaneGeometry(14, 10), toy('#faf9f7', { rough: 0.92, clear: 0 }))
+  const upperWall = mesh(new THREE.PlaneGeometry(14, 10), createRealisticFoodMaterial('powderyDust', { color: '#f6f4f0' }))
   upperWall.position.set(0, 3.2, -3.6)
   upperWall.castShadow = false
   g.add(upperWall)
 
-  const tile = mesh(new THREE.PlaneGeometry(12, 3.4), toy('#ffffff', { map: tileTex, rough: 0.55, clear: 0.25 }))
+  const tile = mesh(new THREE.PlaneGeometry(12, 3.4), toy('#ffffff', { map: tileTex, rough: 0.58, clear: 0.16 }))
   tile.position.set(0, 0.8, -3.55)
   tile.castShadow = false
   g.add(tile)
 
-  // Matte white retro fridge on left — directly clickable to open the Ref!
+  // Matte-ceramic retro fridge on left — directly clickable to open the Ref!
   const fridgeGroup = new THREE.Group()
   fridgeGroup.userData.hubAction = 'fridge'
-  const fridge = mesh(new RoundedBoxGeometry(2.05, 5.1, 1.9, 5, 0.26), ceramic('#ffffff', whiteTex))
+  const fridge = mesh(new RoundedBoxGeometry(2.05, 5.1, 1.9, 5, 0.26), ceramicWhiteMat)
   fridge.position.set(-3.15, 1.55, -2.1)
   fridgeGroup.add(fridge)
-  const seam = mesh(new THREE.BoxGeometry(2.06, 0.04, 0.05), toy('#d5dce2'))
+  const seam = mesh(new THREE.BoxGeometry(2.06, 0.04, 0.05), createRealisticFoodMaterial('powderyDust', { color: '#cfd6dc' }))
   seam.position.set(-3.15, 2.05, -1.12)
   fridgeGroup.add(seam)
-  const hMat = metal('#ccd3da', 0.35)
-  const h1 = mesh(new RoundedBoxGeometry(0.11, 0.88, 0.14, 2, 0.04), hMat)
+  const h1 = mesh(new RoundedBoxGeometry(0.11, 0.88, 0.14, 2, 0.04), brushedMetalMat)
   h1.position.set(-2.42, 2.8, -1.04)
   fridgeGroup.add(h1)
-  const h2 = mesh(new RoundedBoxGeometry(0.11, 1.32, 0.14, 2, 0.04), hMat)
+  const h2 = mesh(new RoundedBoxGeometry(0.11, 1.32, 0.14, 2, 0.04), brushedMetalMat)
   h2.position.set(-2.42, 0.9, -1.04)
   fridgeGroup.add(h2)
   // Cute fridge magnets on the 3D fridge door
   const magColors = ['#d48d5d', '#8ba8ba', '#e8c468']
   magColors.forEach((col, i) => {
-    const mag = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 16), glossy(col, 0.2))
+    const mag = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 16), createRealisticFoodMaterial('ceramicDish', { color: col }))
     mag.rotation.x = Math.PI / 2
     mag.position.set(-3.55 + i * 0.36, 2.85 - (i % 2) * 0.34, -1.13)
     fridgeGroup.add(mag)
@@ -953,11 +1147,11 @@ export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'l
   // Interactive Corkboard on kitchen wall above stove — directly clickable to view saved notes!
   const corkGroup = new THREE.Group()
   corkGroup.userData.hubAction = 'corkboard'
-  const corkFrame = mesh(new RoundedBoxGeometry(2.35, 1.48, 0.14, 3, 0.04), toy('#c69260', { map: getWood(), rough: 0.6 }))
+  const corkFrame = mesh(new RoundedBoxGeometry(2.35, 1.48, 0.14, 3, 0.04), createRealisticFoodMaterial('woodBoard', { color: '#c48f5c' }))
   corkFrame.position.set(0.05, 3.05, -3.5)
   corkGroup.add(corkFrame)
   const corkTex = createSpeckleTexture('#cf9e6c', 420, 0.12)
-  const corkSurface = mesh(new THREE.BoxGeometry(2.12, 1.24, 0.05), toy('#cf9e6c', { map: corkTex, rough: 0.86, clear: 0 }))
+  const corkSurface = mesh(new THREE.BoxGeometry(2.12, 1.24, 0.05), createRealisticFoodMaterial('powderyDust', { color: '#cf9e6c', map: corkTex }))
   corkSurface.position.set(0.05, 3.05, -3.44)
   corkGroup.add(corkSurface)
   // Pinned mini sticky notes & thumbtacks
@@ -969,50 +1163,49 @@ export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'l
     [0.38, 2.72, 0.05, '#fffdf7', '#d48d5d'],
   ]
   for (const [nx, ny, rot, paper, pinCol] of miniNotes) {
-    const card = mesh(new THREE.BoxGeometry(0.42, 0.38, 0.02), toy(paper, { rough: 0.85, clear: 0 }))
+    const card = mesh(new THREE.BoxGeometry(0.42, 0.38, 0.02), createRealisticFoodMaterial('powderyDust', { color: paper }))
     card.position.set(nx, ny, -3.4)
     card.rotation.z = rot
     corkGroup.add(card)
-    const pin = mesh(new THREE.SphereGeometry(0.042, 12, 10), glossy(pinCol, 0.18))
+    const pin = mesh(new THREE.SphereGeometry(0.042, 12, 10), createRealisticFoodMaterial('ceramicDish', { color: pinCol }))
     pin.position.set(nx, ny + 0.14, -3.37)
     corkGroup.add(pin)
   }
   g.add(corkGroup)
 
-  // Muted-blue gas stove
-  const stoveMat = toy('#9ab5c5', { map: blueTex, rough: 0.52, clear: 0.35 })
-  const stove = mesh(new RoundedBoxGeometry(3.1, 2.05, 2.1, 4, 0.12), stoveMat)
+  // Muted-blue speckled enamel gas stove + brushed dials + cast-iron grates
+  const stove = mesh(new RoundedBoxGeometry(3.1, 2.05, 2.1, 4, 0.12), enamelBlueMat)
   stove.position.set(0.05, 0.08, -2.1)
   g.add(stove)
-  const backGuard = mesh(new RoundedBoxGeometry(3.1, 0.48, 0.24, 3, 0.06), stoveMat)
+  const backGuard = mesh(new RoundedBoxGeometry(3.1, 0.48, 0.24, 3, 0.06), enamelBlueMat)
   backGuard.position.set(0.05, 1.32, -3.02)
   g.add(backGuard)
   for (let i = 0; i < 4; i++) {
-    const dial = mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.12, 20), ceramic('#ffffff'))
+    const dial = mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.12, 22), ceramicWhiteMat)
     dial.rotation.x = Math.PI / 2
     dial.position.set(-0.92 + i * 0.64, 0.68, -0.98)
     g.add(dial)
-    const tick = mesh(new THREE.BoxGeometry(0.035, 0.1, 0.04), toy('#d48d5d'))
+    const tick = mesh(new THREE.BoxGeometry(0.035, 0.1, 0.04), createRealisticFoodMaterial('woodBoard', { color: '#d48d5d' }))
     tick.position.set(-0.92 + i * 0.64, 0.72, -0.9)
     g.add(tick)
   }
   for (const [bx, bz] of [[-0.72, -2.05], [0.82, -2.05]]) {
-    const grate = mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 24), toy('#434b52', { rough: 0.62 }))
+    const grate = mesh(new THREE.TorusGeometry(0.42, 0.045, 10, 24), castIronMat)
     grate.rotation.x = Math.PI / 2
     grate.position.set(bx, 1.14, bz)
     g.add(grate)
   }
 
-  // White kettle + warm terracotta palayok
+  // Enamel white kettle + warm terracotta palayok
   const kettle = new THREE.Group()
-  const kBody = mesh(new THREE.SphereGeometry(0.38, 24, 18), glossy('#ffffff', 0.2))
+  const kBody = mesh(new THREE.SphereGeometry(0.38, 24, 18), ceramicWhiteMat)
   kBody.scale.set(1, 0.88, 1)
   kBody.position.y = 0.28
   kettle.add(kBody)
-  const kLid = mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 18), glossy('#ffffff', 0.2))
+  const kLid = mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 18), ceramicWhiteMat)
   kLid.position.y = 0.62
   kettle.add(kLid)
-  const kKnob = mesh(new THREE.SphereGeometry(0.06, 12, 10), toy('#d48d5d'))
+  const kKnob = mesh(new THREE.SphereGeometry(0.06, 12, 10), createRealisticFoodMaterial('woodBoard', { color: '#d48d5d' }))
   kKnob.position.y = 0.7
   kettle.add(kKnob)
   const spoutCurve = new THREE.CatmullRomCurve3([
@@ -1021,7 +1214,7 @@ export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'l
     new THREE.Vector3(0.58, 0.64, 0),
     new THREE.Vector3(0.7, 0.72, 0),
   ])
-  kettle.add(mesh(new THREE.TubeGeometry(spoutCurve, 14, 0.036, 10, false), glossy('#ffffff', 0.2)))
+  kettle.add(mesh(new THREE.TubeGeometry(spoutCurve, 14, 0.036, 10, false), ceramicWhiteMat))
   kettle.position.set(-0.72, 1.14, -2.05)
   g.add(kettle)
 
@@ -1030,32 +1223,32 @@ export function buildKitchenHub(initialDishes: DishId[] = ['adobo', 'bulalo', 'l
   stovePot.position.set(0.82, 1.13, -2.05)
   g.add(stovePot)
 
-  // Floating shelf + canisters
-  const shelf = mesh(new RoundedBoxGeometry(1.95, 0.14, 0.85, 3, 0.04), toy('#e8dac6', { map: getWood(), rough: 0.65 }))
+  // Floating wood shelf + speckled ceramic canisters
+  const shelf = mesh(new RoundedBoxGeometry(1.95, 0.14, 0.85, 3, 0.04), woodDecorMat)
   shelf.position.set(2.55, 2.42, -3.1)
   g.add(shelf)
-  const can1 = mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.48, 24), toy('#8ba8ba', { rough: 0.42, clear: 0.45 }))
+  const can1 = mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.48, 24), enamelBlueMat)
   can1.position.set(2.26, 2.74, -3.1)
   g.add(can1)
-  const can1Lid = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 24), toy('#d48d5d'))
+  const can1Lid = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 24), createRealisticFoodMaterial('woodBoard', { color: '#d48d5d' }))
   can1Lid.position.set(2.26, 3.01, -3.1)
   g.add(can1Lid)
-  const jar = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.34, 20), ceramic('#ffffff'))
+  const jar = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.34, 20), ceramicWhiteMat)
   jar.position.set(2.96, 2.66, -3.05)
   g.add(jar)
-  const jarLid = mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 20), toy('#d48d5d'))
+  const jarLid = mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 20), createRealisticFoodMaterial('woodBoard', { color: '#d48d5d' }))
   jarLid.position.set(2.96, 2.86, -3.05)
   g.add(jarLid)
 
-  const sideCounter = mesh(new RoundedBoxGeometry(1.8, 1.9, 1.9, 3, 0.08), ceramic('#f7f6f4'))
+  const sideCounter = mesh(new RoundedBoxGeometry(1.8, 1.9, 1.9, 3, 0.08), ceramicWhiteMat)
   sideCounter.position.set(2.55, 0.0, -2.1)
   g.add(sideCounter)
-  const sideTop = mesh(new RoundedBoxGeometry(1.88, 0.12, 1.96, 2, 0.04), toy('#e8dac6', { map: getWood(), rough: 0.65 }))
+  const sideTop = mesh(new RoundedBoxGeometry(1.88, 0.12, 1.96, 2, 0.04), woodDecorMat)
   sideTop.position.set(2.55, 1.0, -2.1)
   g.add(sideTop)
 
-  // Foreground kitchen countertop displaying clickable Filipino hero dishes!
-  const counterTop = mesh(new RoundedBoxGeometry(7.2, 0.24, 2.5, 4, 0.08), toy('#e8dac6', { map: getWood(), rough: 0.64 }))
+  // Foreground kitchen butcher-block countertop (matte textured wood grain, ZERO plastic shine!)
+  const counterTop = mesh(new RoundedBoxGeometry(7.6, 0.24, 2.55, 4, 0.08), woodDecorMat)
   counterTop.position.set(0, -0.06, 1.18)
   g.add(counterTop)
   const counterBase = mesh(new RoundedBoxGeometry(6.9, 1.65, 2.2, 3, 0.08), ceramic('#faf9f7'))

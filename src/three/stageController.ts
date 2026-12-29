@@ -26,6 +26,7 @@ import { ChopPhysicsWorld } from './chopPhysics'
 import { CrumbPool } from './crumbPool'
 import { initFoodAssetLoader } from './foodAssetLoader'
 import { clampInsideVesselXZ, groundObjectToY } from './grounding'
+import { LiquidSloshController } from './liquidSlosh'
 import { glossy, liquidMat, matte, mesh, toy } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels, type BuiltCornCob } from './proceduralGeometry'
 import { ALL_FOOD_PRESETS, createRealisticFoodMaterial } from './stylizedFoodMaterials'
@@ -466,14 +467,16 @@ export class StageController {
     this.camLookTarget.set(0, 1.05, -0.4)
   }
 
-  /** Shuffle/cycle random Filipino dishes onto the kitchen countertop with a juicy bounce! */
+  /** Shuffle/cycle random Filipino dishes onto the kitchen countertop with collision-free spacing & bounce! */
   public refreshCounterDishes(dishIds: DishId[]) {
     if (!this.hubCounterGroup) return
     populateCounterDishes(this.hubCounterGroup, dishIds)
     this.hubCounterGroup.children.forEach((child, i) => {
-      const base = child.scale.x || 0.37
+      if (!child.userData.dishId) return
+      const base = child.scale.x || 0.33
       this.impulseSpring(child, -3.2 - i * 0.4, 210, 11, base)
     })
+    LiquidSloshController.impulseAll(1.8, -1.2)
   }
 
   /** Trigger a volume-preserving squash-and-stretch jiggle spring on any 3D object. */
@@ -2057,6 +2060,7 @@ export class StageController {
 
     if (this.mode === 'plate' && this.dragTarget) {
       this.impulseSpring(this.dragTarget, -3.5, 220, 12, (this.dragTarget.userData.baseScale as number) || 1)
+      LiquidSloshController.impulseUnder(this.dragTarget, (Math.random() - 0.5) * 3.2, (Math.random() - 0.5) * 3.2)
     }
 
     if (this.mode === 'cook' && this.currentStep?.action === 'chop' && this.draggingChopItem) {
@@ -2563,9 +2567,10 @@ export class StageController {
 
   /** Fixed 60 Hz physics integrator: rigid-body chop pieces, settled crumbs, directional drops, buoyancy & springs. */
   private stepFixedPhysics(dt: number, elapsed: number) {
-    // 0. Rigid-body chopped slices/wedges & shaved corn kernels + settled grounded crumbs!
+    // 0. Rigid-body chopped slices/wedges, sloshing drink liquids, & settled grounded crumbs!
     this.chopPhysics.step(dt)
     this.crumbPool.step(dt)
+    LiquidSloshController.step(dt)
 
     // 1. Damped harmonic jiggle/bounce springs (volume-preserving squash & stretch)
     for (const [obj, sp] of this.springs.entries()) {

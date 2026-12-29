@@ -4,24 +4,36 @@ import type { IngredientId, PourDef, VesselKind } from '../types'
 import { createFilipinoMaterial } from './filipinoFoodPresets'
 import {
   createBoiledEggHalfRealistic,
+  createBukoMacapunoRibbons,
+  createCaramelDrizzleRibbons,
   createCaramelizedTuron,
   createCrispySunnyEgg,
   createCurledBeefTapa,
+  createGrilledPorkChop,
+  createLangkaStrands,
+  createMaraschinoCherry,
+  createOrganicPorkBelly,
+  createOrganicPorkRib,
+  createRealisticCalamansi,
+  createShreddedCheesePile,
   createSisigMincedPile,
+  createSweetenedSabaSlices,
   createTexturedRiceMound,
+  createToastedPinipigFlakes,
   createTortangTalongPatty,
   createTsokolateMug,
   createUbeHalayaScoop,
+  createVeinedLeafBlade,
   createWavyNoodleNest,
 } from './filipinoGeometry'
 import { buildHybridFoodMesh } from './foodAssetLoader'
+import { buildSloshingDrink } from './liquidSlosh'
 import { castIron, ceramic, glassMat, glossy, gradientY, matte, mesh, metal, shade, toy, wobble } from './materials'
 import { applyOrganicDisplacement, createCrustyMesh, createWholeCornCobWithKernels } from './proceduralGeometry'
-import { createRealisticFoodMaterial, createStylizedFoodMaterial, displaceCraggy } from './stylizedFoodMaterials'
+import { createRealisticFoodMaterial, createStylizedFoodMaterial } from './stylizedFoodMaterials'
 import {
   createBlueSpecklePlateTexture,
   createBraisedMeatTexture,
-  createCalamansiFaceTexture,
   createFriedPastryTexture,
   createLabelTexture,
   createRattanTexture,
@@ -32,7 +44,6 @@ import {
 } from './textures'
 
 const tex = {
-  calamansi: null as THREE.Texture | null,
   tomato: null as THREE.Texture | null,
   wood: null as THREE.Texture | null,
   specklePlate: null as THREE.Texture | null,
@@ -44,7 +55,6 @@ const tex = {
   meat: new Map<string, THREE.Texture>(),
 }
 
-const getCalamansi = () => (tex.calamansi ||= createCalamansiFaceTexture())
 const getTomato = () => (tex.tomato ||= createTomatoFaceTexture())
 export const getWood = () => (tex.wood ||= createWoodTexture('#e8dac6', '#c5a582'))
 export const getSpecklePlate = () => (tex.specklePlate ||= createBlueSpecklePlateTexture())
@@ -190,58 +200,18 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'pork-belly-raw':
     case 'pork-belly':
-    case 'pork-slab':
+    case 'pork-slab': {
+      g.add(createOrganicPorkBelly({ raw: id !== 'pork-belly', slab: id === 'pork-slab' }))
+      break
+    }
+
     case 'pork-grilled': {
-      const isRaw = id === 'pork-belly-raw' || id === 'pork-slab'
-      const leanMat = isRaw
-        ? createStylizedFoodMaterial('meatSavory', { color: '#dd9488', cookedColor: '#7b4022', roughness: 0.7 })
-        : createStylizedFoodMaterial('meatSavory', {
-            color: '#ffffff',
-            map: getMeatTex(id === 'pork-grilled' ? '#68341b' : '#854624'),
-          })
-      const fatMat = isRaw
-        ? createStylizedFoodMaterial('creamyCustard', { color: '#faf1e6', cookedColor: '#e3be94', roughness: 0.56 })
-        : createStylizedFoodMaterial('creamyCustard', { color: '#e3be94', roughness: 0.48 })
-      const rindMat = isRaw
-        ? createStylizedFoodMaterial('bakedCrust', { color: '#e8cbb8', cookedColor: '#542610' })
-        : createStylizedFoodMaterial('glazedSauce', { color: '#582811', roughness: 0.3 })
-      const w = id === 'pork-slab' || id === 'pork-grilled' ? 0.95 : 0.62
-      const d = id === 'pork-slab' || id === 'pork-grilled' ? 0.56 : 0.48
-      const lean = mesh(displaceCraggy(new RoundedBoxGeometry(w, 0.18, d, 4, 0.05), 0.022, 10, 1.3, 2.1), leanMat)
-      lean.position.y = 0.09
-      g.add(lean)
-      const fat = mesh(wobble(new RoundedBoxGeometry(w * 0.98, 0.11, d * 0.98, 3, 0.04), 0.015, 8, 5), fatMat)
-      fat.position.y = 0.22
-      g.add(fat)
-      const rind = mesh(displaceCraggy(new RoundedBoxGeometry(w * 0.96, 0.075, d * 0.96, 3, 0.03), 0.016, 12, 1.4, 7), rindMat)
-      rind.position.y = 0.3
-      g.add(rind)
-      if (id === 'pork-grilled') {
-        const charMat = createStylizedFoodMaterial('powderyDust', { color: '#26150e', roughness: 0.92 })
-        for (const sx of [-0.26, 0, 0.26]) {
-          const s = mesh(new THREE.BoxGeometry(0.06, 0.015, d * 0.92), charMat)
-          s.position.set(sx, 0.34, 0)
-          s.rotation.y = 0.25
-          g.add(s)
-        }
-      }
+      g.add(createGrilledPorkChop())
       break
     }
 
     case 'pork-rib': {
-      const meat = mesh(
-        displaceCraggy(new RoundedBoxGeometry(0.58, 0.28, 0.42, 4, 0.09), 0.026, 9, 1.4, 1.5),
-        createStylizedFoodMaterial('meatSavory', { color: '#b4744e' }),
-      )
-      meat.position.y = 0.15
-      g.add(meat)
-      const fat = mesh(wobble(new RoundedBoxGeometry(0.54, 0.09, 0.38, 3, 0.04), 0.014, 8, 4), createStylizedFoodMaterial('creamyCustard', { color: '#eed6ba' }))
-      fat.position.y = 0.29
-      g.add(fat)
-      const bone = mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.24, 12), createStylizedFoodMaterial('powderyDust', { color: '#f5efe4' }))
-      bone.rotation.z = Math.PI / 2
-      bone.position.set(0.32, 0.14, 0)
-      g.add(bone)
+      g.add(createOrganicPorkRib())
       break
     }
 
@@ -374,12 +344,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
 
     case 'bay-leaf':
     case 'mint': {
-      const col = id === 'bay-leaf' ? '#62824b' : '#53a650'
-      const leaf = mesh(new THREE.SphereGeometry(0.28, 18, 12), glossy(col, 0.32))
-      leaf.scale.set(0.55, 0.09, 1.38)
-      leaf.position.y = 0.04
-      leaf.rotation.z = 0.12
-      g.add(leaf)
+      g.add(createVeinedLeafBlade(id === 'bay-leaf'))
       break
     }
 
@@ -455,23 +420,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'calamansi': {
-      const wrap = new THREE.Group()
-      const rind = mesh(
-        new THREE.SphereGeometry(0.24, 24, 16, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52),
-        glossy('#699c38', 0.28),
-      )
-      rind.position.y = 0.22
-      wrap.add(rind)
-      const face = mesh(
-        new THREE.CircleGeometry(0.235, 24),
-        toy('#ffffff', { map: getCalamansi(), rough: 0.24, clear: 0.72 }),
-      )
-      face.rotation.x = -Math.PI / 2
-      face.position.y = 0.232
-      wrap.add(face)
-      wrap.rotation.x = 0.44
-      wrap.position.y = 0.05
-      g.add(wrap)
+      g.add(createRealisticCalamansi())
       break
     }
 
@@ -690,13 +639,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'banana': {
-      const skin = createFilipinoMaterial('sabaPeel')
-      const flesh = createFilipinoMaterial('sabaFlesh')
-      for (const [x, z] of [[-0.1, 0.04], [0.1, -0.05], [0.02, 0.12]]) {
-        const sl = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.065, 18), [skin, flesh, flesh])
-        sl.position.set(x, 0.04, z)
-        g.add(sl)
-      }
+      g.add(createSweetenedSabaSlices())
       break
     }
 
@@ -729,14 +672,18 @@ export function buildIngredient(id: IngredientId): THREE.Group {
       break
     }
 
-    case 'pinipig':
+    case 'pinipig': {
+      g.add(createToastedPinipigFlakes())
+      break
+    }
+
     case 'peanuts': {
-      const m = glossy(id === 'pinipig' ? '#e3c782' : '#c99352', 0.34)
-      for (const [x, z] of [[0, 0], [0.13, 0.07], [-0.12, 0.08], [0.04, -0.12], [-0.09, -0.09], [0.15, -0.04]]) {
-        const n = mesh(new THREE.SphereGeometry(0.058, 10, 8), m)
+      const m = createRealisticFoodMaterial('bakedCrust', { color: '#c48d48', map: null })
+      for (const [x, z, rot] of [[0, 0, 0.2], [0.13, 0.07, 1.1], [-0.12, 0.08, 2.0], [0.04, -0.12, 0.6], [-0.09, -0.09, 2.5], [0.15, -0.04, 1.6]]) {
+        const n = mesh(new THREE.SphereGeometry(0.056, 10, 8), m)
         n.scale.set(1.3, 0.65, 0.85)
         n.position.set(x, 0.04, z)
-        n.rotation.y = Math.random() * Math.PI
+        n.rotation.y = rot
         g.add(n)
       }
       break
@@ -760,115 +707,39 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'caramel-drip': {
-      const p = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.04, 24), glossy('#912c0e', 0.08))
-      p.scale.set(1.25, 1, 0.9)
-      p.position.y = 0.02
-      g.add(p)
+      g.add(createCaramelDrizzleRibbons())
       break
     }
 
     case 'langka': {
-      const m = glossy('#f4c23e', 0.22)
-      for (let i = 0; i < 3; i++) {
-        const s = mesh(new THREE.CapsuleGeometry(0.054, 0.24, 6, 12), m)
-        s.rotation.set(0, (i - 1) * 0.45, Math.PI / 2)
-        s.position.set((i - 1) * 0.09, 0.06, i * 0.04)
-        g.add(s)
-      }
+      g.add(createLangkaStrands())
       break
     }
 
     case 'macapuno': {
-      const m = glossy('#fcfaf5', 0.18)
-      for (let i = 0; i < 3; i++) {
-        const c = mesh(new THREE.TorusGeometry(0.095, 0.036, 10, 18, Math.PI * 1.45), m)
-        c.rotation.set(Math.PI / 2, 0, i * 1.2)
-        c.position.set((i - 1) * 0.1, 0.05, (i % 2) * 0.08)
-        g.add(c)
-      }
+      g.add(createBukoMacapunoRibbons(true))
       break
     }
 
     case 'cherry': {
-      const berry = mesh(new THREE.SphereGeometry(0.175, 22, 18), glossy('#d62f3e', 0.08))
-      berry.position.y = 0.17
-      g.add(berry)
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.3, 0),
-        new THREE.Vector3(0.06, 0.45, 0),
-        new THREE.Vector3(0.15, 0.49, 0),
-      ])
-      g.add(mesh(new THREE.TubeGeometry(curve, 10, 0.015, 8, false), toy('#56853c')))
+      g.add(createMaraschinoCherry())
       break
     }
 
-    // ── Pinterest-inspired 3D Filipino Drinks ──
+    // ── Physically Responsive Sloshing 3D Filipino Drinks ──
 
     case 'iced-kape': {
-      // Aesthetic tall café glass with swirled iced coffee, milk cloud, ice cubes & pastel straw
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.92, 28, 1, true), glassMat('#ffffff', 0.34))
-      cup.position.y = 0.46
-      g.add(cup)
-      const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 24), glassMat('#ffffff', 0.42))
-      bottom.position.y = 0.03
-      g.add(bottom)
-      const coffee = mesh(new THREE.CylinderGeometry(0.29, 0.23, 0.62, 24), glossy('#9a623c', 0.16))
-      coffee.position.y = 0.36
-      g.add(coffee)
-      const cream = mesh(new THREE.CylinderGeometry(0.3, 0.29, 0.18, 24), glossy('#f6ead8', 0.18))
-      cream.position.y = 0.72
-      g.add(cream)
-      const iceMat = glassMat('#e6f4fb', 0.68)
-      for (const [ix, iz] of [[-0.08, 0.05], [0.09, -0.05]]) {
-        const cube = mesh(new RoundedBoxGeometry(0.12, 0.12, 0.12, 2, 0.025), iceMat)
-        cube.position.set(ix, 0.82, iz)
-        cube.rotation.set(0.2, 0.4, 0.15)
-        g.add(cube)
-      }
-      const straw = mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.15, 12), glossy('#d48d5d', 0.24))
-      straw.position.set(0.1, 0.64, 0)
-      straw.rotation.z = -0.18
-      g.add(straw)
+      g.add(buildSloshingDrink('iced-kape'))
       break
     }
 
     case 'calamansi-juice': {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.86, 28, 1, true), glassMat('#ffffff', 0.32))
-      cup.position.y = 0.43
-      g.add(cup)
-      const juice = mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.68, 24), glossy('#efd756', 0.12, { opacity: 0.92 }))
-      juice.position.y = 0.39
-      g.add(juice)
-      const slice = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 18), glossy('#6ca13c', 0.2))
-      slice.rotation.z = Math.PI / 2 - 0.3
-      slice.position.set(0.28, 0.84, 0)
-      g.add(slice)
-      const straw = mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.06, 12), glossy('#7ba3b8', 0.22))
-      straw.position.set(-0.08, 0.6, 0)
-      straw.rotation.z = 0.15
-      g.add(straw)
+      g.add(buildSloshingDrink('calamansi-juice'))
       break
     }
 
     case 'sago-gulaman': {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.94, 28, 1, true), glassMat('#ffffff', 0.32))
-      cup.position.y = 0.47
-      g.add(cup)
-      const arnibal = mesh(new THREE.CylinderGeometry(0.29, 0.23, 0.74, 24), glossy('#8e481e', 0.12, { opacity: 0.84 }))
-      arnibal.position.y = 0.42
-      g.add(arnibal)
-      // Glossy dark tapioca sago pearls + amber gulaman cubes at base
-      const pearlMat = glossy('#3b1e10', 0.1)
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2
-        const p = mesh(new THREE.SphereGeometry(0.055, 10, 8), pearlMat)
-        p.position.set(Math.cos(a) * 0.14, 0.12 + (i % 2) * 0.07, Math.sin(a) * 0.14)
-        g.add(p)
-      }
-      const straw = mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.16, 12), glossy('#f4ede0', 0.24))
-      straw.position.set(0.08, 0.64, 0)
-      straw.rotation.z = -0.15
-      g.add(straw)
+      g.add(buildSloshingDrink('sago-gulaman'))
       break
     }
 
@@ -1413,17 +1284,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'buko-strips': {
-      // Thin curved white coconut strips with subtle fibrous grain!
-      const m = createFilipinoMaterial('bukoStrip')
-      for (let i = 0; i < 5; i++) {
-        const arcGeo = new THREE.TorusGeometry(0.135, 0.026, 8, 18, Math.PI * 1.15)
-        arcGeo.scale(1, 0.55, 1)
-        applyOrganicDisplacement(arcGeo, { amplitude: 0.006, frequency: 12, octaves: 2, seed: 30 + i })
-        const arc = mesh(arcGeo, m)
-        arc.rotation.set(Math.PI / 2 + (i % 2) * 0.14, 0, i * 1.25)
-        arc.position.set((i - 2) * 0.065, 0.045 + (i % 2) * 0.018, (i % 3 - 1) * 0.07)
-        g.add(arc)
-      }
+      g.add(createBukoMacapunoRibbons(false))
       break
     }
 
@@ -1436,14 +1297,7 @@ export function buildIngredient(id: IngredientId): THREE.Group {
     }
 
     case 'cheese-grated': {
-      const m = matte('#f4cb4c', 0.68)
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2
-        const sh = mesh(new RoundedBoxGeometry(0.22, 0.035, 0.05, 2, 0.01), m)
-        sh.position.set(Math.cos(a) * 0.12, 0.04 + (i % 3) * 0.025, Math.sin(a) * 0.12)
-        sh.rotation.y = a + 0.5
-        g.add(sh)
-      }
+      g.add(createShreddedCheesePile())
       break
     }
   }

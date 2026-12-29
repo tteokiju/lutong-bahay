@@ -51,6 +51,7 @@ const UPGRADED_DISH_IDS = new Set([
   'tapsilog',
   'tortang-talong',
   'pancit-canton',
+  'palabok',
   'leche-flan',
   'halo-halo',
   'buko-pandan',
@@ -70,14 +71,20 @@ const UPGRADED_INGREDIENT_IDS = new Set([
   'eggplant-omelet',
   'radish',
   'saba-whole',
+  'banana',
   'chili',
   'chili-green',
+  'calamansi',
   'kangkong',
   'pechay',
   'cabbage',
   'malunggay',
   'sitaw',
   'okra',
+  'pork-belly',
+  'pork-belly-raw',
+  'pork-rib',
+  'pork-grilled',
   'pork-bits',
   'beef-shank',
   'oxtail',
@@ -90,7 +97,16 @@ const UPGRADED_INGREDIENT_IDS = new Set([
   'ube',
   'pandan-jelly',
   'buko-strips',
+  'macapuno',
+  'pinipig',
+  'langka',
+  'cherry',
+  'mint',
+  'cheese-grated',
+  'caramel-drip',
 ])
+
+const UPGRADED_DECOR_IDS = new Set(['tsokolate', 'iced-kape', 'calamansi-juice', 'sago-gulaman'])
 
 const INGREDIENT_GALLERY_LIST: Array<{ id: IngredientId; name: string }> = [
   // Hero displaced & whole produce
@@ -266,7 +282,7 @@ export function getGalleryCatalog(): GalleryModelItem[] {
     id: `decor-${it.id}`,
     name: it.label,
     category: 'decor',
-    upgraded: it.id === 'tsokolate',
+    upgraded: UPGRADED_DECOR_IDS.has(it.id),
     build: () => buildIngredient(it.id),
   }))
 

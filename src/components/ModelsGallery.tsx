@@ -9,6 +9,7 @@ import {
   type GalleryCategory,
   type GalleryModelItem,
 } from '../three/galleryCatalog'
+import { LiquidSloshController } from '../three/liquidSlosh'
 import { sfx } from '../audio/soundEngine'
 
 interface ModelsGalleryProps {
@@ -209,6 +210,7 @@ export const ModelsGallery: React.FC<ModelsGalleryProps> = ({
       raf = requestAnimationFrame(tick)
       const dt = Math.min((now - prevTime) / 1000, 0.05)
       prevTime = now
+      LiquidSloshController.step(dt)
 
       const w = window.innerWidth
       const h = window.innerHeight
@@ -256,8 +258,11 @@ export const ModelsGallery: React.FC<ModelsGalleryProps> = ({
     if (!d) return
     const entry = sceneCacheRef.current.get(d.id)
     if (entry) {
-      entry.rotY += (e.clientX - d.lastX) * 0.014
-      entry.rotX = THREE.MathUtils.clamp(entry.rotX + (e.clientY - d.lastY) * 0.008, -0.55, 0.55)
+      const dx = e.clientX - d.lastX
+      const dy = e.clientY - d.lastY
+      entry.rotY += dx * 0.014
+      entry.rotX = THREE.MathUtils.clamp(entry.rotX + dy * 0.008, -0.55, 0.55)
+      LiquidSloshController.impulseUnder(entry.pivot, dx * 0.14, dy * 0.1)
     }
     d.lastX = e.clientX
     d.lastY = e.clientY
