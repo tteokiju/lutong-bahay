@@ -1049,15 +1049,19 @@ export function createVeinedLeafBlade(isBayLeaf = false): THREE.Group {
   blade.receiveShadow = true
   g.add(blade)
 
-  // Raised central midrib & short stem petiole
+  // Raised central midrib & capped stem petiole
+  const stemMat = createFilipinoMaterial('podSitaw')
   const ribCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.016, len * 0.56),
     new THREE.Vector3(0, 0.044, len * 0.2),
     new THREE.Vector3(0, 0.056, -len * 0.1),
     new THREE.Vector3(0, 0.02, -len * 0.46),
   ])
-  const rib = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 14, 0.01, 6, false), createFilipinoMaterial('podSitaw'))
+  const rib = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 14, 0.01, 6, false), stemMat)
   g.add(rib)
+  const stemCap = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), stemMat)
+  stemCap.position.set(0, 0.016, len * 0.56)
+  g.add(stemCap)
   return g
 }
 
@@ -1119,13 +1123,21 @@ export function createCaramelDrizzleRibbons(): THREE.Group {
     ],
   ]
   paths.forEach((pts, idx) => {
+    const r = 0.028 + idx * 0.006
     const curve = new THREE.CatmullRomCurve3(pts)
-    const geo = new THREE.TubeGeometry(curve, 26, 0.028 + idx * 0.006, 10, false)
+    const geo = new THREE.TubeGeometry(curve, 26, r, 10, false)
     geo.scale(1, 0.45, 1) // viscous flattened syrup ribbon resting flush on surface!
     const m = new THREE.Mesh(geo, mat)
     m.castShadow = false
     m.receiveShadow = true
     g.add(m)
+    // Rounded glossy caramel beads capping both ends of each ribbon (zero hollow tube ends!)
+    for (const endPt of [pts[0], pts[pts.length - 1]]) {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 10, 8), mat)
+      cap.scale.set(1, 0.45, 1)
+      cap.position.set(endPt.x, endPt.y * 0.45, endPt.z)
+      g.add(cap)
+    }
   })
 
   // Glossy pooled caramel droplets along the drizzle path

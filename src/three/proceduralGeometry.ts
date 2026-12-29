@@ -133,12 +133,30 @@ export function applyOrganicDisplacement(
   const norm = geo.attributes.normal
   const colors = bakeCavityAO ? new Float32Array(pos.count * 3) : null
 
+  // Weld normals across coincident seam vertices (BoxGeometry / IcosahedronGeometry / Lathe seams)
+  // so adjacent faces displace along the EXACT same vector -> 100% watertight, ZERO white seam cracks!
+  const keyOf = (x: number, y: number, z: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`
+  const weldedNormals = new Map<string, THREE.Vector3>()
   const v = new THREE.Vector3()
   const n = new THREE.Vector3()
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i)
     n.fromBufferAttribute(norm, i)
+    const k = keyOf(v.x, v.y, v.z)
+    const acc = weldedNormals.get(k)
+    if (acc) acc.add(n)
+    else weldedNormals.set(k, n.clone())
+  }
+  for (const wn of weldedNormals.values()) {
+    if (wn.lengthSq() > 1e-8) wn.normalize()
+    else wn.set(0, 1, 0)
+  }
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    const wn = weldedNormals.get(keyOf(v.x, v.y, v.z))!
+    n.copy(wn)
 
     const ny = (v.y - minY) / spanY
 
@@ -184,6 +202,29 @@ export function applyOrganicDisplacement(
   }
   pos.needsUpdate = true
   geo.computeVertexNormals()
+
+  // Smooth-weld recomputed normals on non-indexed geometries (IcosahedronGeometry) to eliminate triangle facet lines!
+  if (!geo.index) {
+    const postNormals = new Map<string, THREE.Vector3>()
+    const pNorm = geo.attributes.normal
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i)
+      n.fromBufferAttribute(pNorm, i)
+      const k = keyOf(v.x, v.y, v.z)
+      const acc = postNormals.get(k)
+      if (acc) acc.add(n)
+      else postNormals.set(k, n.clone())
+    }
+    for (const wn of postNormals.values()) {
+      if (wn.lengthSq() > 1e-8) wn.normalize()
+    }
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i)
+      const wn = postNormals.get(keyOf(v.x, v.y, v.z))
+      if (wn) pNorm.setXYZ(i, wn.x, wn.y, wn.z)
+    }
+    pNorm.needsUpdate = true
+  }
   return geo
 }
 
